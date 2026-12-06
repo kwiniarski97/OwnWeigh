@@ -217,3 +217,23 @@ export function getKv(db: AppDb, key: string): string | null {
 export function setKv(db: AppDb, key: string, value: string): void {
   db.insert(kv).values({ key, value }).onConflictDoUpdate({ target: kv.key, set: { value } }).run();
 }
+
+/** Rows that the server (or the size guard) refused; they are kept locally but not pushed. */
+export function rejectedCount(db: AppDb): number {
+  let total = 0;
+  for (const entity of ENTITIES) {
+    const t = table(entity);
+    total += db.select({ n: count() }).from(t).where(isNotNull(t.syncError)).get()?.n ?? 0;
+  }
+  return total;
+}
+
+/** After a server restore: every row of mine goes back into the push queue, errors cleared. */
+export function markAllOwnDirty(db: AppDb, me: string): void {
+  db.transaction((tx) => {
+    for (const entity of ENTITIES) {
+      const t = table(entity);
+      tx.update(t).set({ dirty: 1, syncError: null }).where(eq(t.ownerId, me)).run();
+    }
+  });
+}

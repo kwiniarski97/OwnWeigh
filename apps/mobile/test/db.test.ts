@@ -8,6 +8,8 @@ import {
   getKv,
   insertOwn,
   listDirty,
+  markAllOwnDirty,
+  rejectedCount,
   markPushed,
   pendingCount,
   purgeInvisible,
@@ -329,6 +331,25 @@ describe('local db repo', () => {
     setKv(db, 'cursor', '1');
     setKv(db, 'cursor', '2');
     expect(getKv(db, 'cursor')).toBe('2');
+  });
+
+  it('markAllOwnDirty re-dirties own rows only and clears sync_error; rejectedCount counts errors', () => {
+    const db = makeTestDb();
+    const mine = insertOwn(db, 'weight_entries', weight(alice), 10);
+    const other = insertOwn(db, 'weight_entries', weight(bob), 10);
+    markPushed(
+      db,
+      [
+        { id: mine.id, status: 'rejected', code: 'VALIDATION_FAILED' },
+        { id: other.id, status: 'rejected', code: 'VALIDATION_FAILED' },
+      ],
+      [mine, other],
+    );
+    expect(pendingCount(db)).toBe(0);
+    expect(rejectedCount(db)).toBe(2);
+    markAllOwnDirty(db, alice);
+    expect(listDirty(db).map((r) => r.id)).toEqual([mine.id]);
+    expect(rejectedCount(db)).toBe(1);
   });
 });
 
