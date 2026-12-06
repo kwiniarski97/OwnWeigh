@@ -5,6 +5,7 @@ import { createApp } from './app';
 async function bootstrap(): Promise<void> {
   const env = parseEnv(process.env);
   const app = await createApp(env);
+  app.enableShutdownHooks();
   await app.listen(env.PORT);
 }
 
