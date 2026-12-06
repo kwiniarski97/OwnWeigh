@@ -38,6 +38,7 @@ export function buildConfig(variant: Variant): ExpoConfig {
       'expo-router',
       'expo-secure-store',
       'expo-web-browser',
+      '@react-native-community/datetimepicker',
       ['expo-build-properties', { android: { usesCleartextTraffic: dev } }],
       './plugins/withExactAlarmLegacy.js',
       './plugins/withNoBackup.js',

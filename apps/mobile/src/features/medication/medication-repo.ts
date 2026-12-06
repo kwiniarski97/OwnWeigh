@@ -1,0 +1,116 @@
+import { doseChangeFields, medicationFields, type Schedule } from '@wr/shared';
+import { insertOwn, updateOwn } from '../../db/repo';
+import type { AppDb } from '../../db/schema';
+import { parseDecimal } from '../../i18n/format';
+
+export type MedicationInput = {
+  name: string;
+  schedule: Schedule;
+  startedOn: string;
+  doseMg: number;
+};
+
+export type MedicationForm = {
+  name: string;
+  doseMg: string;
+  startedOn: string;
+  schedule: Schedule;
+};
+export type MedicationErrors = Partial<
+  Record<'name' | 'doseMg' | 'startedOn' | 'schedule', string>
+>;
+
+/** 00:00 local on a YYYY-MM-DD date, in epoch ms. */
+function startOfDay(date: string): number {
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number];
+  return new Date(y, m - 1, d, 0, 0, 0, 0).getTime();
+}
+
+/** Creates an active medication and its first dose (effective from the start date), in one transaction. */
+export function createMedication(
+  db: AppDb,
+  me: string,
+  input: MedicationInput,
+  now: number,
+): string {
+  const med = medicationFields;
+  const parsed = {
+    name: med.name.parse(input.name),
+    schedule: med.schedule.parse(input.schedule),
+    startedOn: med.startedOn.parse(input.startedOn),
+    doseMg: doseChangeFields.doseMg.parse(input.doseMg),
+  };
+  return db.transaction((tx) => {
+    const created = insertOwn(
+      tx,
+      'medications',
+      {
+        ownerId: me,
+        name: parsed.name,
+        schedule: parsed.schedule,
+        active: true,
+        startedOn: parsed.startedOn,
+      },
+      now,
+    );
+    insertOwn(
+      tx,
+      'dose_changes',
+      {
+        ownerId: me,
+        medicationId: created.id,
+        doseMg: parsed.doseMg,
+        effectiveFrom: startOfDay(parsed.startedOn),
+      },
+      now,
+    );
+    return created.id;
+  });
+}
+
+/** Records a dose change as a new history row; earlier rows are never edited. */
+export function changeDose(
+  db: AppDb,
+  me: string,
+  medicationId: string,
+  doseMg: number,
+  effectiveFrom: number,
+  now: number,
+): string {
+  return insertOwn(db, 'dose_changes', { ownerId: me, medicationId, doseMg, effectiveFrom }, now)
+    .id;
+}
+
+export function updateMedication(
+  db: AppDb,
+  me: string,
+  id: string,
+  patch: Partial<Pick<MedicationInput, 'name' | 'schedule'> & { active: boolean }>,
+  now: number,
+): void {
+  void me;
+  updateOwn(db, 'medications', id, patch, now);
+}
+
+/** Parses the typed form (decimal comma allowed) and maps problems to i18n keys, per field. */
+export function validateMedicationForm(
+  form: MedicationForm,
+): { ok: true; value: MedicationInput } | { ok: false; errors: MedicationErrors } {
+  const errors: MedicationErrors = {};
+  const name = form.name.trim();
+  if (!medicationFields.name.safeParse(name).success)
+    errors.name = 'onboarding.medication.errors.name';
+  const dose = parseDecimal(form.doseMg);
+  if (dose === null) errors.doseMg = 'onboarding.medication.errors.number';
+  else if (!doseChangeFields.doseMg.safeParse(dose).success)
+    errors.doseMg = 'onboarding.medication.errors.dose';
+  if (!medicationFields.startedOn.safeParse(form.startedOn).success)
+    errors.startedOn = 'onboarding.medication.errors.date';
+  if (!medicationFields.schedule.safeParse(form.schedule).success)
+    errors.schedule = 'onboarding.medication.errors.schedule';
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  return {
+    ok: true,
+    value: { name, schedule: form.schedule, startedOn: form.startedOn, doseMg: dose as number },
+  };
+}

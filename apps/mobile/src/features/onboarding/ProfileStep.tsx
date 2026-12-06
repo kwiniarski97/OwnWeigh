@@ -12,9 +12,10 @@ import {
   type ProfileErrors,
   type ProfileForm,
 } from '../profile/profile-repo';
+import { DateField } from '../../ui/PickerField';
 import { useProfile } from '../profile/use-profile';
 
-const FIELDS = ['heightCm', 'startWeightKg', 'startDate', 'goalWeightKg'] as const;
+const FIELDS = ['heightCm', 'startWeightKg', 'goalWeightKg'] as const;
 
 export function ProfileStep() {
   const { account, db } = useSession();
@@ -58,9 +59,7 @@ function ProfileForm({ db, me }: { db: AppDb; me: string }) {
     let navigated = false;
     try {
       saveProfile(db, me, checked.value, Date.now());
-      // Leave onboarding for good: Back must not return to it.
-      if (router.canDismiss()) router.dismissAll();
-      router.replace('/(tabs)');
+      router.replace('/onboarding/medication');
       navigated = true;
     } catch {
       setSaveFailed(true);
@@ -85,11 +84,18 @@ function ProfileForm({ db, me }: { db: AppDb; me: string }) {
           key={key}
           label={t(`onboarding.profile.${key}`)}
           value={form[key]}
-          numeric={key !== 'startDate'}
           error={errors[key] ? t(errors[key]) : null}
           onChange={(v) => setForm((f) => ({ ...f, [key]: v }))}
         />
       ))}
+      <DateField
+        label={t('onboarding.profile.startDate')}
+        value={form.startDate}
+        onChange={(startDate) => setForm((f) => ({ ...f, startDate }))}
+      />
+      <HelperText type="error" visible={errors.startDate !== undefined}>
+        {errors.startDate ? t(errors.startDate) : ''}
+      </HelperText>
       <HelperText type="error" visible={saveFailed}>
         {t('onboarding.profile.errors.saveFailed')}
       </HelperText>
@@ -103,7 +109,6 @@ function ProfileForm({ db, me }: { db: AppDb; me: string }) {
 function FieldInput(props: {
   label: string;
   value: string;
-  numeric: boolean;
   error: string | null;
   onChange: (v: string) => void;
 }) {
@@ -114,7 +119,7 @@ function FieldInput(props: {
         label={props.label}
         value={props.value}
         onChangeText={props.onChange}
-        keyboardType={props.numeric ? 'decimal-pad' : 'numbers-and-punctuation'}
+        keyboardType="decimal-pad"
         error={props.error !== null}
       />
       <HelperText type="error" visible={props.error !== null}>

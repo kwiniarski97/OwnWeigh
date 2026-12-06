@@ -56,16 +56,39 @@
       "hint": "Te dane pozwolą pokazać twój postęp. Zawsze możesz je później zmienić.",
       "heightCm": "Wzrost (cm)",
       "startWeightKg": "Waga na start (kg)",
-      "startDate": "Data startu (RRRR-MM-DD)",
+      "startDate": "Data startu",
       "goalWeightKg": "Waga docelowa (kg)",
       "save": "Zapisz i przejdź dalej",
       "errors": {
         "number": "Wpisz liczbę, np. 92,4.",
-        "date": "Wpisz poprawną datę w formacie RRRR-MM-DD.",
-        "heightCm": { "range": "Wzrost musi być między 50 a 260 cm." },
-        "startWeightKg": { "range": "Waga musi być między 20 a 400 kg." },
-        "goalWeightKg": { "range": "Waga musi być między 20 a 400 kg." },
+        "date": "Wybierz poprawną datę.",
+        "heightCm": {
+          "range": "Wzrost musi być między 50 a 260 cm."
+        },
+        "startWeightKg": {
+          "range": "Waga musi być między 20 a 400 kg."
+        },
+        "goalWeightKg": {
+          "range": "Waga musi być między 20 a 400 kg."
+        },
         "saveFailed": "Nie udało się zapisać profilu. Spróbuj ponownie."
+      }
+    },
+    "medication": {
+      "title": "Twój lek",
+      "hint": "Dodaj lek i harmonogram zastrzyków. Możesz to pominąć i uzupełnić później.",
+      "name": "Nazwa leku",
+      "doseMg": "Dawka (mg)",
+      "startedOn": "Początek leczenia",
+      "save": "Zapisz i przejdź dalej",
+      "skip": "Pomiń",
+      "errors": {
+        "name": "Wpisz nazwę leku (do 80 znaków).",
+        "number": "Wpisz liczbę, np. 0,25.",
+        "dose": "Dawka musi być większa od zera.",
+        "date": "Wybierz poprawną datę.",
+        "schedule": "Sprawdź harmonogram.",
+        "saveFailed": "Nie udało się zapisać leku. Spróbuj ponownie."
       }
     }
   },
@@ -162,6 +185,25 @@
       "body": "Niektóre zmiany nie trafiły na serwer: czekają na wysłanie albo serwer ich nie przyjął. Wylogowanie usunie je z tego telefonu.",
       "syncNow": "Synchronizuj teraz",
       "signOutAnyway": "Wyloguj i utrać zmiany"
+    }
+  },
+  "schedule": {
+    "weekly": "Co tydzień",
+    "everyNDays": "Co N dni",
+    "everyN": "Co ile dni",
+    "anchorDate": "Pierwszy dzień",
+    "time": "Godzina",
+    "weekdayShort": {
+      "1": "Pn",
+      "2": "Wt",
+      "3": "Śr",
+      "4": "Cz",
+      "5": "Pt",
+      "6": "So",
+      "7": "Nd"
+    },
+    "errors": {
+      "n": "Wpisz liczbę dni od 1 do 365."
     }
   }
 }
