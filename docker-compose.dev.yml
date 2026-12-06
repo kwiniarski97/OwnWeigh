@@ -42,4 +42,5 @@ services:
       OIDC_REQUIRED_GROUP: wr-users
       PUBLIC_URL: http://localhost:3000
     volumes:
-      - ./data:/data
+      # :Z relabels the folder for SELinux (Fedora); the host folder must be owned by uid 1000 (node).
+      - ./data:/data:Z
