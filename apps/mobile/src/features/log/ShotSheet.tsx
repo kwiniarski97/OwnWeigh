@@ -10,15 +10,23 @@ import { EmptyState } from '../../ui/EmptyState';
 import { DateField, TimeField, toLocalDate } from '../../ui/PickerField';
 import { toEpoch, toTime } from './datetime';
 import { LogSheetFrame } from './LogSheetFrame';
-import { listActiveMedications, saveShot, shotDefaults, validateDoseInput } from './shot-defaults';
+import {
+  getOwnShot,
+  listActiveMedications,
+  saveShot,
+  shotDefaults,
+  updateShot,
+  validateDoseInput,
+} from './shot-defaults';
 
 function doseText(mg: number | null): string {
   return mg === null ? '' : String(mg).replace('.', ',');
 }
 
-export function ShotSheet({ medicationId }: { medicationId?: string }) {
+export function ShotSheet({ medicationId, editId }: { medicationId?: string; editId?: string }) {
   const { account, db } = useSession();
   if (!account || !db) return null;
+  if (editId !== undefined) return <ShotEdit db={db} me={account.userId} editId={editId} />;
   return <ShotPicker db={db} me={account.userId} medicationId={medicationId} />;
 }
 
@@ -66,17 +74,56 @@ function ShotPicker({ db, me, medicationId }: { db: AppDb; me: string; medicatio
   return <ShotForm key={picked} db={db} me={me} medicationId={picked} header={chips} />;
 }
 
-type FormProps = { db: AppDb; me: string; medicationId: string; header: ReactNode };
+/** Editing: the medication stays fixed, the other fields start from the saved shot. */
+function ShotEdit({ db, me, editId }: { db: AppDb; me: string; editId: string }) {
+  const { t } = useTranslation();
+  const [row] = useState(() => getOwnShot(db, me, editId));
+  if (row === null)
+    return (
+      <View style={{ padding: 24 }}>
+        <Text variant="bodyLarge">{t('log.notFound')}</Text>
+      </View>
+    );
+  const parsedSite = SITES.find((s) => s === row.site) ?? SITES[0];
+  return (
+    <ShotForm
+      db={db}
+      me={me}
+      medicationId={row.medicationId}
+      header={null}
+      edit={{
+        id: editId,
+        doseMg: row.doseMg,
+        site: parsedSite,
+        takenAt: row.takenAt,
+        note: row.note ?? '',
+      }}
+    />
+  );
+}
 
-function ShotForm({ db, me, medicationId, header }: FormProps) {
+type EditInitial = { id: string; doseMg: number; site: Site; takenAt: number; note: string };
+type FormProps = {
+  db: AppDb;
+  me: string;
+  medicationId: string;
+  header: ReactNode;
+  edit?: EditInitial;
+};
+
+function ShotForm({ db, me, medicationId, header, edit }: FormProps) {
   const { t } = useTranslation();
   const router = useRouter();
-  const [defaults] = useState(() => shotDefaults(db, me, medicationId, Date.now()));
+  const [defaults] = useState(() =>
+    edit
+      ? { doseMg: edit.doseMg, site: edit.site, takenAt: edit.takenAt }
+      : shotDefaults(db, me, medicationId, Date.now()),
+  );
   const [dose, setDose] = useState(doseText(defaults.doseMg));
   const [site, setSite] = useState<Site>(defaults.site);
   const [date, setDate] = useState(() => toLocalDate(new Date(defaults.takenAt)));
   const [time, setTime] = useState(() => toTime(new Date(defaults.takenAt)));
-  const [note, setNote] = useState('');
+  const [note, setNote] = useState(edit?.note ?? '');
   const [saveFailed, setSaveFailed] = useState(false);
   const inFlight = useRef(false);
   const valid = validateDoseInput(dose);
@@ -86,18 +133,20 @@ function ShotForm({ db, me, medicationId, header }: FormProps) {
     inFlight.current = true;
     setSaveFailed(false);
     try {
-      saveShot(
-        db,
-        me,
-        {
-          medicationId,
-          takenAt: toEpoch(date, time),
-          doseMg: valid,
-          site,
-          note: note.trim() === '' ? null : note.trim(),
-        },
-        Date.now(),
-      );
+      const fields = {
+        // Untouched date/time keep the original instant (seconds included) when editing.
+        takenAt:
+          edit &&
+          toLocalDate(new Date(edit.takenAt)) === date &&
+          toTime(new Date(edit.takenAt)) === time
+            ? edit.takenAt
+            : toEpoch(date, time),
+        doseMg: valid,
+        site,
+        note: note.trim() === '' ? null : note.trim(),
+      };
+      if (edit) updateShot(db, me, edit.id, fields, Date.now());
+      else saveShot(db, me, { medicationId, ...fields }, Date.now());
       router.back();
     } catch {
       setSaveFailed(true);
@@ -106,7 +155,11 @@ function ShotForm({ db, me, medicationId, header }: FormProps) {
   }
 
   return (
-    <LogSheetFrame title={t('log.shot.title')} onSave={onSave} saveDisabled={valid === null}>
+    <LogSheetFrame
+      title={t(edit ? 'log.shot.editTitle' : 'log.shot.title')}
+      onSave={onSave}
+      saveDisabled={valid === null}
+    >
       {header}
       <TextInput
         testID="dose-input"
@@ -125,7 +178,7 @@ function ShotForm({ db, me, medicationId, header }: FormProps) {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {SITES.map((s) => (
           <Chip key={s} testID={`site-${s}`} selected={s === site} onPress={() => setSite(s)}>
-            {s === defaults.site
+            {!edit && s === defaults.site
               ? t('log.shot.siteSuggested', { site: t(`site.${s}`) })
               : t(`site.${s}`)}
           </Chip>

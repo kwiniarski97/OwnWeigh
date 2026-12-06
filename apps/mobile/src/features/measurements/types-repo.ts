@@ -1,7 +1,7 @@
 import { measurementEntryFields, measurementTypeFields } from '@wr/shared';
 import { and, asc, eq, isNull } from 'drizzle-orm';
-import { insertOwn, updateOwn } from '../../db/repo';
-import { measurementTypes, type AppDb } from '../../db/schema';
+import { insertOwn, softDeleteOwn, updateOwn } from '../../db/repo';
+import { measurementEntries, measurementTypes, type AppDb } from '../../db/schema';
 import { parseDecimal } from '../../i18n/format';
 
 export type MeasurementValue = { typeId: string; valueCm: number };
@@ -83,6 +83,71 @@ export function saveMeasurements(
         { ownerId: me, typeId: v.typeId, measuredAt, valueCm: v.valueCm },
         now,
       );
+    }
+  });
+}
+
+/** My live entries logged together with this one (same measuredAt), or null when it is not my live entry. */
+export function getOwnMeasurementGroup(db: AppDb, me: string, entryId: string) {
+  const entry = db
+    .select()
+    .from(measurementEntries)
+    .where(eq(measurementEntries.id, entryId))
+    .limit(1)
+    .all()[0];
+  if (!entry || entry.deletedAt !== null || entry.ownerId !== me) return null;
+  const entries = db
+    .select()
+    .from(measurementEntries)
+    .where(
+      and(
+        eq(measurementEntries.ownerId, me),
+        eq(measurementEntries.measuredAt, entry.measuredAt),
+        isNull(measurementEntries.deletedAt),
+      ),
+    )
+    .all();
+  return { measuredAt: entry.measuredAt, entries };
+}
+
+/** Soft-deletes my whole measurement group in one transaction. */
+export function deleteMeasurementGroup(db: AppDb, me: string, entryId: string, now: number): void {
+  db.transaction((tx) => {
+    const group = getOwnMeasurementGroup(tx, me, entryId);
+    if (group === null) throw new Error('measurement row not found');
+    for (const e of group.entries) softDeleteOwn(tx, 'measurement_entries', e.id, now);
+  });
+}
+
+export type MeasurementEdit = { typeId: string; valueCm: number | null };
+
+/**
+ * Edits my measurement group in one transaction. A value updates or inserts the entry for its type, null
+ * clears it, and types not mentioned keep their entry. Every remaining entry moves to `measuredAt`.
+ */
+export function updateMeasurementGroup(
+  db: AppDb,
+  me: string,
+  entryId: string,
+  values: MeasurementEdit[],
+  measuredAt: number,
+  now: number,
+): void {
+  db.transaction((tx) => {
+    const group = getOwnMeasurementGroup(tx, me, entryId);
+    if (group === null) throw new Error('measurement row not found');
+    const byType = new Map(group.entries.map((e) => [e.typeId, e]));
+    const wanted = new Map(values.map((v) => [v.typeId, v.valueCm]));
+    for (const e of group.entries) {
+      const next = wanted.get(e.typeId);
+      if (next === null) softDeleteOwn(tx, 'measurement_entries', e.id, now);
+      else if (e.measuredAt !== measuredAt || (next !== undefined && next !== e.valueCm))
+        updateOwn(tx, 'measurement_entries', e.id, { measuredAt, valueCm: next ?? e.valueCm }, now);
+    }
+    for (const [typeId, valueCm] of wanted) {
+      if (valueCm === null || byType.has(typeId)) continue;
+      if (getOwnType(tx, me, typeId) === null) throw new Error('measurement type not found');
+      insertOwn(tx, 'measurement_entries', { ownerId: me, typeId, measuredAt, valueCm }, now);
     }
   });
 }

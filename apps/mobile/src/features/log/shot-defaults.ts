@@ -1,6 +1,6 @@
 import { currentDose, nextSite, shotFields, type Site } from '@wr/shared';
 import { and, desc, eq, isNull } from 'drizzle-orm';
-import { insertOwn } from '../../db/repo';
+import { insertOwn, updateOwn } from '../../db/repo';
 import { doseChanges, medications, shots, type AppDb } from '../../db/schema';
 import { parseDecimal } from '../../i18n/format';
 
@@ -68,4 +68,23 @@ export function validateDoseInput(text: string): number | null {
 export function saveShot(db: AppDb, me: string, input: ShotInput, now: number): string {
   assertOwnMedication(db, me, input.medicationId);
   return insertOwn(db, 'shots', { ownerId: me, ...input }, now).id;
+}
+
+/** The local db also holds other people's shared rows; only my own live shot may be edited. */
+export function getOwnShot(db: AppDb, me: string, id: string) {
+  const row = db.select().from(shots).where(eq(shots.id, id)).limit(1).all()[0];
+  if (!row || row.deletedAt !== null || row.ownerId !== me) return null;
+  return row;
+}
+
+/** Edits my shot. The medication stays as it was. */
+export function updateShot(
+  db: AppDb,
+  me: string,
+  id: string,
+  input: Omit<ShotInput, 'medicationId'>,
+  now: number,
+): void {
+  if (getOwnShot(db, me, id) === null) throw new Error('shot row not found');
+  updateOwn(db, 'shots', id, input, now);
 }

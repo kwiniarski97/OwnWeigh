@@ -98,3 +98,31 @@ export function buildItems(rows: ItemRows): TimelineItem[] {
   }
   return items.sort((a, b) => a.at - b.at);
 }
+
+export type TimelineKind = TimelineItem['kind'];
+export type TimelineDay = { day: string; items: TimelineItem[] };
+
+function pad(n: number): string {
+  return String(n).padStart(2, '0');
+}
+
+/** 'YYYY-MM-DD' in the device time zone. */
+export function localDay(at: number): string {
+  const d = new Date(at);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** Items of the chosen kinds grouped by local day, newest first within and across days. */
+export function buildTimeline(rows: ItemRows, filter: ReadonlySet<TimelineKind>): TimelineDay[] {
+  const items = buildItems(rows)
+    .filter((i) => filter.has(i.kind))
+    .reverse();
+  const days: TimelineDay[] = [];
+  for (const item of items) {
+    const day = localDay(item.at);
+    const last = days[days.length - 1];
+    if (last?.day === day) last.items.push(item);
+    else days.push({ day, items: [item] });
+  }
+  return days;
+}

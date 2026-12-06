@@ -5,39 +5,41 @@ import { useTranslation } from 'react-i18next';
 import { useSession } from '../../auth/session';
 import type { AppDb } from '../../db/schema';
 import { DateField, TimeField, toLocalDate } from '../../ui/PickerField';
-import { addCustomType, saveMeasurements, validateCmInput } from '../measurements/types-repo';
+import {
+  addCustomType,
+  getOwnMeasurementGroup,
+  saveMeasurements,
+  updateMeasurementGroup,
+  validateCmInput,
+} from '../measurements/types-repo';
 import { useActiveMeasurementTypes } from '../measurements/use-measurement-types';
+import { toEpoch, toTime } from './datetime';
 import { LogSheetFrame } from './LogSheetFrame';
 
-function pad(n: number): string {
-  return String(n).padStart(2, '0');
-}
-
-function toTime(d: Date): string {
-  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-/** Local 'YYYY-MM-DD' + 'HH:mm' -> epoch ms. */
-function toEpoch(date: string, time: string): number {
-  const [y, m, d] = date.split('-').map(Number) as [number, number, number];
-  const [h, min] = time.split(':').map(Number) as [number, number];
-  return new Date(y, m - 1, d, h, min, 0, 0).getTime();
-}
-
-export function MeasurementsSheet() {
+export function MeasurementsSheet({ editId }: { editId?: string }) {
   const { account, db } = useSession();
   if (!account || !db) return null;
-  return <MeasurementsForm db={db} me={account.userId} />;
+  return <MeasurementsForm db={db} me={account.userId} editId={editId} />;
 }
 
-function MeasurementsForm({ db, me }: { db: AppDb; me: string }) {
+function cmText(cm: number): string {
+  return String(cm).replace('.', ',');
+}
+
+function MeasurementsForm({ db, me, editId }: { db: AppDb; me: string; editId?: string }) {
   const { t } = useTranslation();
   const router = useRouter();
   const { types } = useActiveMeasurementTypes(db, me);
-  const [now0] = useState(() => new Date());
+  // Editing loads my whole group (all entries logged at that moment) once.
+  const [group] = useState(() =>
+    editId === undefined ? null : getOwnMeasurementGroup(db, me, editId),
+  );
+  const [now0] = useState(() => new Date(group?.measuredAt ?? Date.now()));
   const [date, setDate] = useState(() => toLocalDate(now0));
   const [time, setTime] = useState(() => toTime(now0));
-  const [texts, setTexts] = useState<Record<string, string>>({});
+  const [texts, setTexts] = useState<Record<string, string>>(() =>
+    Object.fromEntries((group?.entries ?? []).map((e) => [e.typeId, cmText(e.valueCm)])),
+  );
   const [adding, setAdding] = useState(false);
   const [newName, setNewName] = useState('');
   const [saveFailed, setSaveFailed] = useState(false);
@@ -45,18 +47,33 @@ function MeasurementsForm({ db, me }: { db: AppDb; me: string }) {
 
   const filled = types.filter((x) => (texts[x.id] ?? '').trim() !== '');
   const anyInvalid = filled.some((x) => validateCmInput(texts[x.id] ?? '') === null);
-  const saveDisabled = filled.length === 0 || anyInvalid;
+  const missing = editId !== undefined && group === null;
+  const saveDisabled = filled.length === 0 || anyInvalid || missing;
 
   function onSave() {
     if (inFlight.current || saveDisabled) return;
     inFlight.current = true;
     setSaveFailed(false);
     try {
-      const values = filled.map((x) => ({
-        typeId: x.id,
-        valueCm: validateCmInput(texts[x.id] ?? '') as number,
-      }));
-      saveMeasurements(db, me, values, toEpoch(date, time), Date.now());
+      const unchanged = group !== null && toLocalDate(now0) === date && toTime(now0) === time;
+      const measuredAt = unchanged ? group.measuredAt : toEpoch(date, time);
+      if (editId !== undefined) {
+        // Cleared fields of types that had a value become deletions.
+        const had = new Set(group?.entries.map((e) => e.typeId));
+        const values = types
+          .filter((x) => filled.includes(x) || had.has(x.id))
+          .map((x) => ({
+            typeId: x.id,
+            valueCm: filled.includes(x) ? (validateCmInput(texts[x.id] ?? '') as number) : null,
+          }));
+        updateMeasurementGroup(db, me, editId, values, measuredAt, Date.now());
+      } else {
+        const values = filled.map((x) => ({
+          typeId: x.id,
+          valueCm: validateCmInput(texts[x.id] ?? '') as number,
+        }));
+        saveMeasurements(db, me, values, measuredAt, Date.now());
+      }
       router.back();
     } catch {
       setSaveFailed(true);
@@ -76,7 +93,11 @@ function MeasurementsForm({ db, me }: { db: AppDb; me: string }) {
   }
 
   return (
-    <LogSheetFrame title={t('log.measurements.title')} onSave={onSave} saveDisabled={saveDisabled}>
+    <LogSheetFrame
+      title={t(editId === undefined ? 'log.measurements.title' : 'log.measurements.editTitle')}
+      onSave={onSave}
+      saveDisabled={saveDisabled}
+    >
       {types.map((type) => {
         const text = texts[type.id] ?? '';
         const bad = text.trim() !== '' && validateCmInput(text) === null;
@@ -123,8 +144,8 @@ function MeasurementsForm({ db, me }: { db: AppDb; me: string }) {
       )}
       <DateField label={t('log.date')} value={date} onChange={setDate} />
       <TimeField label={t('log.time')} value={time} onChange={setTime} />
-      <HelperText type="error" visible={saveFailed}>
-        {t('log.saveFailed')}
+      <HelperText type="error" visible={saveFailed || missing}>
+        {t(missing ? 'log.notFound' : 'log.saveFailed')}
       </HelperText>
     </LogSheetFrame>
   );

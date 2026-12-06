@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { buildItems } from '../src/features/timeline/items';
+import { buildItems, buildTimeline, type ItemRows } from '../src/features/timeline/items';
+
+process.env.TZ = 'Europe/Warsaw';
 
 const o = 'owner';
 const row = { ownerId: o, deletedAt: null };
@@ -41,5 +43,74 @@ describe('buildItems', () => {
     const merged = items.find((i) => i.at === 20)!;
     expect(merged.entity).toBe('measurement_entries');
     expect(merged.summary.values).toHaveLength(2);
+  });
+});
+
+const empty: ItemRows = { weights: [], measurements: [], shots: [], checkins: [], doseChanges: [] };
+const local = (d: number, h: number, min = 0) => new Date(2026, 11, d, h, min).getTime();
+const ALL = new Set(['weight', 'measurement', 'shot', 'checkin', 'dose_change'] as const);
+const shot = (id: string, takenAt: number) => ({
+  ...row,
+  id,
+  medicationId: 'a',
+  takenAt,
+  doseMg: 0.5,
+  site: 'arm_left',
+  note: null,
+});
+
+describe('buildTimeline', () => {
+  it('merges 3 measurements at the same time into one item', () => {
+    const days = buildTimeline(
+      {
+        ...empty,
+        measurements: [
+          { ...row, id: 'm1', typeId: 't1', measuredAt: local(5, 8), valueCm: 80 },
+          { ...row, id: 'm2', typeId: 't2', measuredAt: local(5, 8), valueCm: 100 },
+          { ...row, id: 'm3', typeId: 't3', measuredAt: local(5, 8), valueCm: 40 },
+        ],
+      },
+      ALL,
+    );
+    expect(days).toHaveLength(1);
+    expect(days[0].items).toHaveLength(1);
+    expect(days[0].items[0].summary.values).toHaveLength(3);
+  });
+
+  it('puts 23:30 and 00:30 local into different days', () => {
+    const days = buildTimeline(
+      { ...empty, shots: [shot('a', local(5, 23, 30)), shot('b', local(6, 0, 30))] },
+      ALL,
+    );
+    expect(days.map((d) => d.day)).toEqual(['2026-12-06', '2026-12-05']);
+  });
+
+  it('filters by kind', () => {
+    const days = buildTimeline(
+      {
+        ...empty,
+        shots: [shot('a', local(5, 9))],
+        weights: [{ ...row, id: 'w', measuredAt: local(5, 8), weightKg: 90, note: null }],
+        checkins: [{ ...row, id: 'c', at: local(5, 10), mood: 3, note: null }],
+      },
+      new Set(['shot']),
+    );
+    expect(days.flatMap((d) => d.items.map((i) => i.kind))).toEqual(['shot']);
+  });
+
+  it('sorts newest first within and across days', () => {
+    const days = buildTimeline(
+      {
+        ...empty,
+        shots: [shot('a', local(5, 9)), shot('b', local(6, 7)), shot('c', local(5, 20))],
+      },
+      ALL,
+    );
+    expect(days.map((d) => d.day)).toEqual(['2026-12-06', '2026-12-05']);
+    expect(days[1].items.map((i) => i.id)).toEqual(['c', 'a']);
+  });
+
+  it('is empty when nothing matches', () => {
+    expect(buildTimeline(empty, ALL)).toEqual([]);
   });
 });

@@ -174,7 +174,8 @@
       "invalid": "Podaj pomiar w centymetrach, np. 92,5.",
       "addCustom": "Dodaj własny pomiar",
       "customName": "Nazwa pomiaru",
-      "addConfirm": "Dodaj"
+      "addConfirm": "Dodaj",
+      "editTitle": "Edytuj pomiary"
     },
     "shot": {
       "title": "Zapisz zastrzyk",
@@ -187,7 +188,8 @@
         "title": "Najpierw dodaj lek",
         "body": "Zastrzyk zapiszesz, gdy w aplikacji będzie aktywny lek."
       },
-      "siteSuggested": "{{site}} (sugerowane)"
+      "siteSuggested": "{{site}} (sugerowane)",
+      "editTitle": "Edytuj zastrzyk"
     },
     "checkin": {
       "title": "Samopoczucie",
@@ -214,7 +216,41 @@
     "empty": {
       "title": "Oś czasu jest jeszcze pusta",
       "body": "Tu zobaczysz wszystkie wpisy w jednym miejscu."
-    }
+    },
+    "emptyFiltered": {
+      "title": "Nic nie pasuje do filtrów",
+      "body": "Włącz więcej rodzajów wpisów, aby je zobaczyć."
+    },
+    "filter": {
+      "label": "Rodzaje wpisów",
+      "weight": "Waga",
+      "measurement": "Pomiary",
+      "shot": "Zastrzyki",
+      "checkin": "Samopoczucie",
+      "dose_change": "Zmiany dawki"
+    },
+    "item": {
+      "weight": "Waga: {{value}}",
+      "measurement": "Pomiary: {{list}}",
+      "measurementValue": "{{name}} {{value}}",
+      "measurementUnknown": "pomiar",
+      "shot": "Zastrzyk: {{dose}}, {{site}}",
+      "unknownSite": "nieznane miejsce",
+      "checkin": "Samopoczucie: {{mood}} z 5",
+      "doseChange": "Nowa dawka: {{dose}}",
+      "actions": "Wpis z {{time}}: {{summary}}"
+    },
+    "menu": {
+      "title": "Wpis",
+      "edit": "Edytuj",
+      "delete": "Usuń"
+    },
+    "confirm": {
+      "title": "Usunąć ten wpis?",
+      "body": "Zniknie też z urządzeń osób, którym udostępniasz dane. Tego nie można cofnąć."
+    },
+    "deleteFailed": "Nie udało się usunąć. Spróbuj ponownie.",
+    "otherEmpty": "{{name}} nie ma jeszcze wpisów do pokazania."
   },
   "charts": {
     "empty": {
