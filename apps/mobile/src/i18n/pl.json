@@ -12,7 +12,25 @@
     "next": "Dalej",
     "loading": "Wczytywanie…"
   },
-  "onboarding": {},
+  "onboarding": {
+    "server": {
+      "title": "Adres serwera",
+      "hint": "Wpisz adres serwera Weight Record, z którego korzystasz.",
+      "label": "Adres serwera",
+      "placeholder": "wr.example.com"
+    },
+    "serverErrors": {
+      "invalid": "To nie wygląda na poprawny adres. Sprawdź go i spróbuj ponownie.",
+      "https_required": "Adres musi zaczynać się od https://.",
+      "unreachable": "Nie udało się połączyć z serwerem. Sprawdź adres i połączenie z internetem.",
+      "not_weight_record": "Ten adres nie odpowiada jak serwer Weight Record.",
+      "app_too_old": "Ta wersja aplikacji jest za stara dla tego serwera. Zaktualizuj aplikację."
+    },
+    "signin": {
+      "title": "Logowanie",
+      "placeholder": "Logowanie pojawi się w następnym kroku."
+    }
+  },
   "today": {},
   "log": {},
   "timeline": {},

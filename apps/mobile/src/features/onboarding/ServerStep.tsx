@@ -1,0 +1,70 @@
+import { useState } from 'react';
+import { View } from 'react-native';
+import { Button, HelperText, Text, TextInput } from 'react-native-paper';
+import { useRouter } from 'expo-router';
+import { useTranslation } from 'react-i18next';
+import { isDevBuild } from '../../config';
+import { fetchServerConfig, validateServerUrl } from '../../config/server-url';
+import { setPendingServer } from './pending';
+
+type ErrorKey = 'invalid' | 'https_required' | 'unreachable' | 'not_weight_record' | 'app_too_old';
+
+export function ServerStep() {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const [value, setValue] = useState('');
+  const [error, setError] = useState<ErrorKey | null>(null);
+  const [pendingRequest, setPendingRequest] = useState(false);
+
+  async function onNext() {
+    if (pendingRequest) return;
+    setError(null);
+    const checked = validateServerUrl(value, { allowHttp: isDevBuild() });
+    if (!checked.ok) {
+      setError(checked.error);
+      return;
+    }
+    setPendingRequest(true);
+    try {
+      const result = await fetchServerConfig(checked.url);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      setPendingServer({ url: checked.url, config: result.config });
+      router.push('/onboarding/signin');
+    } finally {
+      setPendingRequest(false);
+    }
+  }
+
+  return (
+    <View style={{ flex: 1, justifyContent: 'center', padding: 24, gap: 12 }}>
+      <Text variant="headlineMedium">{t('onboarding.server.title')}</Text>
+      <Text variant="bodyMedium">{t('onboarding.server.hint')}</Text>
+      <TextInput
+        mode="outlined"
+        label={t('onboarding.server.label')}
+        placeholder={t('onboarding.server.placeholder')}
+        value={value}
+        onChangeText={setValue}
+        autoCapitalize="none"
+        autoCorrect={false}
+        keyboardType="url"
+        error={error !== null}
+        onSubmitEditing={() => void onNext()}
+      />
+      <HelperText type="error" visible={error !== null}>
+        {error ? t(`onboarding.serverErrors.${error}`) : ''}
+      </HelperText>
+      <Button
+        mode="contained"
+        onPress={() => void onNext()}
+        disabled={pendingRequest}
+        loading={pendingRequest}
+      >
+        {t('common.next')}
+      </Button>
+    </View>
+  );
+}

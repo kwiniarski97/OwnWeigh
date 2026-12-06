@@ -1,13 +1,8 @@
-import { Text, View } from 'react-native';
-import { useTranslation } from 'react-i18next';
+import { Redirect } from 'expo-router';
 
+// No session yet (Task 18), so always start at onboarding.
 function Index() {
-  const { t } = useTranslation();
-  return (
-    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-      <Text>{t('common.appName')}</Text>
-    </View>
-  );
+  return <Redirect href="/onboarding/server" />;
 }
 
 export default Index;
