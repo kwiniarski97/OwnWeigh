@@ -16,7 +16,8 @@ RUN pnpm --filter server build
 # @wr/shared is bundled into dist, so the runtime only needs server's own prod dependencies.
 RUN pnpm --filter server deploy --prod --legacy /out \
     && cp -r apps/server/dist /out/dist \
-    && cp -r apps/server/drizzle /out/drizzle
+    && cp -r apps/server/drizzle /out/drizzle \
+    && cp -r apps/server/scripts /out/scripts
 
 FROM node:24-bookworm-slim
 ENV NODE_ENV=production DATA_DIR=/data MIGRATIONS_DIR=/app/drizzle
@@ -25,6 +26,7 @@ COPY --from=build --chown=node:node /out/package.json ./
 COPY --from=build --chown=node:node /out/node_modules ./node_modules
 COPY --from=build --chown=node:node /out/dist ./dist
 COPY --from=build --chown=node:node /out/drizzle ./drizzle
+COPY --from=build --chown=node:node /out/scripts/backup.cjs ./scripts/backup.cjs
 RUN mkdir -p /data && chown node:node /data
 USER node
 VOLUME /data

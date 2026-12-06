@@ -130,7 +130,8 @@ describe('GET /api/sync/pull', () => {
   it('an empty pull from 0 keeps the cursor at 0', async () => {
     const { a } = await two();
     const p = await pull(a);
-    expect(p).toEqual({ records: [], visibility: [], cursor: '0', hasMore: false });
+    expect(p).toEqual({ records: [], visibility: [], cursor: '0', hasMore: false, instanceId: p.instanceId });
+    expect(p.instanceId).toMatch(/^[0-9a-f-]{36}$/);
   });
 
   it('Bob sees nothing of Alice without a share', async () => {

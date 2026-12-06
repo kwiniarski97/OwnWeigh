@@ -23,12 +23,16 @@ export type ErrorCode = z.infer<typeof ErrorCode>;
 export const errorBodySchema = z.object({ code: ErrorCode });
 export type ErrorBody = z.infer<typeof errorBodySchema>;
 
+/** `meta` key holding the server's random instance id (shared with the backup script). */
+export const META_INSTANCE_ID_KEY = 'instance_id';
+
 export const configResponseSchema = z.object({
   issuer: z.url(),
   clientId: z.string(),
   scopes: z.array(z.string()),
   serverVersion: semver,
   minAppVersion: semver,
+  instanceId: uuid,
 });
 export type ConfigResponse = z.infer<typeof configResponseSchema>;
 
@@ -67,6 +71,7 @@ export type PullResponse = {
   visibility: VisibilityEntry[];
   cursor: string;
   hasMore: boolean;
+  instanceId: string;
 };
 
 export const lookupResponseSchema = z.object({ id: uuid, displayName: z.string() });

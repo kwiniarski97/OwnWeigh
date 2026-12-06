@@ -24,6 +24,15 @@ describe('database', () => {
     for (const t of ['users', 'records', 'shares', 'share_categories', 'meta']) expect(names).toContain(t);
   });
 
+  it('creates an instance id on open and never overwrites it', () => {
+    const read = () => db.$client.prepare("SELECT value FROM meta WHERE key = 'instance_id'").pluck().get() as string;
+    const id = read();
+    expect(id).toMatch(/^[0-9a-f-]{36}$/);
+    closeDatabase(db);
+    db = openDatabase(dir);
+    expect(read()).toBe(id);
+  });
+
   it('sets pragmas', () => {
     expect(db.$client.pragma('journal_mode', { simple: true })).toBe('wal');
     expect(db.$client.pragma('foreign_keys', { simple: true })).toBe(1);

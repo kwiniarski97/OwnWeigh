@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path';
 import Database from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
+import { ensureInstanceId } from './instance-id';
 import { schema } from './schema';
 
 export type AppDb = ReturnType<typeof createDb>;
@@ -37,6 +38,7 @@ export function openDatabase(dataDir: string, migrationsFolder: string = resolve
   client.pragma('busy_timeout = 5000');
   const db = createDb(client);
   migrate(db, { migrationsFolder });
+  ensureInstanceId(db);
   return db;
 }
 

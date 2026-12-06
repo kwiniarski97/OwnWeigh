@@ -7,6 +7,7 @@ import { LOOKUP_THROTTLER, PUBLIC_LIMIT, PUBLIC_THROTTLER } from '../common/thro
 import pkg from '../../package.json';
 import type { Env } from '../config/env';
 import { ENV } from '../config/env.token';
+import { InstanceService } from '../db/instance';
 
 // Guard + limit are applied on this controller only, so they never leak onto
 // future authenticated routes.
@@ -17,7 +18,10 @@ import { ENV } from '../config/env.token';
 @SkipThrottle({ [LOOKUP_THROTTLER]: true })
 @Throttle({ [PUBLIC_THROTTLER]: PUBLIC_LIMIT })
 export class PublicController {
-  constructor(@Inject(ENV) private readonly env: Env) {}
+  constructor(
+    @Inject(ENV) private readonly env: Env,
+    private readonly instance: InstanceService,
+  ) {}
 
   @Get('health')
   health(): { status: 'ok' } {
@@ -34,6 +38,7 @@ export class PublicController {
       scopes,
       serverVersion: pkg.version,
       minAppVersion: this.env.MIN_APP_VERSION,
+      instanceId: this.instance.id,
     };
   }
 }

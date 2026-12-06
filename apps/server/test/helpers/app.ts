@@ -16,10 +16,10 @@ export type TestApp = {
   close(): Promise<void>;
 };
 
-export type TestAppOptions = { jwks?: JWTVerifyGetKey; userinfo?: UserinfoFetcher; env?: Record<string, string> };
+export type TestAppOptions = { jwks?: JWTVerifyGetKey; userinfo?: UserinfoFetcher; env?: Record<string, string>; dataDir?: string };
 
 export async function createTestApp(opts: TestAppOptions = {}): Promise<TestApp> {
-  const dataDir = await mkdtemp(join(tmpdir(), 'wr-test-'));
+  const dataDir = opts.dataDir ?? (await mkdtemp(join(tmpdir(), 'wr-test-')));
   const env = parseEnv({
     OIDC_ISSUER: TEST_ISSUER,
     OIDC_CLIENT_ID: TEST_CLIENT_ID,
@@ -37,7 +37,7 @@ export async function createTestApp(opts: TestAppOptions = {}): Promise<TestApp>
     dataDir,
     async close() {
       await app.close();
-      await rm(dataDir, { recursive: true, force: true });
+      if (!opts.dataDir) await rm(dataDir, { recursive: true, force: true });
     },
   };
 }

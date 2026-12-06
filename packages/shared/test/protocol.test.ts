@@ -13,6 +13,7 @@ import {
   pullQuerySchema,
   pushRequestSchema,
   configResponseSchema,
+  META_INSTANCE_ID_KEY,
   semver,
   updateShareSchema,
 } from '../src/index';
@@ -113,8 +114,12 @@ describe('api schemas', () => {
       scopes: [],
       serverVersion: '1.0.0',
       minAppVersion: '0.1.0',
+      instanceId: newId(),
     };
     expect(configResponseSchema.safeParse(cfg).success).toBe(true);
+    expect(configResponseSchema.safeParse({ ...cfg, instanceId: 'nope' }).success).toBe(false);
+    expect(configResponseSchema.safeParse({ ...cfg, instanceId: undefined }).success).toBe(false);
+    expect(META_INSTANCE_ID_KEY).toBe('instance_id');
     expect(configResponseSchema.safeParse({ ...cfg, serverVersion: 'abc' }).success).toBe(false);
     expect(configResponseSchema.safeParse({ ...cfg, minAppVersion: '1.0' }).success).toBe(false);
   });

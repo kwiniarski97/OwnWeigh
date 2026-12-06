@@ -4,6 +4,7 @@ import { and, asc, eq, gt, or, type SQL, sql } from 'drizzle-orm';
 import { AppException } from '../common/errors';
 import type { AppDb, DbOrTx } from '../db/database';
 import { DB } from '../db/db.module';
+import { InstanceService } from '../db/instance';
 import { records } from '../db/schema';
 import { SharesService } from '../shares/shares.service';
 import type { User } from '../users/users.service';
@@ -24,6 +25,7 @@ export class PullService {
   constructor(
     @Inject(DB) private readonly db: AppDb,
     private readonly shares: SharesService,
+    private readonly instance: InstanceService,
   ) {}
 
   pull(user: User, since: string, limit: number): PullResponse {
@@ -55,6 +57,7 @@ export class PullService {
         visibility: entries,
         cursor: last ? encodeCursor({ vrev: last.vrev, id: last.row.id }) : since,
         hasMore: taken.length > limit,
+        instanceId: this.instance.id,
       };
     });
   }

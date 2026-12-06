@@ -61,13 +61,15 @@ Sharing looks people up by email address, so it relies on your OIDC provider ver
 
 ### Backups
 
-All data is one SQLite database in `/data` (`weight-record.db`). Either stop the container and copy the whole `/data` volume, or take a consistent online copy. The image has no `sqlite3` binary, so use the bundled driver (replace `<container>` with your container name; the copy lands in the volume):
+All data is one SQLite database in `/data` (`weight-record.db`). Take a consistent online copy with the bundled script (replace `<container>` with your container name; the copy lands in the volume and is safe to take while the server runs):
 
 ```sh
-docker exec <container> node -e "require('better-sqlite3')('/data/weight-record.db').backup('/data/backup.db').then(()=>console.log('ok'))"
+docker exec <container> node scripts/backup.cjs
 ```
 
-Then copy `backup.db` out of the volume (`docker cp <container>:/data/backup.db .`) to wherever your backups live, and delete it from the volume. (Adjust the paths if you changed `DATA_DIR`.)
+Then copy `backup.db` out of the volume (`docker cp <container>:/data/backup.db .`) to wherever your backups live, and delete it from the volume. (Adjust the paths if you changed `DATA_DIR`; the script also accepts `<src.db> <dest.db>`.)
+
+To restore, stop the server, put the backup file in place as `/data/weight-record.db`, and start it again. The script gives every backup a fresh instance id, so phones notice that the database changed and resync automatically. A raw file or volume copy made any other way keeps the old id, so phones that are ahead of it would not resync. After restoring such a copy, and with the server stopped, run `node scripts/backup.cjs --rotate-only /data/weight-record.db` (for example with `docker run --rm -v <volume>:/data <image> node scripts/backup.cjs --rotate-only /data/weight-record.db`).
 
 ## Development
 
