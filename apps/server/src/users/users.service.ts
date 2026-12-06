@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { and, eq, or } from 'drizzle-orm';
+import { and, eq, or, sql } from 'drizzle-orm';
 import { USERINFO, type UserinfoFetcher } from '../auth/userinfo';
 import type { VerifiedClaims } from '../auth/token-verifier';
 import type { AppDb } from '../db/database';
@@ -62,6 +62,16 @@ export class UsersService {
       if (Object.keys(patch).length === 0) return row;
       return tx.update(users).set(patch).where(eq(users.id, row.id)).returning().get();
     });
+  }
+
+  /** Case-insensitive email match, id and display name only. */
+  findByEmail(email: string, limit: number): { id: string; displayName: string }[] {
+    return this.db
+      .select({ id: users.id, displayName: users.displayName })
+      .from(users)
+      .where(sql`lower(${users.email}) = lower(${email})`)
+      .limit(limit)
+      .all();
   }
 
   /** Hard-deletes the user, their records and every share in either direction (categories cascade). */

@@ -15,6 +15,6 @@ module.exports = (options) => ({
       },
     ],
   },
-  resolve: { extensions: ['.ts', '.js', '.json'], extensionAlias: {} },
+  resolve: { extensions: ['.ts', '.js', '.json'] },
   output: { ...options.output, filename: 'main.js' },
 });

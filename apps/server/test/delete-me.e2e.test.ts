@@ -96,7 +96,7 @@ describe('DELETE /api/me', () => {
     const p = await pull({ id: fresh, token: a.token });
     expect(p.records).toHaveLength(0);
     expect(p.visibility).toEqual([]);
-    expect(await listShares({ id: fresh, token: a.token })).not.toContain(a.id);
+    expect(JSON.stringify(await listShares({ id: fresh, token: a.token }))).not.toContain(a.id);
     expect(db().select().from(shares).where(eq(shares.ownerId, fresh)).all()).toHaveLength(0);
     expect(db().select().from(shares).where(eq(shares.recipientId, fresh)).all()).toHaveLength(0);
   });

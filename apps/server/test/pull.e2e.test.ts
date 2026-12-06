@@ -227,6 +227,31 @@ describe('GET /api/sync/pull', () => {
     expect((await pull(b, all.cursor)).records).toEqual([]);
   });
 
+  it('an update to a backfilled record made mid-backfill is delivered at its new rev, and nothing is lost', async () => {
+    const { a, b } = await two();
+    const ws = Array.from({ length: 1200 }, () => weight(a.id));
+    await push(a, ws);
+    await share(a, b, ['weight']);
+    const p1 = await pull(b, '0', 500);
+    expect(p1.hasMore).toBe(true);
+    const seen = new Set(p1.records.map((r) => r.id));
+    const delivered = ws.find((w) => seen.has(w.id))!;
+    const pending = ws.find((w) => !seen.has(w.id))!;
+    await push(a, [
+      { ...delivered, updatedAt: 5000, weightKg: 71 },
+      { ...pending, updatedAt: 5000, weightKg: 72 },
+    ]);
+    const rest = await pullAll(b, p1.cursor, 500);
+    const latest = new Map<string, SyncRecord>();
+    for (const r of [...p1.records, ...rest.records]) latest.set(r.id, r);
+    expect(ids([...latest.values()])).toEqual(ids(ws));
+    expect(latest.get(delivered.id)).toMatchObject({ weightKg: 71, updatedAt: 5000 });
+    expect(latest.get(pending.id)).toMatchObject({ weightKg: 72, updatedAt: 5000 });
+    // The already-delivered record is sent again after the update.
+    expect(rest.records.filter((r) => r.id === delivered.id)).toHaveLength(1);
+    expect((await pull(b, rest.cursor)).records).toEqual([]);
+  });
+
   it('a tombstone created after the grant reaches Bob', async () => {
     const { a, b } = await two();
     const w = weight(a.id);

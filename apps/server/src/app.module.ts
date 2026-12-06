@@ -10,18 +10,18 @@ import { PushService } from './sync/push.service';
 import { SyncController } from './sync/sync.controller';
 import { DbModule } from './db/db.module';
 import type { Env } from './config/env';
-import { ENV } from './config/env.token';
-import { PUBLIC_THROTTLER, PublicController } from './public/public.controller';
+import { PublicController } from './public/public.controller';
+import { LOOKUP_LIMIT, LOOKUP_THROTTLER, PUBLIC_LIMIT, PUBLIC_THROTTLER } from './common/throttle';
 
 @Module({})
 export class AppModule {
   static register(env: Env, overrides: AuthOverrides = {}): DynamicModule {
     return {
       module: AppModule,
-      imports: [DbModule.register(env), AuthModule.register(env, overrides), ThrottlerModule.forRoot({ throttlers: [{ name: PUBLIC_THROTTLER, ttl: 60_000, limit: 60 }] })],
+      imports: [DbModule.register(env), AuthModule.register(env, overrides), ThrottlerModule.forRoot({ throttlers: [{ name: PUBLIC_THROTTLER, ...PUBLIC_LIMIT }, { name: LOOKUP_THROTTLER, ...LOOKUP_LIMIT }] })],
       controllers: [PublicController, MeController, LookupController, SharesController, SyncController],
-      providers: [PushService, PullService, SharesService, { provide: ENV, useValue: env }],
-      exports: [ENV, SharesService],
+      providers: [PushService, PullService, SharesService],
+      exports: [SharesService],
     };
   }
 }

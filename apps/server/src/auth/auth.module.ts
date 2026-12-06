@@ -27,7 +27,7 @@ export class AuthModule {
         UsersService,
         { provide: APP_GUARD, useClass: AuthGuard },
       ],
-      exports: [UsersService],
+      exports: [ENV, UsersService],
     };
   }
 }

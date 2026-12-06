@@ -1,13 +1,12 @@
 import { Controller, Get, Inject, UseGuards } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
+import { SkipThrottle, Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import type { ConfigResponse } from '@wr/shared';
 import { Public } from '../auth/public';
+import { LOOKUP_THROTTLER, PUBLIC_LIMIT, PUBLIC_THROTTLER } from '../common/throttle';
 import pkg from '../../package.json';
 import type { Env } from '../config/env';
 import { ENV } from '../config/env.token';
-
-export const PUBLIC_THROTTLER = 'public';
 
 // Guard + limit are applied on this controller only, so they never leak onto
 // future authenticated routes.
@@ -15,7 +14,8 @@ export const PUBLIC_THROTTLER = 'public';
 @Public()
 @Controller()
 @UseGuards(ThrottlerGuard)
-@Throttle({ [PUBLIC_THROTTLER]: { limit: 60, ttl: 60_000 } })
+@SkipThrottle({ [LOOKUP_THROTTLER]: true })
+@Throttle({ [PUBLIC_THROTTLER]: PUBLIC_LIMIT })
 export class PublicController {
   constructor(@Inject(ENV) private readonly env: Env) {}
 
