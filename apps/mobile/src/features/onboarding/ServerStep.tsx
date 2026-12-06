@@ -5,13 +5,20 @@ import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { isDevBuild } from '../../config';
 import { fetchServerConfig, validateServerUrl } from '../../config/server-url';
-import { setPendingServer } from './pending';
+import { useSession } from '../../auth/session';
 
-type ErrorKey = 'invalid' | 'https_required' | 'unreachable' | 'not_weight_record' | 'app_too_old';
+type ErrorKey =
+  | 'invalid'
+  | 'https_required'
+  | 'unreachable'
+  | 'not_weight_record'
+  | 'app_too_old'
+  | 'issuer_not_https';
 
 export function ServerStep() {
   const { t } = useTranslation();
   const router = useRouter();
+  const { setPending } = useSession();
   const [value, setValue] = useState('');
   const [error, setError] = useState<ErrorKey | null>(null);
   const [pendingRequest, setPendingRequest] = useState(false);
@@ -28,13 +35,15 @@ export function ServerStep() {
     inFlight.current = true;
     setPendingRequest(true);
     try {
-      const result = await fetchServerConfig(checked.url);
+      const result = await fetchServerConfig(checked.url, (u, i) => fetch(u, i), undefined, {
+        allowHttp: isDevBuild(),
+      });
       if (!result.ok) {
         setError(result.error);
         return;
       }
-      setPendingServer({ url: checked.url, config: result.config });
-      router.push('/onboarding/signin');
+      setPending({ url: checked.url, config: result.config });
+      router.push('/onboarding/sign-in');
     } finally {
       inFlight.current = false;
       setPendingRequest(false);

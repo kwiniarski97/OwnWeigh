@@ -6,7 +6,7 @@ export type ValidateResult =
 
 export type FetchConfigResult =
   | { ok: true; config: ConfigResponse }
-  | { ok: false; error: 'unreachable' | 'not_weight_record' | 'app_too_old' };
+  | { ok: false; error: 'unreachable' | 'not_weight_record' | 'app_too_old' | 'issuer_not_https' };
 
 const FETCH_TIMEOUT_MS = 10_000;
 
@@ -43,6 +43,7 @@ export async function fetchServerConfig(
   url: string,
   fetchFn: FetchFn = fetch,
   appVersion: string = Constants.expoConfig?.version ?? '0.0.0',
+  opts: { allowHttp: boolean } = { allowHttp: false },
 ): Promise<FetchConfigResult> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
@@ -63,7 +64,9 @@ export async function fetchServerConfig(
   }
   const parsed = configResponseSchema.safeParse(body);
   if (!parsed.success) return { ok: false, error: 'not_weight_record' };
-  // Task 18: the issuer URL inside this config must be https unless allowHttp (dev); enforce it at login.
+  // The issuer must be https too (dev variant may use http), or tokens would travel in clear.
+  if (!opts.allowHttp && !parsed.data.issuer.toLowerCase().startsWith('https://'))
+    return { ok: false, error: 'issuer_not_https' };
   if (compareVersions(appVersion, parsed.data.minAppVersion) < 0)
     return { ok: false, error: 'app_too_old' };
   return { ok: true, config: parsed.data };

@@ -24,11 +24,21 @@
       "https_required": "Adres musi zaczynać się od https://.",
       "unreachable": "Nie udało się połączyć z serwerem. Sprawdź adres i połączenie z internetem.",
       "not_weight_record": "Ten adres nie odpowiada jak serwer Weight Record.",
-      "app_too_old": "Ta wersja aplikacji jest za stara dla tego serwera. Zaktualizuj aplikację."
+      "app_too_old": "Ta wersja aplikacji jest za stara dla tego serwera. Zaktualizuj aplikację.",
+      "issuer_not_https": "Serwer wskazuje dostawcę logowania bez https://. Z takim serwerem nie można się połączyć."
     },
     "signin": {
       "title": "Logowanie",
-      "placeholder": "Logowanie pojawi się w następnym kroku."
+      "hint": "Zalogujesz się na swoje konto w przeglądarce. Aplikacja nie zobaczy twojego hasła.",
+      "button": "Zaloguj się",
+      "errors": {
+        "offline": "Nie udało się połączyć z serwerem. Sprawdź połączenie z internetem.",
+        "failed": "Logowanie się nie powiodło. Spróbuj ponownie."
+      }
+    },
+    "profile": {
+      "title": "Twój profil",
+      "signedInAs": "Zalogowano jako {{name}}"
     }
   },
   "today": {},

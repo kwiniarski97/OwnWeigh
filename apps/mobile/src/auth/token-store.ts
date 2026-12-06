@@ -1,0 +1,110 @@
+import { OfflineError, SignedOutError } from '../api/errors';
+
+export type Tokens = { accessToken: string; refreshToken: string | null; expiresAt: number };
+
+export type KeyValueStorage = {
+  getItem(key: string): Promise<string | null>;
+  setItem(key: string, value: string): Promise<void>;
+  deleteItem(key: string): Promise<void>;
+};
+
+export function memoryStorage(): KeyValueStorage {
+  const map = new Map<string, string>();
+  return {
+    getItem: (k) => Promise.resolve(map.get(k) ?? null),
+    setItem: (k, v) => Promise.resolve(void map.set(k, v)),
+    deleteItem: (k) => Promise.resolve(void map.delete(k)),
+  };
+}
+
+const EXPIRY_MARGIN_MS = 60_000;
+
+export type TokenStoreOptions = {
+  storage: KeyValueStorage;
+  /** Storage key (derived from the account key). */
+  key: string;
+  refresh: (refreshToken: string) => Promise<Tokens>;
+  now?: () => number;
+};
+
+export class TokenStore {
+  private readonly storage: KeyValueStorage;
+  private readonly key: string;
+  private readonly doRefresh: (refreshToken: string) => Promise<Tokens>;
+  private readonly clock: () => number;
+  private inFlight: Promise<Tokens> | null = null;
+
+  constructor(opts: TokenStoreOptions) {
+    this.storage = opts.storage;
+    this.key = opts.key;
+    this.doRefresh = opts.refresh;
+    this.clock = opts.now ?? Date.now;
+  }
+
+  async get(): Promise<Tokens | null> {
+    const raw = await this.storage.getItem(this.key);
+    if (raw === null) return null;
+    try {
+      const v = JSON.parse(raw) as Partial<Tokens>;
+      if (typeof v.accessToken !== 'string' || typeof v.expiresAt !== 'number') return null;
+      return {
+        accessToken: v.accessToken,
+        refreshToken: typeof v.refreshToken === 'string' ? v.refreshToken : null,
+        expiresAt: v.expiresAt,
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  async set(tokens: Tokens): Promise<void> {
+    await this.storage.setItem(this.key, JSON.stringify(tokens));
+  }
+
+  async clear(): Promise<void> {
+    await this.storage.deleteItem(this.key);
+  }
+
+  /** Returns an access token valid for at least 60 s, refreshing first when needed. */
+  async getValidAccessToken(now: number = this.clock()): Promise<string> {
+    const tokens = await this.get();
+    if (!tokens) throw new SignedOutError();
+    if (tokens.expiresAt - now > EXPIRY_MARGIN_MS) return tokens.accessToken;
+    return (await this.refreshShared(tokens)).accessToken;
+  }
+
+  /**
+   * The server rejected `rejected` (401). Refreshes unless another caller already
+   * replaced it with a different token.
+   */
+  async refreshAfterRejection(rejected: string): Promise<string> {
+    const tokens = await this.get();
+    if (!tokens) throw new SignedOutError();
+    if (tokens.accessToken !== rejected) return tokens.accessToken;
+    return (await this.refreshShared(tokens)).accessToken;
+  }
+
+  private refreshShared(current: Tokens): Promise<Tokens> {
+    if (!this.inFlight) {
+      this.inFlight = this.refreshOnce(current).finally(() => {
+        this.inFlight = null;
+      });
+    }
+    return this.inFlight;
+  }
+
+  private async refreshOnce(current: Tokens): Promise<Tokens> {
+    if (current.refreshToken === null) throw new SignedOutError();
+    let next: Tokens;
+    try {
+      next = await this.doRefresh(current.refreshToken);
+    } catch (e) {
+      // A network failure is not a sign-out: keep the tokens and let the caller retry later.
+      if (e instanceof OfflineError || e instanceof TypeError) throw new OfflineError();
+      throw new SignedOutError();
+    }
+    const merged: Tokens = { ...next, refreshToken: next.refreshToken ?? current.refreshToken };
+    await this.set(merged);
+    return merged;
+  }
+}

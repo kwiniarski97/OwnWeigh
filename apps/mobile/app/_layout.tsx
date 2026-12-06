@@ -2,6 +2,7 @@ import '../src/polyfills';
 import { useEffect, useState } from 'react';
 import { Stack } from 'expo-router';
 import { PaperProvider } from 'react-native-paper';
+import { SessionProvider } from '../src/auth/session';
 import { initI18n } from '../src/i18n';
 import { useAppTheme } from '../src/theme/theme';
 
@@ -18,7 +19,9 @@ function RootLayout() {
   if (!ready) return null;
   return (
     <PaperProvider theme={theme}>
-      <Stack screenOptions={{ headerShown: false }} />
+      <SessionProvider>
+        <Stack screenOptions={{ headerShown: false }} />
+      </SessionProvider>
     </PaperProvider>
   );
 }

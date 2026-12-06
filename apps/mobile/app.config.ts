@@ -28,6 +28,8 @@ export function buildConfig(variant: Variant): ExpoConfig {
     },
     plugins: [
       'expo-router',
+      'expo-secure-store',
+      'expo-web-browser',
       ['expo-build-properties', { android: { usesCleartextTraffic: dev } }],
       './plugins/withExactAlarmLegacy.js',
       // Rubik is embedded at build time (copied to android assets/fonts); never fetched at runtime.

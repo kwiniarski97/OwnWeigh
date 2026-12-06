@@ -141,3 +141,32 @@ describe('fetchServerConfig', () => {
     });
   });
 });
+
+describe('fetchServerConfig issuer scheme', () => {
+  const httpIssuer = { ...goodConfig, issuer: 'http://kc.local:8080/realms/x' };
+  it('rejects an http issuer in production', async () => {
+    const r = await fetchServerConfig(
+      'https://wr.example.com',
+      async () => jsonResponse(httpIssuer),
+      '1.0.0',
+    );
+    expect(r).toEqual({ ok: false, error: 'issuer_not_https' });
+  });
+  it('accepts an http issuer when http is allowed (dev)', async () => {
+    const r = await fetchServerConfig(
+      'http://wr.local',
+      async () => jsonResponse(httpIssuer),
+      '1.0.0',
+      { allowHttp: true },
+    );
+    expect(r.ok).toBe(true);
+  });
+  it('accepts an https issuer in production', async () => {
+    const r = await fetchServerConfig(
+      'https://wr.example.com',
+      async () => jsonResponse(goodConfig),
+      '1.0.0',
+    );
+    expect(r.ok).toBe(true);
+  });
+});
