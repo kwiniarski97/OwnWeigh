@@ -1,0 +1,149 @@
+import { useRef, useState, type ReactNode } from 'react';
+import { View } from 'react-native';
+import { Chip, HelperText, Text, TextInput } from 'react-native-paper';
+import { useRouter } from 'expo-router';
+import { useTranslation } from 'react-i18next';
+import { SITES, type Site } from '@wr/shared';
+import { useSession } from '../../auth/session';
+import type { AppDb } from '../../db/schema';
+import { EmptyState } from '../../ui/EmptyState';
+import { DateField, TimeField, toLocalDate } from '../../ui/PickerField';
+import { toEpoch, toTime } from './datetime';
+import { LogSheetFrame } from './LogSheetFrame';
+import { listActiveMedications, saveShot, shotDefaults, validateDoseInput } from './shot-defaults';
+
+function doseText(mg: number | null): string {
+  return mg === null ? '' : String(mg).replace('.', ',');
+}
+
+export function ShotSheet({ medicationId }: { medicationId?: string }) {
+  const { account, db } = useSession();
+  if (!account || !db) return null;
+  return <ShotPicker db={db} me={account.userId} medicationId={medicationId} />;
+}
+
+function ShotPicker({ db, me, medicationId }: { db: AppDb; me: string; medicationId?: string }) {
+  const { t } = useTranslation();
+  const [meds] = useState(() => listActiveMedications(db, me));
+  const [picked, setPicked] = useState<string | null>(() => {
+    if (medicationId !== undefined && meds.some((m) => m.id === medicationId)) return medicationId;
+    return meds.length === 1 ? (meds[0]?.id ?? null) : null;
+  });
+
+  if (meds.length === 0)
+    return (
+      <EmptyState
+        icon="needle"
+        title={t('log.shot.noMedication.title')}
+        body={t('log.shot.noMedication.body')}
+      />
+    );
+  const chips =
+    meds.length > 1 ? (
+      <>
+        <Text variant="labelLarge">{t('log.shot.medication')}</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {meds.map((m) => (
+            <Chip
+              key={m.id}
+              testID={`medication-${m.id}`}
+              selected={m.id === picked}
+              onPress={() => setPicked(m.id)}
+            >
+              {m.name}
+            </Chip>
+          ))}
+        </View>
+      </>
+    ) : null;
+  if (picked === null)
+    return (
+      <View style={{ padding: 24, gap: 12 }}>
+        <Text variant="titleLarge">{t('log.shot.title')}</Text>
+        {chips}
+      </View>
+    );
+  return <ShotForm key={picked} db={db} me={me} medicationId={picked} header={chips} />;
+}
+
+type FormProps = { db: AppDb; me: string; medicationId: string; header: ReactNode };
+
+function ShotForm({ db, me, medicationId, header }: FormProps) {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const [defaults] = useState(() => shotDefaults(db, me, medicationId, Date.now()));
+  const [dose, setDose] = useState(doseText(defaults.doseMg));
+  const [site, setSite] = useState<Site>(defaults.site);
+  const [date, setDate] = useState(() => toLocalDate(new Date(defaults.takenAt)));
+  const [time, setTime] = useState(() => toTime(new Date(defaults.takenAt)));
+  const [note, setNote] = useState('');
+  const [saveFailed, setSaveFailed] = useState(false);
+  const inFlight = useRef(false);
+  const valid = validateDoseInput(dose);
+
+  function onSave() {
+    if (inFlight.current || valid === null) return;
+    inFlight.current = true;
+    setSaveFailed(false);
+    try {
+      saveShot(
+        db,
+        me,
+        {
+          medicationId,
+          takenAt: toEpoch(date, time),
+          doseMg: valid,
+          site,
+          note: note.trim() === '' ? null : note.trim(),
+        },
+        Date.now(),
+      );
+      router.back();
+    } catch {
+      setSaveFailed(true);
+      inFlight.current = false;
+    }
+  }
+
+  return (
+    <LogSheetFrame title={t('log.shot.title')} onSave={onSave} saveDisabled={valid === null}>
+      {header}
+      <TextInput
+        testID="dose-input"
+        mode="outlined"
+        label={t('log.shot.dose')}
+        value={dose}
+        onChangeText={setDose}
+        keyboardType="decimal-pad"
+        right={<TextInput.Affix text={t('log.shot.unit')} />}
+        error={dose !== '' && valid === null}
+      />
+      <HelperText type="error" visible={dose !== '' && valid === null}>
+        {t('log.shot.invalid')}
+      </HelperText>
+      <Text variant="labelLarge">{t('log.shot.site')}</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {SITES.map((s) => (
+          <Chip key={s} testID={`site-${s}`} selected={s === site} onPress={() => setSite(s)}>
+            {t(`site.${s}`)}
+            {s === defaults.site ? ` (${t('log.shot.suggested')})` : ''}
+          </Chip>
+        ))}
+      </View>
+      <DateField label={t('log.date')} value={date} onChange={setDate} />
+      <TimeField label={t('log.time')} value={time} onChange={setTime} />
+      <TextInput
+        testID="note-input"
+        mode="outlined"
+        label={t('log.note')}
+        value={note}
+        onChangeText={setNote}
+        maxLength={2000}
+        multiline
+      />
+      <HelperText type="error" visible={saveFailed}>
+        {t('log.saveFailed')}
+      </HelperText>
+    </LogSheetFrame>
+  );
+}

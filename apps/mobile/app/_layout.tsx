@@ -29,6 +29,14 @@ function RootLayout() {
             name="log/measurements"
             options={{ presentation: 'formSheet', sheetAllowedDetents: 'fitToContents' }}
           />
+          <Stack.Screen
+            name="log/shot"
+            options={{ presentation: 'formSheet', sheetAllowedDetents: 'fitToContents' }}
+          />
+          <Stack.Screen
+            name="log/checkin"
+            options={{ presentation: 'formSheet', sheetAllowedDetents: 'fitToContents' }}
+          />
         </Stack>
       </SessionProvider>
     </PaperProvider>

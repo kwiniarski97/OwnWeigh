@@ -163,6 +163,38 @@
       "addCustom": "Dodaj własny pomiar",
       "customName": "Nazwa pomiaru",
       "addConfirm": "Dodaj"
+    },
+    "shot": {
+      "title": "Zapisz zastrzyk",
+      "medication": "Lek",
+      "dose": "Dawka",
+      "unit": "mg",
+      "invalid": "Podaj dawkę w miligramach, np. 0,5.",
+      "site": "Miejsce wstrzyknięcia",
+      "suggested": "sugerowane",
+      "noMedication": {
+        "title": "Najpierw dodaj lek",
+        "body": "Zastrzyk zapiszesz, gdy w aplikacji będzie aktywny lek."
+      }
+    },
+    "checkin": {
+      "title": "Samopoczucie",
+      "mood": "Jak się dziś czujesz?",
+      "moods": {
+        "1": "Bardzo źle",
+        "2": "Źle",
+        "3": "Tak sobie",
+        "4": "Dobrze",
+        "5": "Świetnie"
+      },
+      "sideEffects": "Dolegliwości",
+      "severity": "Nasilenie",
+      "severities": {
+        "1": "łagodne",
+        "2": "umiarkowane",
+        "3": "silne"
+      },
+      "customName": "Nazwa dolegliwości"
     }
   },
   "timeline": {

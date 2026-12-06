@@ -5,7 +5,9 @@ import { useAppTheme } from '../theme/theme';
 export type ButtonGroupItem = { key: string; label: string; icon: string; onPress: () => void };
 
 /** Connected quick-action buttons: fully rounded outer corners, small radii between neighbours. */
-export function ButtonGroup({ items, label }: { items: ButtonGroupItem[]; label: string }) {
+type Props = { items: ButtonGroupItem[]; label: string; selectedKey?: string };
+
+export function ButtonGroup({ items, label, selectedKey }: Props) {
   const theme = useAppTheme();
   return (
     <View
@@ -16,12 +18,15 @@ export function ButtonGroup({ items, label }: { items: ButtonGroupItem[]; label:
       {items.map((item, i) => {
         const first = i === 0;
         const last = i === items.length - 1;
+        const selected = item.key === selectedKey;
+        const fg = selected ? theme.colors.onPrimary : theme.colors.onSecondaryContainer;
         return (
           <Pressable
             key={item.key}
             onPress={item.onPress}
             accessibilityRole="button"
             accessibilityLabel={item.label}
+            accessibilityState={selectedKey === undefined ? undefined : { selected }}
             android_ripple={{ color: theme.colors.onSecondaryContainer + '22' }}
             style={{
               flex: 1,
@@ -30,7 +35,7 @@ export function ButtonGroup({ items, label }: { items: ButtonGroupItem[]; label:
               justifyContent: 'center',
               gap: 2,
               paddingHorizontal: 4,
-              backgroundColor: theme.colors.secondaryContainer,
+              backgroundColor: selected ? theme.colors.primary : theme.colors.secondaryContainer,
               borderTopLeftRadius: first ? 32 : 8,
               borderBottomLeftRadius: first ? 32 : 8,
               borderTopRightRadius: last ? 32 : 8,
@@ -38,12 +43,8 @@ export function ButtonGroup({ items, label }: { items: ButtonGroupItem[]; label:
               overflow: 'hidden',
             }}
           >
-            <Icon source={item.icon} size={22} color={theme.colors.onSecondaryContainer} />
-            <Text
-              variant="labelMedium"
-              numberOfLines={1}
-              style={{ color: theme.colors.onSecondaryContainer }}
-            >
+            <Icon source={item.icon} size={22} color={fg} />
+            <Text variant="labelMedium" numberOfLines={1} style={{ color: fg }}>
               {item.label}
             </Text>
           </Pressable>
