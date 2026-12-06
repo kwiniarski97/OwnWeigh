@@ -44,6 +44,14 @@ describe('record codec', () => {
     expect(syncRecordSchema.safeParse(back).success).toBe(true);
   });
 
+  it('fromRow does not re-validate stored rows (never throws a ZodError)', () => {
+    const row = { id: newId(), entity: 'weight_entries', ownerId: owner, category: 'weight', createdAt: 1, updatedAt: 2, deletedAt: null, rev: 1, data: JSON.stringify({ weightKg: 'junk', extra: 1 }) } as const;
+    expect(() => fromRow(row)).not.toThrow();
+    expect(fromRow(row)).toMatchObject({ entity: 'weight_entries', id: row.id, deletedAt: null, weightKg: 'junk' });
+    const tomb = fromRow({ ...row, data: null, deletedAt: 5 });
+    expect(Object.keys(tomb).sort()).toEqual(['createdAt', 'deletedAt', 'entity', 'id', 'ownerId', 'updatedAt']);
+  });
+
   it('reminder_rules have a null category', () => {
     expect(toRow(syncRecordSchema.parse(live.reminder_rules)).category).toBeNull();
   });
