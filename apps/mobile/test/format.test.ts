@@ -1,0 +1,38 @@
+import { describe, expect, it } from 'vitest';
+import {
+  formatCm,
+  formatDate,
+  formatDayMonth,
+  formatKg,
+  formatMg,
+  formatRelativeDays,
+  formatTime,
+} from '../src/i18n/format';
+import { initI18n } from '../src/i18n';
+
+describe('format (pl)', () => {
+  it('formats kg with one decimal', () => {
+    expect(formatKg(92.4)).toBe('92,4 kg');
+    expect(formatKg(90)).toBe('90,0 kg');
+  });
+  it('formats cm and mg with up to two decimals', () => {
+    expect(formatMg(0.25)).toBe('0,25 mg');
+    expect(formatMg(2.5)).toBe('2,5 mg');
+    expect(formatMg(5)).toBe('5 mg');
+    expect(formatCm(81.55)).toBe('81,55 cm');
+    expect(formatCm(80)).toBe('80 cm');
+  });
+  it('formats dates with the genitive month and 24h time', () => {
+    expect(formatDayMonth(new Date(2026, 11, 6))).toBe('6 grudnia');
+    expect(formatDate(new Date(2026, 11, 6))).toBe('6 grudnia 2026');
+    expect(formatTime(new Date(2026, 11, 6, 18, 0))).toBe('18:00');
+    expect(formatTime(new Date(2026, 11, 6, 7, 5))).toBe('07:05');
+  });
+  it('formats relative days via plural keys', async () => {
+    await initI18n('pl');
+    expect(formatRelativeDays(1)).toBe('1 dzień');
+    expect(formatRelativeDays(3)).toBe('3 dni');
+    expect(formatRelativeDays(5)).toBe('5 dni');
+    expect(formatRelativeDays(22)).toBe('22 dni');
+  });
+});

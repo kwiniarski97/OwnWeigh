@@ -1,0 +1,66 @@
+{
+  "common": {
+    "appName": "Weight Record",
+    "days_one": "{{count}} dzień",
+    "days_few": "{{count}} dni",
+    "days_many": "{{count}} dni",
+    "days_other": "{{count}} dni",
+    "save": "Zapisz",
+    "cancel": "Anuluj",
+    "delete": "Usuń",
+    "back": "Wstecz",
+    "next": "Dalej",
+    "loading": "Wczytywanie…"
+  },
+  "onboarding": {},
+  "today": {},
+  "log": {},
+  "timeline": {},
+  "charts": {},
+  "you": {},
+  "sharing": {},
+  "sync": {},
+  "errors": {
+    "UNAUTHENTICATED": "Sesja wygasła. Zaloguj się ponownie.",
+    "FORBIDDEN_GROUP": "To konto nie ma dostępu do tego serwera.",
+    "VALIDATION_FAILED": "Nie udało się zapisać danych. Sprawdź je i spróbuj ponownie.",
+    "NOT_OWNER": "Tylko właściciel może to zmienić.",
+    "USER_NOT_FOUND": "Nie znaleziono takiego użytkownika.",
+    "CANNOT_SHARE_WITH_SELF": "Nie możesz udostępnić danych samemu sobie.",
+    "SHARE_NOT_FOUND": "Nie znaleziono takiego udostępnienia.",
+    "SHARE_EXISTS": "Te dane są już udostępnione tej osobie.",
+    "RATE_LIMITED": "Zbyt wiele prób. Spróbuj za chwilę.",
+    "PAYLOAD_TOO_LARGE": "Wysyłane dane są zbyt duże.",
+    "INTERNAL": "Coś poszło nie tak po stronie serwera. Spróbuj ponownie później."
+  },
+  "measurement": {
+    "waist": "Talia",
+    "hips": "Biodra",
+    "chest": "Klatka piersiowa",
+    "neck": "Szyja",
+    "upper_arm": "Ramię",
+    "thigh": "Udo"
+  },
+  "sideEffect": {
+    "nausea": "Nudności",
+    "vomiting": "Wymioty",
+    "constipation": "Zaparcia",
+    "diarrhea": "Biegunka",
+    "heartburn": "Zgaga",
+    "fatigue": "Zmęczenie",
+    "headache": "Ból głowy",
+    "dizziness": "Zawroty głowy",
+    "low_appetite": "Mniejszy apetyt",
+    "injection_site_reaction": "Reakcja w miejscu wstrzyknięcia",
+    "custom": "Inne"
+  },
+  "site": {
+    "abdomen_left": "Brzuch, lewa strona",
+    "abdomen_right": "Brzuch, prawa strona",
+    "thigh_left": "Udo, lewe",
+    "thigh_right": "Udo, prawe",
+    "arm_left": "Ramię, lewe",
+    "arm_right": "Ramię, prawe"
+  },
+  "notification": {}
+}

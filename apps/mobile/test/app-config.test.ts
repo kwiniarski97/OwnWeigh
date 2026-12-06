@@ -4,7 +4,8 @@ import { buildConfig } from '../app.config';
 function buildProps(variant: 'development' | 'production') {
   const config = buildConfig(variant);
   const entry = config.plugins?.find(
-    (p): p is [string, Record<string, unknown>] => Array.isArray(p) && p[0] === 'expo-build-properties',
+    (p): p is [string, Record<string, unknown>] =>
+      Array.isArray(p) && p[0] === 'expo-build-properties',
   );
   return { config, buildProps: entry?.[1] as { android?: { usesCleartextTraffic?: boolean } } };
 }
@@ -44,9 +45,17 @@ describe('app config', () => {
     for (const v of ['development', 'production'] as const) {
       const { config } = buildProps(v);
       expect([...(config.android?.permissions ?? [])].sort()).toEqual(
-        ['INTERNET', 'POST_NOTIFICATIONS', 'RECEIVE_BOOT_COMPLETED', 'USE_EXACT_ALARM', 'VIBRATE'].sort(),
+        [
+          'INTERNET',
+          'POST_NOTIFICATIONS',
+          'RECEIVE_BOOT_COMPLETED',
+          'USE_EXACT_ALARM',
+          'VIBRATE',
+        ].sort(),
       );
-      expect(config.android?.blockedPermissions).toContain('com.google.android.gms.permission.AD_ID');
+      expect(config.android?.blockedPermissions).toContain(
+        'com.google.android.gms.permission.AD_ID',
+      );
       expect(config.userInterfaceStyle).toBe('automatic');
     }
   });
