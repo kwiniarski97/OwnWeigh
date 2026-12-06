@@ -7,7 +7,9 @@ function RootLayout() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    void initI18n().then(() => setReady(true));
+    initI18n()
+      .catch(() => undefined)
+      .finally(() => setReady(true));
   }, []);
 
   if (!ready) return null;

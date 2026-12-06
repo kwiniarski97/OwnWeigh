@@ -34,5 +34,8 @@ describe('format (pl)', () => {
     expect(formatRelativeDays(3)).toBe('3 dni');
     expect(formatRelativeDays(5)).toBe('5 dni');
     expect(formatRelativeDays(22)).toBe('22 dni');
+    expect(formatRelativeDays(2)).toBe('2 dni');
+    expect(formatRelativeDays(12)).toBe('12 dni');
+    expect(formatRelativeDays(25)).toBe('25 dni');
   });
 });

@@ -13,6 +13,9 @@ describe('i18n', () => {
     expect(i18n.t('common.days', { count: 3 })).toBe('3 dni');
     expect(i18n.t('common.days', { count: 5 })).toBe('5 dni');
     expect(i18n.t('common.days', { count: 22 })).toBe('22 dni');
+    expect(i18n.t('common.days', { count: 2 })).toBe('2 dni');
+    expect(i18n.t('common.days', { count: 12 })).toBe('12 dni');
+    expect(i18n.t('common.days', { count: 25 })).toBe('25 dni');
   });
   it('resolves the app name', () => {
     expect(i18n.t('common.appName')).toBe('Weight Record');
