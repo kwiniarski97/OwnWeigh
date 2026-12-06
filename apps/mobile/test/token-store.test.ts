@@ -11,7 +11,7 @@ vi.mock('expo-secure-store', () => ({}));
 import { accountKey } from '../src/auth/accounts';
 import { OfflineError, SignedOutError } from '../src/api/errors';
 import { assertSecureEndpoints } from '../src/auth/discovery';
-import { persistSignIn } from '../src/auth/sign-in-flow';
+import { persistSignIn, signInWhenSignedOut } from '../src/auth/sign-in-flow';
 import type { AccountRecord } from '../src/auth/accounts';
 import { memoryStorage, TokenStore, type Tokens } from '../src/auth/token-store';
 
@@ -261,7 +261,6 @@ describe('persistSignIn', () => {
     const store = await persistSignIn({
       account: acct('u1'),
       tokens: tok,
-      previous: null,
       makeStore: e.makeStore,
       saveAccount,
     });
@@ -275,37 +274,69 @@ describe('persistSignIn', () => {
       persistSignIn({
         account: acct('u1'),
         tokens: tok,
-        previous: null,
         makeStore: e.makeStore,
         saveAccount: () => Promise.reject(new Error('disk')),
       }),
     ).rejects.toThrow('disk');
     expect(await (await e.makeStore(acct('u1'))).get()).toBeNull();
   });
+});
 
-  it('clears the previous account tokens when a different account signs in', async () => {
-    const e = env();
-    await (await e.makeStore(acct('old'))).set(tok);
-    await persistSignIn({
-      account: acct('new'),
-      tokens: tok,
-      previous: acct('old'),
-      makeStore: e.makeStore,
-      saveAccount: async () => undefined,
+describe('TokenStore clear during refresh', () => {
+  it('does not write tokens back after clear() and throws SignedOutError', async () => {
+    const storage = memoryStorage();
+    let resolveRefresh!: (t: Tokens) => void;
+    const store = new TokenStore({
+      storage,
+      key: 'k',
+      refresh: () => new Promise<Tokens>((r) => (resolveRefresh = r)),
+      now: () => NOW,
     });
-    expect(await (await e.makeStore(acct('old'))).get()).toBeNull();
-    expect(await (await e.makeStore(acct('new'))).get()).toEqual(tok);
+    await store.set({ accessToken: 'old', refreshToken: 'r', expiresAt: NOW + 1000 });
+    const pending = store.getValidAccessToken();
+    const settled = pending.then(
+      () => null,
+      (e: unknown) => e,
+    );
+    await vi.waitFor(() => expect(resolveRefresh).toBeTypeOf('function'));
+    await store.clear();
+    resolveRefresh({ accessToken: 'new', refreshToken: 'r2', expiresAt: NOW + 300_000 });
+    expect(await settled).toBeInstanceOf(SignedOutError);
+    expect(await storage.getItem('k')).toBeNull();
+  });
+});
+
+describe('signInWhenSignedOut', () => {
+  it('refuses with an active account and never opens the browser', async () => {
+    const authenticate = vi.fn(async () => 'tokens');
+    const complete = vi.fn(async () => ({ ok: true as const }));
+    const r = await signInWhenSignedOut({ hasActiveAccount: () => true, authenticate, complete });
+    expect(r).toEqual({ ok: false, error: 'already_signed_in' });
+    expect(authenticate).not.toHaveBeenCalled();
+    expect(complete).not.toHaveBeenCalled();
   });
 
-  it('keeps the tokens when the same account signs in again', async () => {
-    const e = env();
-    const store = await persistSignIn({
-      account: acct('u1'),
-      tokens: tok,
-      previous: acct('u1'),
-      makeStore: e.makeStore,
-      saveAccount: async () => undefined,
+  it('refuses when an account became active while the browser was open', async () => {
+    let active = false;
+    const complete = vi.fn(async () => ({ ok: true as const }));
+    const r = await signInWhenSignedOut({
+      hasActiveAccount: () => active,
+      authenticate: async () => {
+        active = true;
+        return 'tokens';
+      },
+      complete,
     });
-    expect(await store.get()).toEqual(tok);
+    expect(r).toEqual({ ok: false, error: 'already_signed_in' });
+    expect(complete).not.toHaveBeenCalled();
+  });
+
+  it('completes when signed out', async () => {
+    const r = await signInWhenSignedOut({
+      hasActiveAccount: () => false,
+      authenticate: async () => 'tokens',
+      complete: async (t) => ({ ok: true as const, t }),
+    });
+    expect(r).toEqual({ ok: true, t: 'tokens' });
   });
 });

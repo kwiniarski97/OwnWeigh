@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Button, HelperText, Text, TextInput } from 'react-native-paper';
-import { useRouter } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { isDevBuild } from '../../config';
 import { fetchServerConfig, validateServerUrl } from '../../config/server-url';
@@ -18,7 +18,7 @@ type ErrorKey =
 export function ServerStep() {
   const { t } = useTranslation();
   const router = useRouter();
-  const { setPending } = useSession();
+  const { account, setPending } = useSession();
   const [value, setValue] = useState('');
   const [error, setError] = useState<ErrorKey | null>(null);
   const [pendingRequest, setPendingRequest] = useState(false);
@@ -49,6 +49,9 @@ export function ServerStep() {
       setPendingRequest(false);
     }
   }
+
+  // Changing server or account means signing out first, so a signed-in user never sees onboarding.
+  if (account) return <Redirect href="/(tabs)" />;
 
   return (
     <View style={{ flex: 1, justifyContent: 'center', padding: 24, gap: 12 }}>

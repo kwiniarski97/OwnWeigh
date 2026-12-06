@@ -3,12 +3,12 @@ import type { TokenStore, Tokens } from './token-store';
 
 /**
  * Persists a completed sign-in. Tokens are written first; if saving the account fails they are
- * removed again. When a different account was signed in before, its tokens are cleared.
+ * removed again. There is never a previous account to clean up: signing in is only possible while
+ * signed out (see `signInWhenSignedOut`), and sign-out clears its own tokens.
  */
 export async function persistSignIn(opts: {
   account: AccountRecord;
   tokens: Tokens;
-  previous: AccountRecord | null;
   makeStore: (account: AccountRecord) => Promise<TokenStore>;
   saveAccount: (account: AccountRecord) => Promise<void>;
 }): Promise<TokenStore> {
@@ -20,9 +20,21 @@ export async function persistSignIn(opts: {
     await store.clear().catch(() => undefined);
     throw e;
   }
-  const prev = opts.previous;
-  if (prev && (prev.serverUrl !== opts.account.serverUrl || prev.userId !== opts.account.userId)) {
-    await (await opts.makeStore(prev)).clear().catch(() => undefined);
-  }
   return store;
+}
+
+/**
+ * A sign-in must never replace an active account (changing account or server means signing out
+ * first). Checked before the browser opens and again before anything is stored, since the account
+ * could have appeared while the browser was open.
+ */
+export async function signInWhenSignedOut<A, R>(deps: {
+  hasActiveAccount(): boolean;
+  authenticate(): Promise<A>;
+  complete(authenticated: A): Promise<R>;
+}): Promise<R | { ok: false; error: 'already_signed_in' }> {
+  if (deps.hasActiveAccount()) return { ok: false, error: 'already_signed_in' };
+  const authenticated = await deps.authenticate();
+  if (deps.hasActiveAccount()) return { ok: false, error: 'already_signed_in' };
+  return deps.complete(authenticated);
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { newId } from '@wr/shared';
 import { makeTestDb } from './helpers/test-db';
-import { insertOwn, markPushed, pendingCount } from '../src/db/repo';
+import { insertOwn, markPushed, pendingCount, rejectedCount } from '../src/db/repo';
 import { performSignOut, registerSignOutHook, type SignOutDeps } from '../src/auth/sign-out';
 import { runColdStartChecks, settleWithin } from '../src/auth/cold-start';
 import { completeReSignIn } from '../src/auth/re-sign-in';
@@ -13,6 +13,7 @@ function makeDeps(db = makeTestDb()) {
   const calls: string[] = [];
   const deps: SignOutDeps = {
     pendingCount: () => pendingCount(db),
+    rejectedCount: () => rejectedCount(db),
     stopTriggers: () => void calls.push('stop'),
     disposeEngine: () => void calls.push('dispose'),
     resetStatus: () => void calls.push('reset'),
@@ -57,6 +58,21 @@ describe('signOut', () => {
     );
     markPushed(db, [{ id: rec.id, status: 'accepted' } as never], [rec]);
     expect(await performSignOut(deps, { force: false })).toBe('done');
+  });
+
+  it('a rejected-only row (never reached the server) blocks without force', async () => {
+    const { db, calls, deps } = makeDeps();
+    const rec = insertOwn(
+      db,
+      'weight_entries',
+      { ownerId: alice, measuredAt: 1, weightKg: 90, note: null },
+      1,
+    );
+    markPushed(db, [{ id: rec.id, status: 'rejected', code: 'VALIDATION_FAILED' } as never], [rec]);
+    expect(pendingCount(db)).toBe(0);
+    expect(await performSignOut(deps, { force: false })).toBe('has_pending');
+    expect(calls).toEqual([]);
+    expect(await performSignOut(deps, { force: true })).toBe('done');
   });
 
   it('keeps going when a step fails, then reports the failure', async () => {

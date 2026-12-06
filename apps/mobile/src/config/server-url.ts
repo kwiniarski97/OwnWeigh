@@ -1,5 +1,6 @@
 import Constants from 'expo-constants';
 import { compareVersions, configResponseSchema, type ConfigResponse } from '@wr/shared';
+import type { FetchFn } from '../api/client';
 
 export type ValidateResult =
   { ok: true; url: string } | { ok: false; error: 'invalid' | 'https_required' };
@@ -36,8 +37,6 @@ export function validateServerUrl(input: string, opts: { allowHttp: boolean }): 
   if (scheme === 'http' && !opts.allowHttp) return { ok: false, error: 'https_required' };
   return { ok: true, url: `${scheme}://${authority.toLowerCase()}${path}` };
 }
-
-type FetchFn = (url: string, init?: RequestInit) => Promise<Response>;
 
 export async function fetchServerConfig(
   url: string,

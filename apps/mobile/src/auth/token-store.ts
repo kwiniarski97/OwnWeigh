@@ -43,6 +43,8 @@ export class TokenStore {
   private readonly doRefresh: (refreshToken: string) => Promise<Tokens>;
   private readonly clock: () => number;
   private inFlight: Promise<Tokens> | null = null;
+  /** Bumped by clear(): a refresh that started before it must not write its result back. */
+  private generation = 0;
 
   constructor(opts: TokenStoreOptions) {
     this.storage = opts.storage;
@@ -72,6 +74,7 @@ export class TokenStore {
   }
 
   async clear(): Promise<void> {
+    this.generation++;
     await this.storage.deleteItem(this.key);
   }
 
@@ -105,6 +108,7 @@ export class TokenStore {
 
   private async refreshOnce(current: Tokens): Promise<Tokens> {
     if (current.refreshToken === null) throw new SignedOutError();
+    const generation = this.generation;
     let next: Tokens;
     try {
       next = await withTimeout(this.doRefresh(current.refreshToken));
@@ -113,8 +117,14 @@ export class TokenStore {
       if (e instanceof SignedOutError || isDeadGrant(e)) throw new SignedOutError();
       throw new OfflineError();
     }
+    if (generation !== this.generation) throw new SignedOutError();
     const merged: Tokens = { ...next, refreshToken: next.refreshToken ?? current.refreshToken };
     await this.set(merged);
+    // clear() may have run while the write was pending; undo it so nothing outlives sign-out.
+    if (generation !== this.generation) {
+      await this.storage.deleteItem(this.key);
+      throw new SignedOutError();
+    }
     return merged;
   }
 }

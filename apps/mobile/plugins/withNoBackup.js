@@ -28,7 +28,10 @@ function withNoBackup(config) {
     async (cfg) => {
       const dir = path.join(cfg.modRequest.platformProjectRoot, 'app/src/main/res/xml');
       await fs.promises.mkdir(dir, { recursive: true });
-      await fs.promises.writeFile(path.join(dir, 'data_extraction_rules.xml'), dataExtractionRulesXml());
+      await fs.promises.writeFile(
+        path.join(dir, 'data_extraction_rules.xml'),
+        dataExtractionRulesXml(),
+      );
       return cfg;
     },
   ]);

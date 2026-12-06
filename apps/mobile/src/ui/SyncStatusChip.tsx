@@ -70,6 +70,9 @@ export function SyncStatusChip() {
       <Chip icon={icon} onPress={onPress} disabled={busy} accessibilityLabel={label}>
         {label}
       </Chip>
+      {status.rejected > 0 ? (
+        <HelperText type="info">{t('sync.rejected', { count: status.rejected })}</HelperText>
+      ) : null}
       <HelperText type="error" visible={problem !== null}>
         {problem ?? ''}
       </HelperText>

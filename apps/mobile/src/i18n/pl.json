@@ -46,7 +46,8 @@
       "button": "Zaloguj się",
       "errors": {
         "offline": "Nie udało się połączyć z serwerem. Sprawdź połączenie z internetem.",
-        "failed": "Logowanie się nie powiodło. Spróbuj ponownie."
+        "failed": "Logowanie się nie powiodło. Spróbuj ponownie.",
+        "already_signed_in": "Jesteś już zalogowany. Aby zmienić konto lub serwer, najpierw się wyloguj."
       }
     },
     "profile": {
@@ -68,6 +69,10 @@
     "pending_few": "{{count}} zmiany czekają",
     "pending_many": "{{count}} zmian czeka",
     "pending_other": "{{count}} zmiany czekają",
+    "rejected_one": "{{count}} zmiana odrzucona przez serwer",
+    "rejected_few": "{{count}} zmiany odrzucone przez serwer",
+    "rejected_many": "{{count}} zmian odrzuconych przez serwer",
+    "rejected_other": "{{count}} zmiany odrzucone przez serwer",
     "offline": "Offline",
     "unreachable": "Serwer niedostępny",
     "signedOut": "Zaloguj się ponownie",
@@ -140,7 +145,7 @@
     "reSignInFailed": "Logowanie się nie powiodło. Spróbuj ponownie.",
     "pendingDialog": {
       "title": "Niezsynchronizowane zmiany",
-      "body": "Niektóre zmiany nie trafiły jeszcze na serwer. Wylogowanie bez synchronizacji usunie je z tego telefonu.",
+      "body": "Niektóre zmiany nie trafiły na serwer: czekają na wysłanie albo serwer ich nie przyjął. Wylogowanie usunie je z tego telefonu.",
       "syncNow": "Synchronizuj teraz",
       "signOutAnyway": "Wyloguj i utrać zmiany"
     }

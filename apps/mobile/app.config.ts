@@ -19,7 +19,13 @@ export function buildConfig(variant: Variant): ExpoConfig {
       // Health data must never leave the phone: no Auto Backup to Google Drive (see plugins/withNoBackup.js).
       allowBackup: false,
       package: dev ? `${APP_ID}.dev` : APP_ID,
-      permissions: ['INTERNET', 'POST_NOTIFICATIONS', 'RECEIVE_BOOT_COMPLETED', 'VIBRATE', 'USE_EXACT_ALARM'],
+      permissions: [
+        'INTERNET',
+        'POST_NOTIFICATIONS',
+        'RECEIVE_BOOT_COMPLETED',
+        'VIBRATE',
+        'USE_EXACT_ALARM',
+      ],
       blockedPermissions: [
         'com.google.android.gms.permission.AD_ID',
         'android.permission.READ_EXTERNAL_STORAGE',

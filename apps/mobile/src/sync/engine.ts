@@ -17,12 +17,10 @@ import type { AppDb } from '../db/schema';
 import { setSyncStatus } from './status';
 import type { SyncState } from './status';
 
-export type SyncOutcome =
-  | { ok: true }
-  | {
-      ok: false;
-      reason: 'offline' | 'signed_out' | 'unreachable' | 'app_too_old' | 'error';
-    };
+/** Every failure reason is also a SyncState, so the status can show it as is. */
+type FailureReason = Extract<SyncState, 'offline' | 'signed_out' | 'unreachable' | 'error'>;
+
+export type SyncOutcome = { ok: true } | { ok: false; reason: FailureReason };
 
 export type SyncEngine = {
   syncNow(): Promise<SyncOutcome>;
@@ -191,7 +189,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
         if (e instanceof Disposed || stopped) return { ok: false, reason: 'signed_out' };
         const outcome = await mapError(e);
         if (stopped) return outcome;
-        refresh(outcome.reason as SyncState);
+        refresh(outcome.reason);
         return outcome;
       }
       refresh('idle');

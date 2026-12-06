@@ -24,6 +24,12 @@ describe('i18n', () => {
     expect(i18n.t('sync.pending', { count: 22 })).toBe('22 zmiany czekają');
     expect(i18n.t('sync.pending', { count: 12 })).toBe('12 zmian czeka');
   });
+  it('pluralises rejected changes in Polish', () => {
+    expect(i18n.t('sync.rejected', { count: 1 })).toBe('1 zmiana odrzucona przez serwer');
+    expect(i18n.t('sync.rejected', { count: 3 })).toBe('3 zmiany odrzucone przez serwer');
+    expect(i18n.t('sync.rejected', { count: 5 })).toBe('5 zmian odrzuconych przez serwer');
+    expect(i18n.t('sync.rejected', { count: 22 })).toBe('22 zmiany odrzucone przez serwer');
+  });
   it('resolves the app name', () => {
     expect(i18n.t('common.appName')).toBe('Weight Record');
   });

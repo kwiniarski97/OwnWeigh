@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { ENTITIES } from '@wr/shared';
 import type { EntityName } from '@wr/shared';
 import { useSession } from '../../src/auth/session';
-import { liveRowCounts, onLocalWrite } from '../../src/db/repo';
+import { liveRowCounts, onLocalWrite, pendingCount, rejectedCount } from '../../src/db/repo';
 import { useAppTheme } from '../../src/theme/theme';
 import { SyncStatusChip } from '../../src/ui/SyncStatusChip';
 
@@ -17,6 +17,7 @@ function HomeScreen() {
   const [counts, setCounts] = useState<Record<EntityName, number> | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [dialog, setDialog] = useState(false);
+  const [unsynced, setUnsynced] = useState({ pending: 0, rejected: 0 });
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
@@ -49,8 +50,10 @@ function HomeScreen() {
     setFailed(false);
     try {
       const result = await signOut({ force });
-      if (result === 'has_pending') setDialog(true);
-      else setDialog(false);
+      if (result === 'has_pending') {
+        if (db) setUnsynced({ pending: pendingCount(db), rejected: rejectedCount(db) });
+        setDialog(true);
+      } else setDialog(false);
     } catch {
       setDialog(false);
       setFailed(true);
@@ -97,6 +100,12 @@ function HomeScreen() {
         <Dialog visible={dialog} onDismiss={() => setDialog(false)}>
           <Dialog.Title>{t('auth.pendingDialog.title')}</Dialog.Title>
           <Dialog.Content>
+            {unsynced.pending > 0 ? (
+              <Text variant="bodyMedium">{t('sync.pending', { count: unsynced.pending })}</Text>
+            ) : null}
+            {unsynced.rejected > 0 ? (
+              <Text variant="bodyMedium">{t('sync.rejected', { count: unsynced.rejected })}</Text>
+            ) : null}
             <Text variant="bodyMedium">{t('auth.pendingDialog.body')}</Text>
           </Dialog.Content>
           <Dialog.Actions>
