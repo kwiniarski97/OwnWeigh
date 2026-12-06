@@ -1,6 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { createRemoteJWKSet, type JWTVerifyGetKey } from 'jose';
-import { Inject } from '@nestjs/common';
 import type { Env } from '../config/env';
 import { ENV } from '../config/env.token';
 

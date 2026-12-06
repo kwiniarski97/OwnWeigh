@@ -1,11 +1,11 @@
 import { Logger } from '@nestjs/common';
+import { str, verifiedEmail } from './claims';
 import type { OidcDiscovery } from './discovery';
 
 export type UserinfoResult = { email?: string; name?: string; preferredUsername?: string };
 export type UserinfoFetcher = (accessToken: string, expectedSub: string) => Promise<UserinfoResult | null>;
 export const USERINFO = Symbol('USERINFO');
 
-const str = (v: unknown): string | undefined => (typeof v === 'string' && v !== '' ? v : undefined);
 
 /** Default fetcher: the discovery `userinfo_endpoint`. Never throws. */
 export function createUserinfoFetcher(discovery: OidcDiscovery): UserinfoFetcher {
@@ -25,7 +25,7 @@ export function createUserinfoFetcher(discovery: OidcDiscovery): UserinfoFetcher
         logger.warn('userinfo sub mismatch, ignoring response');
         return null;
       }
-      return { email: str(j.email), name: str(j.name), preferredUsername: str(j.preferred_username) };
+      return { email: verifiedEmail(j), name: str(j.name), preferredUsername: str(j.preferred_username) };
     } catch (e) {
       logger.warn(`userinfo failed: ${e instanceof Error ? e.name : 'error'}`);
       return null;

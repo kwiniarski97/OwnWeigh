@@ -18,6 +18,13 @@ describe('userinfo fetcher', () => {
     expect(await createUserinfoFetcher(discovery)('tok', 'alice')).toEqual({ email: 'a@x.io', name: 'Alice', preferredUsername: 'al' });
   });
 
+  it('drops the email when email_verified is false', async () => {
+    respond({ sub: 'alice', email: 'a@x.io', email_verified: false, name: 'Alice' });
+    const r = await createUserinfoFetcher(discovery)('tok', 'alice');
+    expect(r?.email).toBeUndefined();
+    expect(r?.name).toBe('Alice');
+  });
+
   it('returns null when sub differs (OIDC Core 5.3.2)', async () => {
     respond({ sub: 'mallory', email: 'm@x.io' });
     expect(await createUserinfoFetcher(discovery)('tok', 'alice')).toBeNull();

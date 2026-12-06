@@ -3,6 +3,7 @@ import { type JWTPayload, type JWTVerifyGetKey, jwtVerify } from 'jose';
 import { AppException } from '../common/errors';
 import type { Env } from '../config/env';
 import { ENV } from '../config/env.token';
+import { str, verifiedEmail } from './claims';
 
 export const JWKS = Symbol('JWKS');
 
@@ -16,7 +17,6 @@ export type VerifiedClaims = {
 };
 
 const ALGORITHMS = ['RS256', 'PS256', 'ES256', 'EdDSA'];
-const str = (v: unknown): string | undefined => (typeof v === 'string' && v !== '' ? v : undefined);
 
 @Injectable()
 export class TokenVerifier {
@@ -45,7 +45,7 @@ export class TokenVerifier {
     }
 
     const claims: VerifiedClaims = { iss: this.env.OIDC_ISSUER, sub: payload.sub };
-    const email = str(payload.email);
+    const email = verifiedEmail(payload);
     const name = str(payload.name);
     const preferredUsername = str(payload.preferred_username);
     if (email) claims.email = email;

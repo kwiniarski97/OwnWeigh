@@ -55,6 +55,10 @@ weight.example.com {
 
 Caddy obtains the certificate automatically. When the proxy sits in front of the server, set `TRUST_PROXY=1`.
 
+### Sharing and email addresses
+
+Sharing looks people up by email address, so it relies on your OIDC provider verifying email addresses. The server ignores an `email` claim that the provider marks as unverified (`email_verified: false`).
+
 ### Backups
 
 All data is one SQLite database in `/data` (`weight-record.db`). Either stop the container and copy the whole `/data` volume, or take a consistent online copy:

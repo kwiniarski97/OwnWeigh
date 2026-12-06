@@ -27,6 +27,15 @@ describe('TokenVerifier', () => {
     expect(await verifier.verify(token)).toEqual({ iss: TEST_ISSUER, sub: 'alice', email: 'a@x.io', name: 'Alice', preferredUsername: 'al' });
   });
 
+  it('ignores the email claim when email_verified is false, keeps it when true or absent', async () => {
+    const { issuer, verifier } = await setup();
+    const unverified = await verifier.verify(await issuer.sign({ sub: 'a', email: 'a@x.io', email_verified: false }));
+    expect(unverified).not.toHaveProperty('email');
+    const verified = await verifier.verify(await issuer.sign({ sub: 'a', email: 'a@x.io', email_verified: true }));
+    expect(verified.email).toBe('a@x.io');
+    expect((await verifier.verify(await issuer.sign({ sub: 'a', email: 'a@x.io' }))).email).toBe('a@x.io');
+  });
+
   it('rejects a wrong issuer', async () => {
     const { issuer, verifier } = await setup();
     await rejects(verifier.verify(await issuer.sign({ sub: 'a', iss: 'https://evil.test' })), 'UNAUTHENTICATED', 401);
