@@ -1,0 +1,37 @@
+{
+  "name": "server",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "nest build --webpack",
+    "start": "node dist/main.js",
+    "dev": "nest start --watch --webpack",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@nestjs/common": "^11.1.0",
+    "@nestjs/core": "^11.1.0",
+    "@nestjs/platform-express": "^11.1.0",
+    "@nestjs/swagger": "^11.2.0",
+    "@nestjs/throttler": "^6.4.0",
+    "@wr/shared": "workspace:*",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.1",
+    "uuid": "^14.0.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "^11.0.0",
+    "@nestjs/testing": "^11.1.0",
+    "@swc/core": "^1.15.0",
+    "@types/express": "^5.0.0",
+    "@types/node": "^26.6.11",
+    "@types/supertest": "^6.0.0",
+    "supertest": "^7.1.0",
+    "ts-loader": "^9.5.0",
+    "unplugin-swc": "^1.5.0",
+    "webpack": "^5.100.0",
+    "webpack-node-externals": "^3.0.0"
+  }
+}

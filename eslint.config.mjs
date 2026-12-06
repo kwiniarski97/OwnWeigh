@@ -13,6 +13,7 @@ export default tseslint.config(
       '**/coverage/**',
       '**/.expo/**',
       '**/build/**',
+      'apps/server/webpack.config.cjs',
       '**/ios/**',
       '.superpowers/**',
       '.idea/**',
