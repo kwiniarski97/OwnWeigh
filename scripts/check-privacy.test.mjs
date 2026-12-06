@@ -18,6 +18,19 @@ describe('findBannedPackages', () => {
     ]);
   });
 
+  test('flags the extended banned list (prefixes and exact names)', () => {
+    expect(findBannedPackages(read('lock-dirty-extra.yaml')).sort()).toEqual([
+      '@firebase/app',
+      '@logrocket/react-native',
+      '@newrelic/browser-agent',
+      'appcenter-analytics',
+      'dd-trace',
+      'mixpanel-react-native',
+      'react-native-fbsdk-next',
+      'rollbar',
+    ]);
+  });
+
   test('clean lockfile passes, including near-miss names', () => {
     expect(findBannedPackages(read('lock-clean.yaml'))).toEqual([]);
   });

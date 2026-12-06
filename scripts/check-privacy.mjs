@@ -22,6 +22,23 @@ const BANNED = [
   'newrelic',
   'react-native-google-mobile-ads',
   'expo-ads-',
+  '@firebase/',
+  'mixpanel-',
+  'newrelic-',
+  '@newrelic/',
+  'dd-trace',
+  'appcenter',
+  'appcenter-',
+  '@rudderstack/',
+  'logrocket',
+  '@logrocket/',
+  'rollbar',
+  '@honeybadger-io/',
+  'applicationinsights',
+  'expo-firebase-',
+  'expo-analytics-',
+  'expo-facebook',
+  'react-native-fbsdk-next',
 ];
 
 const isBanned = (name) =>

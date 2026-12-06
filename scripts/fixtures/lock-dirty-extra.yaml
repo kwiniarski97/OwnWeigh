@@ -1,0 +1,59 @@
+lockfileVersion: '9.0'
+
+importers:
+  .:
+    dependencies:
+      left-pad:
+        specifier: ^1.0.0
+        version: 1.0.0
+
+packages:
+  left-pad@1.0.0:
+    resolution: { integrity: sha512-aaa }
+
+  mixpanel-react-native@3.0.0:
+    resolution: { integrity: sha512-bbb }
+
+  '@firebase/app@0.10.0':
+    resolution: { integrity: sha512-ccc }
+
+  dd-trace@5.0.0:
+    resolution: { integrity: sha512-ddd }
+
+  appcenter-analytics@5.0.0:
+    resolution: { integrity: sha512-eee }
+
+  '@logrocket/react-native@1.0.0':
+    resolution: { integrity: sha512-fff }
+
+  rollbar@2.26.0:
+    resolution: { integrity: sha512-ggg }
+
+  '@newrelic/browser-agent@1.0.0':
+    resolution: { integrity: sha512-hhh }
+
+  react-native-fbsdk-next@13.0.0:
+    resolution: { integrity: sha512-iii }
+
+snapshots:
+  left-pad@1.0.0: {}
+
+  mixpanel-react-native@3.0.0: {}
+
+  '@firebase/app@0.10.0':
+    dependencies:
+      left-pad: 1.0.0
+
+  dd-trace@5.0.0: {}
+
+  appcenter-analytics@5.0.0: {}
+
+  '@logrocket/react-native@1.0.0(react@19.0.0)':
+    dependencies:
+      react: 19.0.0
+
+  rollbar@2.26.0: {}
+
+  '@newrelic/browser-agent@1.0.0': {}
+
+  react-native-fbsdk-next@13.0.0: {}

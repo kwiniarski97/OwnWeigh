@@ -29,6 +29,12 @@ packages:
   /legacy-ok/1.0.0:
     resolution: { integrity: sha512-ggg }
 
+  rollbar-free-logger@1.0.0:
+    resolution: { integrity: sha512-jjj }
+
+  expo-facebook-lite@1.0.0:
+    resolution: { integrity: sha512-kkk }
+
 snapshots:
   expo-updates-interface@1.0.0(expo@55.0.0):
     dependencies:
