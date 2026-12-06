@@ -33,6 +33,13 @@ describe('light palette', () => {
   });
 });
 
+describe('background', () => {
+  it('equals surface in both themes', () => {
+    expect(lightColors.background).toBe(lightColors.surface);
+    expect(darkColors.background).toBe(darkColors.surface);
+  });
+});
+
 describe('dark palette', () => {
   it('has a dark surface', () => {
     expect(relativeLuminance(darkColors.surface)).toBeLessThan(0.1);

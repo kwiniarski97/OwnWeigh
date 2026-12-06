@@ -53,5 +53,7 @@ export function buildColors(isDark: boolean): PaletteColors {
     onSurfaceDisabled: withAlpha(h(s.onSurface), 0.38),
     backdrop: withAlpha(h(s.scrim), 0.4),
   };
-  return isDark ? colors : { ...colors, ...light };
+  if (isDark) return colors;
+  const overridden = { ...colors, ...light };
+  return { ...overridden, background: overridden.surface };
 }
