@@ -16,6 +16,8 @@ export class PushService {
   push(user: User, raw: { id: string }[]): PushResponse {
     return {
       results: this.db.transaction((tx) => {
+        // M5: a concurrent DELETE /api/me between the auth guard and this transaction makes the insert fail on the
+        // owner FK -> 500 INTERNAL. Acceptable (rare); it is logged without any record data.
         const out: PushResult[] = [];
         for (const item of raw) {
           const reject = (code: 'VALIDATION_FAILED' | 'NOT_OWNER'): PushResult => ({ id: item.id, status: 'rejected', code });
@@ -25,8 +27,8 @@ export class PushService {
             continue;
           }
           const rec = parsed.data;
-          // The profile id rule is reachable only via profile tombstones: live profiles fail the shared refinement first.
-          if (rec.ownerId !== user.id || (rec.entity === 'profile' && rec.id !== user.id)) {
+          // Id rules (profile id, built-in type ids, v7) are enforced by the shared schema above.
+          if (rec.ownerId !== user.id) {
             out.push(reject('NOT_OWNER'));
             continue;
           }

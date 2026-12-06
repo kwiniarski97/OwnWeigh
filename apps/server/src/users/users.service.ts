@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { newId } from '@wr/shared';
+import { randomUUID } from 'node:crypto';
 import { and, eq, or } from 'drizzle-orm';
 import { USERINFO, type UserinfoFetcher } from '../auth/userinfo';
 import type { VerifiedClaims } from '../auth/token-verifier';
@@ -38,7 +38,8 @@ export class UsersService {
     return this.db.transaction((tx) => {
       tx.insert(users)
         .values({
-          id: newId(),
+          // UUIDv4 (not v7): record ids are v7, so a user id can never collide with a record id.
+          id: randomUUID(),
           oidcIssuer: claims.iss,
           oidcSubject: claims.sub,
           email: email ?? null,

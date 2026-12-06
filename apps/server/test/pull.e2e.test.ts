@@ -1,4 +1,4 @@
-import { newId, type PullResponse, type PushResponse, type ShareDto, type SyncRecord } from '@wr/shared';
+import { builtinMeasurementTypeId, newId, type PullResponse, type PushResponse, type ShareDto, type SyncRecord } from '@wr/shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createTestApp, type TestApp } from './helpers/app';
 import { makeIssuer, type TestIssuer } from './helpers/oidc';
@@ -38,7 +38,7 @@ const profile = (ownerId: string) => ({
 });
 const shot = (ownerId: string) => ({ ...base(ownerId), entity: 'shots', medicationId: newId(), takenAt: 5, doseMg: 2.5, site: 'arm_left', note: null });
 const checkin = (ownerId: string) => ({ ...base(ownerId), entity: 'checkins', at: 5, mood: 3, note: null });
-const waistType = (ownerId: string) => ({ ...base(ownerId), entity: 'measurement_types', key: 'waist', customName: null, sortOrder: 1, archived: false });
+const waistType = (ownerId: string) => ({ ...base(ownerId, builtinMeasurementTypeId(ownerId, 'waist')), entity: 'measurement_types', key: 'waist', customName: null, sortOrder: 1, archived: false });
 const rule = (ownerId: string) => ({
   ...base(ownerId),
   entity: 'reminder_rules',

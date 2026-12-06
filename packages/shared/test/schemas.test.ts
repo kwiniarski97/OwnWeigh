@@ -37,6 +37,7 @@ const fields: Record<EntityName, () => Record<string, unknown>> = {
   weight_entries: () => ({ ...base(), measuredAt: 5000, weightKg: 99.5, note: null }),
   measurement_types: () => ({
     ...base(),
+    id: builtinMeasurementTypeId(owner, 'waist'),
     key: 'waist',
     customName: null,
     sortOrder: 0,
@@ -119,8 +120,9 @@ describe('entity schemas', () => {
       expect(syncRecordSchema.safeParse(live('measurement_types', over)).success).toBe(false);
     }
     expect(
-      syncRecordSchema.safeParse(live('measurement_types', { key: null, customName: 'Calf' }))
-        .success,
+      syncRecordSchema.safeParse(
+        live('measurement_types', { id: newId(), key: null, customName: 'Calf' }),
+      ).success,
     ).toBe(true);
   });
 
@@ -233,11 +235,71 @@ describe('hardening gaps', () => {
   });
   it.each(ENTITIES)('categoryOf maps %s per CATEGORY_OF', (e) => {
     expect(categoryOf(syncRecordSchema.parse(live(e)))).toBe(CATEGORY_OF[e]);
-    expect(categoryOf(syncRecordSchema.parse(tomb({ entity: e })))).toBe(CATEGORY_OF[e]);
+    if (e !== 'profile') {
+      expect(categoryOf(syncRecordSchema.parse(tomb({ entity: e })))).toBe(CATEGORY_OF[e]);
+    }
   });
   it('uuid must be lowercase', () => {
     const id = newId();
     expect(uuid.safeParse(id).success).toBe(true);
     expect(uuid.safeParse(id.toUpperCase()).success).toBe(false);
+  });
+});
+
+describe('id rules', () => {
+  const v4 = '3f0c1f1e-5b0e-4c7e-9a52-0e6f1c2b7d11';
+  const tomb = (over: Record<string, unknown> = {}) => ({
+    entity: 'weight_entries',
+    ...base(),
+    deletedAt: 3000,
+    ...over,
+  });
+  const ok = (x: unknown) => syncRecordSchema.safeParse(x).success;
+
+  it('live profile id must equal ownerId (v4 owner ok)', () => {
+    expect(ok(live('profile', { id: v4, ownerId: v4 }))).toBe(true);
+    expect(ok(live('profile', { id: newId() }))).toBe(false);
+  });
+
+  it('built-in measurement types need the deterministic id', () => {
+    expect(ok(live('measurement_types'))).toBe(true);
+    expect(ok(live('measurement_types', { id: newId() }))).toBe(false);
+    expect(ok(live('measurement_types', { id: builtinMeasurementTypeId(owner, 'hips') }))).toBe(
+      false,
+    );
+    expect(ok(live('measurement_types', { id: builtinMeasurementTypeId(newId(), 'waist') }))).toBe(
+      false,
+    );
+  });
+
+  it('custom measurement types need a v7 id', () => {
+    const custom = { key: null, customName: 'Calf' };
+    expect(ok(live('measurement_types', { ...custom, id: newId() }))).toBe(true);
+    expect(ok(live('measurement_types', { ...custom, id: v4 }))).toBe(false);
+    expect(ok(live('measurement_types', { ...custom, id: owner }))).toBe(true);
+    expect(
+      ok(live('measurement_types', { ...custom, id: builtinMeasurementTypeId(owner, 'waist') })),
+    ).toBe(false);
+  });
+
+  it('other live records need a v7 id', () => {
+    for (const e of ENTITIES) {
+      if (e === 'profile' || e === 'measurement_types') continue;
+      expect(ok(live(e))).toBe(true);
+      expect(ok(live(e, { id: v4 }))).toBe(false);
+      expect(ok(live(e, { id: owner }))).toBe(true);
+    }
+    expect(ok(live('weight_entries', { id: owner.replace(/^(.{14})7/, '$14') }))).toBe(false);
+  });
+
+  it('tombstones need a v7 id and cannot target profile', () => {
+    expect(ok(tomb())).toBe(true);
+    expect(ok(tomb({ id: v4 }))).toBe(false);
+    expect(ok(tomb({ entity: 'profile', id: owner }))).toBe(false);
+    expect(
+      ok(tomb({ entity: 'measurement_types', id: builtinMeasurementTypeId(owner, 'waist') })),
+    ).toBe(false);
+    expect(ok(tomb({ entity: 'measurement_types' }))).toBe(true);
+    expect(tombstoneSchema.safeParse(tomb({ entity: 'profile', id: owner })).success).toBe(false);
   });
 });

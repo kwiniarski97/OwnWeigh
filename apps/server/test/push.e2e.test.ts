@@ -1,4 +1,4 @@
-import { newId, type PushResponse } from '@wr/shared';
+import { builtinMeasurementTypeId, newId, type PushResponse } from '@wr/shared';
 import { eq } from 'drizzle-orm';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DB } from '../src/db/db.module';
@@ -127,17 +127,105 @@ describe('POST /api/sync/push', () => {
     expect(db().select().from(records).where(eq(records.id, w.id)).get()).toMatchObject({ ownerId: a.id, updatedAt: 2000 });
   });
 
-  it('rejects a profile whose id is not the user id (NOT_OWNER)', async () => {
+  it('rejects a profile whose id is not the user id, and profile tombstones', async () => {
     await boot();
     const a = await login('alice');
-    const p = { entity: 'profile', id: newId(), ownerId: a.id, createdAt: 1, updatedAt: 2, deletedAt: null, heightCm: 180, startWeightKg: 100, startDate: '2026-01-01', goalWeightKg: 80 };
-    // Fails shared validation (profile id must equal ownerId) -> VALIDATION_FAILED
-    expect(results(await push(a.token, [p]))[0]).toMatchObject({ status: 'rejected', code: 'VALIDATION_FAILED' });
-    // A profile tombstone with id !== user.id is structurally valid, so the owner rule applies.
-    const tp = { entity: 'profile', id: newId(), ownerId: a.id, createdAt: 1, updatedAt: 2, deletedAt: 2 };
-    expect(results(await push(a.token, [tp]))[0]).toMatchObject({ status: 'rejected', code: 'NOT_OWNER' });
+    const p = {
+      entity: 'profile',
+      id: newId(),
+      ownerId: a.id,
+      createdAt: 1,
+      updatedAt: 2,
+      deletedAt: null,
+      heightCm: 180,
+      startWeightKg: 100,
+      startDate: '2026-01-01',
+      goalWeightKg: 80,
+    };
+    expect(results(await push(a.token, [p]))[0]).toMatchObject({
+      status: 'rejected',
+      code: 'VALIDATION_FAILED',
+    });
+    const tp = {
+      entity: 'profile',
+      id: a.id,
+      ownerId: a.id,
+      createdAt: 1,
+      updatedAt: 2,
+      deletedAt: 2,
+    };
+    expect(results(await push(a.token, [tp]))[0]).toMatchObject({
+      status: 'rejected',
+      code: 'VALIDATION_FAILED',
+    });
     const ok = { ...p, id: a.id };
     expect(results(await push(a.token, [ok]))[0]).toMatchObject({ status: 'accepted' });
+    expect(results(await push(a.token, [{ ...tp, updatedAt: 9, deletedAt: 9 }]))[0]).toMatchObject({
+      code: 'VALIDATION_FAILED',
+    });
+    expect(db().select().from(records).where(eq(records.id, a.id)).get()).toMatchObject({
+      deletedAt: null,
+    });
+  });
+
+  it("Bob cannot squat Alice's profile id or built-in type ids", async () => {
+    await boot();
+    const a = await login('alice');
+    const b = await login('bob');
+    const squat = weight(b.id, { id: a.id });
+    expect(results(await push(b.token, [squat]))[0]).toMatchObject({
+      status: 'rejected',
+      code: 'VALIDATION_FAILED',
+    });
+    const builtin = {
+      entity: 'measurement_types',
+      id: builtinMeasurementTypeId(a.id, 'waist'),
+      ownerId: b.id,
+      createdAt: 1,
+      updatedAt: 2,
+      deletedAt: null,
+      key: 'waist',
+      customName: null,
+      sortOrder: 0,
+      archived: false,
+    };
+    expect(results(await push(b.token, [builtin]))[0]).toMatchObject({
+      status: 'rejected',
+      code: 'VALIDATION_FAILED',
+    });
+    expect(db().select().from(records).all()).toHaveLength(0);
+    const p = {
+      entity: 'profile',
+      id: a.id,
+      ownerId: a.id,
+      createdAt: 1,
+      updatedAt: 2,
+      deletedAt: null,
+      heightCm: 180,
+      startWeightKg: 100,
+      startDate: '2026-01-01',
+      goalWeightKg: 80,
+    };
+    const own = { ...builtin, ownerId: a.id };
+    expect(results(await push(a.token, [p, own])).map((r) => r.status)).toEqual([
+      'accepted',
+      'accepted',
+    ]);
+  });
+
+  it('a tombstone for an id stored under another owner is NOT_OWNER and leaves the row unchanged', async () => {
+    await boot();
+    const a = await login('alice');
+    const b = await login('bob');
+    const w = weight(a.id);
+    await push(a.token, [w]);
+    const res = await push(b.token, [tomb({ ...w, ownerId: b.id })]);
+    expect(results(res)).toEqual([{ id: w.id, status: 'rejected', code: 'NOT_OWNER' }]);
+    expect(db().select().from(records).where(eq(records.id, w.id)).get()).toMatchObject({
+      ownerId: a.id,
+      deletedAt: null,
+      rev: 1,
+    });
   });
 
   it('rejects an entity mismatch with VALIDATION_FAILED and keeps the stored row', async () => {

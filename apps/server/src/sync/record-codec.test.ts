@@ -1,4 +1,4 @@
-import { type EntityName, newId, syncRecordSchema, type SyncRecord } from '@wr/shared';
+import { builtinMeasurementTypeId, type EntityName, newId, syncRecordSchema, type SyncRecord } from '@wr/shared';
 import { describe, expect, it } from 'vitest';
 import { fromRow, toRow } from './record-codec';
 
@@ -9,7 +9,7 @@ const sched = { type: 'weekly', weekday: 7, time: '18:00' } as const;
 const live: Record<EntityName, Record<string, unknown>> = {
   profile: { ...base(owner), entity: 'profile', heightCm: 180, startWeightKg: 100, startDate: '2026-01-01', goalWeightKg: 80 },
   weight_entries: { ...base(), entity: 'weight_entries', measuredAt: 5, weightKg: 87.3, note: 'n' },
-  measurement_types: { ...base(), entity: 'measurement_types', key: 'waist', customName: null, sortOrder: 1, archived: false },
+  measurement_types: { ...base(builtinMeasurementTypeId(owner, 'waist')), entity: 'measurement_types', key: 'waist', customName: null, sortOrder: 1, archived: false },
   measurement_entries: { ...base(), entity: 'measurement_entries', typeId: newId(), measuredAt: 5, valueCm: 90 },
   medications: { ...base(), entity: 'medications', name: 'M', schedule: sched, active: true, startedOn: '2026-01-01' },
   dose_changes: { ...base(), entity: 'dose_changes', medicationId: newId(), doseMg: 2.5, effectiveFrom: 5 },

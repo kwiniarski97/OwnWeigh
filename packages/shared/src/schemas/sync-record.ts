@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { version } from 'uuid';
+import { builtinMeasurementTypeId } from '../ids';
 import { CATEGORY_OF, ENTITIES } from '../constants';
 import type { Category, EntityName } from '../constants';
 import { epochMs, uuid } from './common';
@@ -9,7 +11,9 @@ const live = <const E extends EntityName>(entity: E) => ({
   deletedAt: z.null(),
 });
 
-export const liveRecordSchema = z.discriminatedUnion('entity', [
+const isV7 = (id: string): boolean => version(id) === 7;
+
+const liveRecordBase = z.discriminatedUnion('entity', [
   ENTITY_SCHEMAS.profile.extend(live('profile')),
   ENTITY_SCHEMAS.weight_entries.extend(live('weight_entries')),
   ENTITY_SCHEMAS.measurement_types.extend(live('measurement_types')),
@@ -22,15 +26,39 @@ export const liveRecordSchema = z.discriminatedUnion('entity', [
   ENTITY_SCHEMAS.reminder_rules.extend(live('reminder_rules')),
 ]);
 
-/** Tombstone: identity and timestamps only, never health fields. */
-export const tombstoneSchema = z.strictObject({
-  entity: z.enum(ENTITIES),
-  id: uuid,
-  ownerId: uuid,
-  createdAt: epochMs,
-  updatedAt: epochMs,
-  deletedAt: epochMs,
+/**
+ * Id rules (stateless, so another user cannot squat an id): the profile id is the owner id,
+ * built-in measurement types use the deterministic id, everything else is a UUIDv7.
+ */
+export const liveRecordSchema = liveRecordBase.superRefine((r, ctx) => {
+  const bad = (message: string) => ctx.addIssue({ code: 'custom', message, path: ['id'] });
+  if (r.entity === 'profile') {
+    if (r.id !== r.ownerId) bad('profile id must equal ownerId');
+  } else if (r.entity === 'measurement_types' && r.key !== null) {
+    if (r.id !== builtinMeasurementTypeId(r.ownerId, r.key))
+      bad('built-in type id must be deterministic');
+  } else if (!isV7(r.id)) {
+    bad('id must be a UUIDv7');
+  }
 });
+
+/** Tombstone: identity and timestamps only, never health fields. */
+export const tombstoneSchema = z
+  .strictObject({
+    entity: z.enum(ENTITIES),
+    id: uuid,
+    ownerId: uuid,
+    createdAt: epochMs,
+    updatedAt: epochMs,
+    deletedAt: epochMs,
+  })
+  .superRefine((t, ctx) => {
+    // Profiles and built-in types have fixed ids and are never deleted (deletes win, so it would be permanent).
+    if (t.entity === 'profile')
+      ctx.addIssue({ code: 'custom', message: 'profile cannot be deleted', path: ['entity'] });
+    else if (!isV7(t.id))
+      ctx.addIssue({ code: 'custom', message: 'id must be a UUIDv7', path: ['id'] });
+  });
 
 export const syncRecordSchema = z.union([liveRecordSchema, tombstoneSchema]);
 
