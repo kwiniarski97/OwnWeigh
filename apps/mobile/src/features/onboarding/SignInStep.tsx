@@ -16,15 +16,19 @@ export function SignInStep() {
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
 
-  // While our own sign-in runs the account appears before we navigate on; onSignIn routes then.
-  if (account && !busy) return <Redirect href="/(tabs)" />;
-  if (!pending) return <Redirect href="/onboarding/server" />;
+  // While our own sign-in runs (and after it succeeded) the session changes under us: the account
+  // appears and `pending` is cleared before onSignIn navigates. Only onSignIn routes then.
+  if (!busy) {
+    if (account) return <Redirect href="/(tabs)" />;
+    if (!pending) return <Redirect href="/onboarding/server" />;
+  }
 
   async function onSignIn() {
     if (inFlight.current) return;
     inFlight.current = true;
     setBusy(true);
     setError(null);
+    let navigated = false;
     try {
       const result = await signIn();
       if (result.ok) {
@@ -32,6 +36,7 @@ export function SignInStep() {
         // Leave onboarding for good: Back must not return to it.
         if (router.canDismiss()) router.dismissAll();
         router.replace(result.hasProfile ? '/(tabs)' : '/onboarding/profile');
+        navigated = true;
         return;
       }
       if (result.error === 'cancelled') return;
@@ -40,7 +45,8 @@ export function SignInStep() {
       setError(known.success ? t(`errors.${known.data}`) : t(`onboarding.signin.errors.${local}`));
     } finally {
       inFlight.current = false;
-      setBusy(false);
+      // After navigating, stay busy so the redirects above can't override the chosen route.
+      if (!navigated) setBusy(false);
     }
   }
 
