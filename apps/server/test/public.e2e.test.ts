@@ -20,7 +20,7 @@ describe('public endpoints', () => {
     const res = await t.http.get('/api/config');
     expect(res.status).toBe(200);
     const body = configResponseSchema.parse(res.body);
-    expect(body.issuer).toBe('http://localhost:8080/realms/weight-record');
+    expect(body.issuer).toBe('https://issuer.test/realms/wr');
     expect(body.clientId).toBe('weight-record-app');
     expect(body.serverVersion).toBe('0.1.0');
     expect(body.minAppVersion).toBe('0.1.0');
@@ -29,7 +29,7 @@ describe('public endpoints', () => {
   });
 
   it('adds the groups scope when OIDC_REQUIRED_GROUP is set', async () => {
-    t = await createTestApp({ OIDC_REQUIRED_GROUP: 'wr' });
+    t = await createTestApp({ env: { OIDC_REQUIRED_GROUP: 'wr' } });
     const res = await t.http.get('/api/config');
     expect((res.body as { scopes: string[] }).scopes).toContain('groups');
   });
@@ -46,7 +46,7 @@ describe('public endpoints', () => {
   });
 
   it('rejects a body over BODY_LIMIT with 413 PAYLOAD_TOO_LARGE', async () => {
-    t = await createTestApp({ BODY_LIMIT: '1kb' });
+    t = await createTestApp({ env: { BODY_LIMIT: '1kb' } });
     const res = await t.http.post('/api/anything').send({ blob: 'x'.repeat(5000) });
     expect(res.status).toBe(413);
     expect(res.body).toEqual({ code: 'PAYLOAD_TOO_LARGE' });

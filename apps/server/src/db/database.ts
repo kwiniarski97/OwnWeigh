@@ -1,4 +1,3 @@
-import { Logger } from '@nestjs/common';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import Database from 'better-sqlite3';
@@ -37,7 +36,6 @@ export function openDatabase(dataDir: string, migrationsFolder: string = resolve
   client.pragma('foreign_keys = ON');
   client.pragma('busy_timeout = 5000');
   const db = createDb(client);
-  new Logger('Database').log(`Migrations folder: ${migrationsFolder}`);
   migrate(db, { migrationsFolder });
   return db;
 }

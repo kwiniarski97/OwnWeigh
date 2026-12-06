@@ -4,7 +4,10 @@ import { join } from 'node:path';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { createApp } from '../../src/app';
+import type { JWTVerifyGetKey } from 'jose';
+import type { UserinfoFetcher } from '../../src/auth/userinfo';
 import { parseEnv } from '../../src/config/env';
+import { makeIssuer, TEST_CLIENT_ID, TEST_ISSUER } from './oidc';
 
 export type TestApp = {
   app: NestExpressApplication;
@@ -13,17 +16,19 @@ export type TestApp = {
   close(): Promise<void>;
 };
 
-export async function createTestApp(envOverrides: Record<string, string> = {}): Promise<TestApp> {
+export type TestAppOptions = { jwks?: JWTVerifyGetKey; userinfo?: UserinfoFetcher; env?: Record<string, string> };
+
+export async function createTestApp(opts: TestAppOptions = {}): Promise<TestApp> {
   const dataDir = await mkdtemp(join(tmpdir(), 'wr-test-'));
   const env = parseEnv({
-    OIDC_ISSUER: 'http://localhost:8080/realms/weight-record',
-    OIDC_CLIENT_ID: 'weight-record-app',
+    OIDC_ISSUER: TEST_ISSUER,
+    OIDC_CLIENT_ID: TEST_CLIENT_ID,
     PUBLIC_URL: 'http://localhost:3000',
     LOG_LEVEL: 'error',
     DATA_DIR: dataDir,
-    ...envOverrides,
+    ...opts.env,
   });
-  const app = await createApp(env);
+  const app = await createApp(env, { jwks: opts.jwks ?? (await makeIssuer()).jwks, userinfo: opts.userinfo ?? (() => Promise.resolve(null)) });
   await app.init();
   const http = request.agent(app.getHttpServer());
   return {

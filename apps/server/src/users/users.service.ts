@@ -1,0 +1,62 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { newId } from '@wr/shared';
+import { and, eq } from 'drizzle-orm';
+import { USERINFO, type UserinfoFetcher } from '../auth/userinfo';
+import type { VerifiedClaims } from '../auth/token-verifier';
+import type { AppDb } from '../db/database';
+import { DB } from '../db/db.module';
+import { users } from '../db/schema';
+
+export type User = typeof users.$inferSelect;
+
+@Injectable()
+export class UsersService {
+  constructor(
+    @Inject(DB) private readonly db: AppDb,
+    @Inject(USERINFO) private readonly userinfo: UserinfoFetcher,
+  ) {}
+
+  private find(iss: string, sub: string): User | undefined {
+    return this.db
+      .select()
+      .from(users)
+      .where(and(eq(users.oidcIssuer, iss), eq(users.oidcSubject, sub)))
+      .get();
+  }
+
+  async findOrCreate(claims: VerifiedClaims, accessToken: string): Promise<User> {
+    let { email, name, preferredUsername } = claims;
+    if (!this.find(claims.iss, claims.sub) && !email) {
+      // Only at account creation, only to fill the gaps; errors yield null.
+      const info = await this.userinfo(accessToken);
+      email = info?.email;
+      name ??= info?.name;
+      preferredUsername ??= info?.preferredUsername;
+    }
+    const derivedName = name ?? preferredUsername ?? email;
+
+    return this.db.transaction((tx) => {
+      tx.insert(users)
+        .values({
+          id: newId(),
+          oidcIssuer: claims.iss,
+          oidcSubject: claims.sub,
+          email: email ?? null,
+          displayName: derivedName ?? 'User',
+          createdAt: Date.now(),
+        })
+        .onConflictDoNothing({ target: [users.oidcIssuer, users.oidcSubject] })
+        .run();
+      const row = tx
+        .select()
+        .from(users)
+        .where(and(eq(users.oidcIssuer, claims.iss), eq(users.oidcSubject, claims.sub)))
+        .get() as User;
+      const patch: Partial<Pick<User, 'email' | 'displayName'>> = {};
+      if (email && email !== row.email) patch.email = email;
+      if (derivedName && derivedName !== row.displayName) patch.displayName = derivedName;
+      if (Object.keys(patch).length === 0) return row;
+      return tx.update(users).set(patch).where(eq(users.id, row.id)).returning().get();
+    });
+  }
+}

@@ -1,6 +1,6 @@
-import { type DynamicModule, Global, Inject, Module, type OnApplicationShutdown } from '@nestjs/common';
+import { type DynamicModule, Global, Inject, Logger, Module, type OnApplicationShutdown } from '@nestjs/common';
 import type { Env } from '../config/env';
-import { type AppDb, closeDatabase, openDatabase } from './database';
+import { type AppDb, closeDatabase, openDatabase, resolveMigrationsDir } from './database';
 
 export const DB = Symbol('DB');
 
@@ -12,7 +12,12 @@ export class DbModule implements OnApplicationShutdown {
   static register(env: Env): DynamicModule {
     return {
       module: DbModule,
-      providers: [{ provide: DB, useFactory: (): AppDb => openDatabase(env.DATA_DIR) }],
+      providers: [{ provide: DB, useFactory: (): AppDb => {
+          const migrationsFolder = resolveMigrationsDir();
+          new Logger('Database').log(`Migrations folder: ${migrationsFolder}`);
+          return openDatabase(env.DATA_DIR, migrationsFolder);
+        },
+      }],
       exports: [DB],
     };
   }
