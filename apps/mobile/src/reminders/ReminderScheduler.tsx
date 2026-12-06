@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useSession, registerSignOutHook } from '../auth/session';
 import { onLocalWrite } from '../db/repo';
 import { buildReminderPlan } from './plan';
+import { createReminderRunner, stopAllReminderRunners } from './runner';
 import { loadPlanInput } from './rules-repo';
 import {
   cancelAllReminders,
@@ -20,52 +21,34 @@ export function ReminderScheduler() {
   useEffect(() => {
     installForegroundHandler();
     void ensureChannel().catch(() => undefined);
-    return registerSignOutHook(cancelAllReminders);
+    // Stop every run and wait for it before cancelling, so nothing of this account is scheduled afterwards.
+    return registerSignOutHook(async () => {
+      await stopAllReminderRunners();
+      await cancelAllReminders();
+    });
   }, []);
 
   useEffect(() => {
     if (!db || !me) return;
-    let stale = false;
-    let running = false;
-    let again = false;
+    const runner = createReminderRunner({
+      plan: () => buildReminderPlan(loadPlanInput(db, me, new Date())),
+      apply: rescheduleAll,
+      // Scheduling is best effort; the next trigger tries again. Only the error name is logged.
+      onError: (name) => console.warn('reminder reschedule failed:', name),
+    });
     let timer: ReturnType<typeof setTimeout> | null = null;
-
-    async function run() {
-      // One reschedule at a time; a request during a run triggers one more run.
-      if (running) {
-        again = true;
-        return;
-      }
-      running = true;
-      try {
-        do {
-          again = false;
-          if (stale || !db || !me) return;
-          try {
-            const plan = buildReminderPlan(loadPlanInput(db, me, new Date()));
-            await rescheduleAll(plan, () => stale);
-          } catch {
-            // scheduling is best effort; the next trigger tries again
-          }
-        } while (again);
-      } finally {
-        running = false;
-      }
-    }
-
     function later() {
       if (timer) clearTimeout(timer);
-      timer = setTimeout(() => void run(), DEBOUNCE_MS);
+      timer = setTimeout(() => runner.request(), DEBOUNCE_MS);
     }
-
-    void run();
+    runner.request();
     const offWrite = onLocalWrite(later);
     const offSynced = engine?.onSynced(later);
     return () => {
-      stale = true;
       if (timer) clearTimeout(timer);
       offWrite();
       offSynced?.();
+      void runner.stop();
     };
   }, [db, me, engine]);
 

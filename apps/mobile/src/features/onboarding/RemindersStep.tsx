@@ -13,6 +13,7 @@ import {
   type RuleKind,
   type RuleValue,
 } from '../../reminders/rules-repo';
+import { listActiveMedications } from '../log/shot-defaults';
 import { RuleToggle } from '../reminders/RuleToggle';
 
 export function RemindersStep() {
@@ -45,7 +46,7 @@ function RemindersView({ db, me }: { db: AppDb; me: string }) {
     setPermission(await requestNotificationPermission());
   }
 
-  function onContinue() {
+  async function onContinue() {
     if (busy) return;
     setFailed(false);
     const enabled = (Object.keys(rules) as RuleKind[]).filter((k) => rules[k].enabled);
@@ -55,6 +56,9 @@ function RemindersView({ db, me }: { db: AppDb; me: string }) {
     }
     setBusy(true);
     try {
+      // Not asked yet, but reminders will exist (a rule or a medication): ask now.
+      if (permission === null && (enabled.length > 0 || listActiveMedications(db, me).length > 0))
+        await requestNotificationPermission().catch(() => undefined);
       for (const k of enabled) saveRule(db, me, k, rules[k], Date.now());
       leave();
     } catch {
@@ -97,7 +101,7 @@ function RemindersView({ db, me }: { db: AppDb; me: string }) {
       <HelperText type="error" visible={failed}>
         {t('onboarding.reminders.saveFailed')}
       </HelperText>
-      <Button mode="contained" testID="continue" onPress={onContinue} disabled={busy}>
+      <Button mode="contained" testID="continue" onPress={() => void onContinue()} disabled={busy}>
         {t('onboarding.reminders.continue')}
       </Button>
       <Button mode="text" testID="skip" onPress={leave} disabled={busy}>

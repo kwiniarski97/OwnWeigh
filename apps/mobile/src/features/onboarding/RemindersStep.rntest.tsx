@@ -57,13 +57,15 @@ beforeEach(() => {
 });
 
 describe('RemindersStep', () => {
-  it('saves only the rules turned on, then opens the app', () => {
+  it('saves only the rules turned on, asks for permission, then opens the app', async () => {
     act(() => {
       handler(byTestId('rule-weigh_in'), 'onValueChange')?.(true);
     });
-    act(() => {
+    await act(() => {
       handler(byTestId('continue'), 'onPress')?.();
+      return Promise.resolve();
     });
+    expect(mockRequest).toHaveBeenCalledTimes(1);
     expect(getRule(mockDb.current, mockMe, 'weigh_in')).toMatchObject({ enabled: true });
     expect(getRule(mockDb.current, mockMe, 'measurement')).toBeNull();
     expect(mockReplace).toHaveBeenCalledWith('/(tabs)');
@@ -74,6 +76,7 @@ describe('RemindersStep', () => {
       handler(byTestId('skip'), 'onPress')?.();
     });
     expect(getRule(mockDb.current, mockMe, 'weigh_in')).toBeNull();
+    expect(mockRequest).not.toHaveBeenCalled();
     expect(mockReplace).toHaveBeenCalledWith('/(tabs)');
   });
 
