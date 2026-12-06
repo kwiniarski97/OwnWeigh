@@ -4,6 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
+import { META_INSTANCE_ID_KEY } from '@wr/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { closeDatabase, openDatabase } from '../src/db/database';
 
@@ -21,6 +22,15 @@ const countOf = (file: string): number => {
   const db = new Database(file, { readonly: true });
   try {
     return db.prepare('SELECT count(*) FROM users').pluck().get() as number;
+  } finally {
+    db.close();
+  }
+};
+
+const keyOf = (file: string): string => {
+  const db = new Database(file, { readonly: true });
+  try {
+    return db.prepare('SELECT key FROM meta WHERE value = ?').pluck().get(idOf(file)) as string;
   } finally {
     db.close();
   }
@@ -49,6 +59,17 @@ describe('backup.cjs', () => {
     expect(idOf(dest)).toMatch(/^[0-9a-f-]{36}$/);
     expect(idOf(dest)).not.toBe(before);
     expect(idOf(src)).toBe(before);
+    expect(keyOf(dest)).toBe(META_INSTANCE_ID_KEY);
+  });
+
+  it('removes the copy when rotating its instance id fails', () => {
+    const db = new Database(src);
+    db.exec("CREATE TRIGGER block_meta BEFORE UPDATE ON meta BEGIN SELECT RAISE(ABORT, 'blocked'); END");
+    db.close();
+    const dest = join(dir, 'backup.db');
+    const r = spawnSync(process.execPath, [script, src, dest], { encoding: 'utf8' });
+    expect(r.status).toBe(1);
+    expect(existsSync(dest)).toBe(false);
   });
 
   it('--rotate-only changes the instance id in place', () => {

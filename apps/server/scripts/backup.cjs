@@ -4,6 +4,7 @@
 //   node scripts/backup.cjs --rotate-only <db>        only give <db> a fresh instance id (server stopped)
 // The instance id tells phones that the database was restored, so they resync (see README).
 const { randomUUID } = require('node:crypto');
+const fs = require('node:fs');
 const path = require('node:path');
 const Database = require('better-sqlite3');
 
@@ -37,7 +38,13 @@ async function main() {
   } finally {
     db.close();
   }
-  rotate(dest);
+  try {
+    rotate(dest);
+  } catch (e) {
+    // Never leave a backup that still carries the old instance id.
+    for (const f of [dest, dest + '-wal', dest + '-shm', dest + '-journal']) fs.rmSync(f, { force: true });
+    throw e;
+  }
 }
 
 main().then(
