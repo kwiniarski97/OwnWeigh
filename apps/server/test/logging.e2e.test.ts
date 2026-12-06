@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { newId } from '@wr/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createTestApp, type TestApp } from './helpers/app';
@@ -25,6 +26,9 @@ describe('logging', () => {
     vi.spyOn(process.stdout, 'write').mockImplementation(grab);
     vi.spyOn(process.stderr, 'write').mockImplementation(grab);
 
+    // Positive control: the capture and the debug level really see Nest log output.
+    new Logger('Probe').debug('probe-line');
+
     const base = { createdAt: 1, updatedAt: 2, deletedAt: null };
     const good = { entity: 'weight_entries', id: newId(), ownerId: owner, ...base, measuredAt: 5, weightKg: 87.3, note: 'SECRET-NOTE' };
     const foreign = { ...good, id: newId(), ownerId: newId() };
@@ -37,6 +41,7 @@ describe('logging', () => {
     vi.restoreAllMocks();
     expect(res.status).toBe(200);
     const out = captured.join('');
+    expect(out).toContain('probe-line');
     for (const secret of ['87.3', 'SECRET-NOTE', token]) expect(out).not.toContain(secret);
   });
 });

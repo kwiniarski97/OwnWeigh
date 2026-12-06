@@ -85,6 +85,27 @@ describe('POST /api/sync/push', () => {
     expect(results(again)).toEqual([{ id: w.id, status: 'ignored' }]);
   });
 
+  it('accepts a tombstone older than the stored live row (deletes win)', async () => {
+    await boot();
+    const a = await login('alice');
+    const w = weight(a.id, { updatedAt: 5000 });
+    await push(a.token, [w]);
+    const res = await push(a.token, [tomb(w, 1500)]);
+    expect(results(res)).toEqual([{ id: w.id, status: 'accepted', rev: 2 }]);
+    expect(db().select().from(records).where(eq(records.id, w.id)).get()).toMatchObject({ deletedAt: 1500, data: null });
+  });
+
+  it('rejects a tombstone with a foreign ownerId (NOT_OWNER)', async () => {
+    await boot();
+    const a = await login('alice');
+    const b = await login('bob');
+    const w = weight(a.id);
+    await push(a.token, [w]);
+    const res = await push(b.token, [tomb(w)]);
+    expect(results(res)).toEqual([{ id: w.id, status: 'rejected', code: 'NOT_OWNER' }]);
+    expect(db().select().from(records).where(eq(records.id, w.id)).get()).toMatchObject({ deletedAt: null });
+  });
+
   it('rejects a foreign ownerId with NOT_OWNER and stores nothing', async () => {
     await boot();
     const a = await login('alice');

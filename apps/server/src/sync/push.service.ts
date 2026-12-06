@@ -25,6 +25,7 @@ export class PushService {
             continue;
           }
           const rec = parsed.data;
+          // The profile id rule is reachable only via profile tombstones: live profiles fail the shared refinement first.
           if (rec.ownerId !== user.id || (rec.entity === 'profile' && rec.id !== user.id)) {
             out.push(reject('NOT_OWNER'));
             continue;
