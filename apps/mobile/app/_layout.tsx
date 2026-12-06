@@ -1,10 +1,36 @@
 import '../src/polyfills';
-import { useEffect, useState } from 'react';
-import { Stack } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { Stack, useRouter, type Href } from 'expo-router';
+import * as Notifications from 'expo-notifications';
 import { PaperProvider } from 'react-native-paper';
-import { SessionProvider } from '../src/auth/session';
+import { SessionProvider, useSession } from '../src/auth/session';
 import { initI18n } from '../src/i18n';
+import { ReminderScheduler } from '../src/reminders/ReminderScheduler';
 import { useAppTheme } from '../src/theme/theme';
+
+/** Opens the screen a tapped reminder points to, once per tap, including a tap that cold-started the app. */
+function NotificationTapHandler() {
+  const router = useRouter();
+  const { loaded, account } = useSession();
+  const response = Notifications.useLastNotificationResponse();
+  const handled = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!response || !loaded || !account) return;
+    if (response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
+    const id = response.notification.request.identifier;
+    const url = response.notification.request.content.data?.url;
+    if (handled.current === id || typeof url !== 'string' || !url.startsWith('/')) return;
+    // Let the launch redirect finish first, so it does not replace the sheet.
+    const timer = setTimeout(() => {
+      handled.current = id;
+      router.push(url as Href);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [response, loaded, account, router]);
+
+  return null;
+}
 
 function RootLayout() {
   const [ready, setReady] = useState(false);
@@ -38,6 +64,8 @@ function RootLayout() {
             options={{ presentation: 'formSheet', sheetAllowedDetents: 'fitToContents' }}
           />
         </Stack>
+        <ReminderScheduler />
+        <NotificationTapHandler />
       </SessionProvider>
     </PaperProvider>
   );

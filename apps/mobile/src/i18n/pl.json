@@ -90,6 +90,18 @@
         "schedule": "Sprawdź harmonogram.",
         "saveFailed": "Nie udało się zapisać leku. Spróbuj ponownie."
       }
+    },
+    "reminders": {
+      "title": "Przypomnienia",
+      "why": "Przypomnienia o zastrzykach, pomiarach i ważeniu pojawiają się jako powiadomienia na tym telefonie. Aplikacja nie wysyła ich z serwera, więc potrzebuje Twojej zgody na powiadomienia.",
+      "allow": "Zezwól na powiadomienia",
+      "allowed": "Powiadomienia są włączone.",
+      "denied": "Powiadomienia są wyłączone. Możesz je włączyć w ustawieniach telefonu.",
+      "weighIn": "Przypomnienie o ważeniu",
+      "measurement": "Przypomnienie o pomiarach",
+      "continue": "Dalej",
+      "skip": "Pomiń",
+      "saveFailed": "Nie udało się zapisać przypomnień. Spróbuj ponownie."
     }
   },
   "today": {
@@ -211,7 +223,20 @@
     }
   },
   "you": {
-    "title": "Ty"
+    "title": "Ty",
+    "reminders": {
+      "link": "Przypomnienia",
+      "title": "Przypomnienia",
+      "shotsInfo": "Przypomnienia o zastrzykach wynikają z harmonogramu leku.",
+      "weighIn": "Przypomnienie o ważeniu",
+      "measurement": "Przypomnienie o pomiarach",
+      "permissionDenied": "Powiadomienia są wyłączone, więc przypomnienia się nie pokażą.",
+      "openSettings": "Otwórz ustawienia",
+      "allow": "Zezwól na powiadomienia",
+      "exactAlarm": "Telefon nie pozwala na dokładne alarmy, więc przypomnienia mogą się spóźniać.",
+      "openAlarms": "Otwórz „Alarmy i przypomnienia”",
+      "saveFailed": "Nie udało się zapisać przypomnienia."
+    }
   },
   "sharing": {},
   "sync": {
@@ -290,7 +315,27 @@
     "arm_left": "Ramię, lewe",
     "arm_right": "Ramię, prawe"
   },
-  "notification": {},
+  "notification": {
+    "channel": "Przypomnienia",
+    "shot": {
+      "title": "Czas na zastrzyk",
+      "body": "{{name}}, dawka {{dose}}.",
+      "bodyNoDose": "{{name}}."
+    },
+    "shotFollowUp": {
+      "title": "Zastrzyk czeka na zapis",
+      "body": "{{name}}: zapisz go, gdy będziesz gotowa lub gotowy.",
+      "bodyNoDose": "{{name}}: zapisz go, gdy będziesz gotowa lub gotowy."
+    },
+    "measurement": {
+      "title": "Czas na pomiary",
+      "body": "Zmierz się i zapisz wyniki."
+    },
+    "weigh_in": {
+      "title": "Czas na ważenie",
+      "body": "Zapisz dzisiejszą wagę."
+    }
+  },
   "auth": {
     "signOut": "Wyloguj się",
     "differentAccount": "To inne konto. Aby zmienić konto, najpierw się wyloguj.",

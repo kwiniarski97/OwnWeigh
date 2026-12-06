@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import { Button, Dialog, Portal, Text } from 'react-native-paper';
+import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '../../src/auth/session';
 import { pendingCount, rejectedCount } from '../../src/db/repo';
@@ -10,6 +11,7 @@ import { SyncStatusChip } from '../../src/ui/SyncStatusChip';
 // Placeholder "Ty" tab: sync chip and sign-out. The You task builds the real tab.
 function YouScreen() {
   const { t } = useTranslation();
+  const router = useRouter();
   const theme = useAppTheme();
   const { db, engine, appTooOld, signOut } = useSession();
   const [refreshing, setRefreshing] = useState(false);
@@ -69,6 +71,9 @@ function YouScreen() {
             {t('auth.signOutFailed')}
           </Text>
         ) : null}
+        <Button mode="outlined" onPress={() => router.push('/you/reminders')}>
+          {t('you.reminders.link')}
+        </Button>
         <Button mode="outlined" onPress={() => void trySignOut(false)} disabled={busy}>
           {t('auth.signOut')}
         </Button>

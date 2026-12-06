@@ -38,6 +38,8 @@ export function buildConfig(variant: Variant): ExpoConfig {
       'expo-router',
       'expo-secure-store',
       'expo-web-browser',
+      // Local notifications only: no push token, no Firebase file, no icon or sound assets needed.
+      'expo-notifications',
       '@react-native-community/datetimepicker',
       ['expo-build-properties', { android: { usesCleartextTraffic: dev } }],
       './plugins/withExactAlarmLegacy.js',

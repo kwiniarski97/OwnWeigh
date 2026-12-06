@@ -37,9 +37,8 @@ function MedicationFormView({ db, me }: { db: AppDb; me: string }) {
   const inFlight = useRef(false);
 
   function leave() {
-    // Leave onboarding for good: Back must not return to it. Task 29 routes to reminders here instead.
-    if (router.canDismiss()) router.dismissAll();
-    router.replace('/(tabs)');
+    // Both saving and skipping continue to the reminders step.
+    router.replace('/onboarding/reminders');
   }
 
   function run(action: () => void) {
