@@ -1,11 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { newId } from '@wr/shared';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, or } from 'drizzle-orm';
 import { USERINFO, type UserinfoFetcher } from '../auth/userinfo';
 import type { VerifiedClaims } from '../auth/token-verifier';
 import type { AppDb } from '../db/database';
 import { DB } from '../db/db.module';
-import { users } from '../db/schema';
+import { records, shares, users } from '../db/schema';
 
 export type User = typeof users.$inferSelect;
 
@@ -60,6 +60,15 @@ export class UsersService {
       else if (!name && row.displayName === 'User' && derivedName) patch.displayName = derivedName;
       if (Object.keys(patch).length === 0) return row;
       return tx.update(users).set(patch).where(eq(users.id, row.id)).returning().get();
+    });
+  }
+
+  /** Hard-deletes the user, their records and every share in either direction (categories cascade). */
+  deleteAccount(userId: string): void {
+    this.db.transaction((tx) => {
+      tx.delete(records).where(eq(records.ownerId, userId)).run();
+      tx.delete(shares).where(or(eq(shares.ownerId, userId), eq(shares.recipientId, userId))).run();
+      tx.delete(users).where(eq(users.id, userId)).run();
     });
   }
 }
