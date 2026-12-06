@@ -14,7 +14,7 @@
     "@expo/vector-icons": "^15.1.1",
     "@material/material-color-utilities": "^0.4.0",
     "@wr/shared": "workspace:*",
-    "drizzle-orm": "^0.45.4",
+    "drizzle-orm": "0.45.4",
     "expo": "~58.1.1",
     "expo-auth-session": "~58.0.20",
     "expo-build-properties": "~58.0.12",

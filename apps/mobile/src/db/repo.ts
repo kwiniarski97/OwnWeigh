@@ -172,6 +172,8 @@ export function applyIncoming(db: AppDb, records: SyncRecord[]): void {
         tx.delete(t).where(eq(t.id, rec.id)).run();
         continue;
       }
+      // Intended: an incoming live row replaces a quarantined local edit and clears sync_error.
+      // The server rejected that edit, so it would never sync anyway.
       const { row } = fromSyncRecord(rec);
       tx.insert(t)
         .values(row as never)

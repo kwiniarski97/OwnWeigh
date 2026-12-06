@@ -200,6 +200,26 @@ describe('local db repo', () => {
     expect(db.select().from(weightEntries).all()[0].syncError).toBeNull();
   });
 
+  it('rejected for a row edited in flight leaves it dirty with no sync_error', () => {
+    const db = makeTestDb();
+    const w = insertOwn(db, 'weight_entries', weight(bob), 10);
+    const sent = listDirty(db);
+    updateOwn(db, 'weight_entries', w.id, { weightKg: 88 }, 20);
+    markPushed(db, [{ id: w.id, status: 'rejected', code: 'VALIDATION_FAILED' }], sent);
+    expect(pendingCount(db)).toBe(1);
+    expect(db.select().from(weightEntries).all()[0].syncError).toBeNull();
+  });
+
+  it('softDeleteOwn during the push of the live version keeps the tombstone dirty', () => {
+    const db = makeTestDb();
+    const w = insertOwn(db, 'weight_entries', weight(bob), 10);
+    const sent = listDirty(db);
+    softDeleteOwn(db, 'weight_entries', w.id, 20);
+    markPushed(db, [{ id: w.id, status: 'accepted', rev: 1 }], sent);
+    const [t] = listDirty(db);
+    expect(t).toMatchObject({ id: w.id, deletedAt: 20 });
+  });
+
   it('an incoming tombstone deletes a dirty local row', () => {
     const db = makeTestDb();
     const w = insertOwn(db, 'weight_entries', weight(bob), 10);

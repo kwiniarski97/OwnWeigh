@@ -1,48 +1,45 @@
 import { deleteDatabaseSync, openDatabaseSync, type SQLiteDatabase } from 'expo-sqlite';
 import { drizzle } from 'drizzle-orm/expo-sqlite';
 import migrations from './migrations/migrations';
+import { migrateSync } from './migrate';
 import { schema, type AppDb } from './schema';
 
 // Only this file may import expo-sqlite, so the repo stays runnable under vitest.
-const open = new Map<string, SQLiteDatabase>();
+const KEY_FORMAT = /^[0-9a-f]{16}$/;
+const open = new Map<string, { sqlite: SQLiteDatabase; db: AppDb }>();
 
 const fileName = (key: string) => `wr_${key}.db`;
 
-/** Same as drizzle's expo `migrate()`, but synchronous so the db is ready the moment it is returned. */
-type Internals = {
-  dialect: { migrate(queries: unknown[], session: unknown): void };
-  session: unknown;
-};
-function migrateSync(db: object): void {
-  const queries = migrations.journal.entries.map((entry) => {
-    const sql = (migrations.migrations as Record<string, string>)[
-      `m${String(entry.idx).padStart(4, '0')}`
-    ];
-    if (!sql) throw new Error(`Missing migration: ${entry.tag}`);
-    return {
-      sql: sql.split('--> statement-breakpoint'),
-      bps: entry.breakpoints,
-      folderMillis: entry.when,
-      hash: '',
-    };
-  });
-  const { dialect, session } = db as Internals;
-  dialect.migrate(queries, session);
+function checkKey(key: string): void {
+  if (!KEY_FORMAT.test(key)) throw new Error('invalid account key');
 }
 
-/** Opens (creating and migrating if needed) the database that belongs to one account. */
+/** Opens (creating and migrating if needed) the database of one account. Cached, so migrations run once per process. */
 export function openAccountDb(key: string): AppDb {
-  const existing = open.get(key);
-  const sqlite = existing ?? openDatabaseSync(fileName(key), { enableChangeListener: true });
-  open.set(key, sqlite);
-  const db = drizzle(sqlite, { schema, casing: 'snake_case' });
-  migrateSync(db);
+  checkKey(key);
+  const cached = open.get(key);
+  if (cached) return cached.db;
+  const sqlite = openDatabaseSync(fileName(key), { enableChangeListener: true });
+  const raw = drizzle(sqlite, { schema, casing: 'snake_case' });
+  migrateSync(raw, migrations);
+  const db = raw as unknown as AppDb;
+  open.set(key, { sqlite, db });
   return db;
 }
 
-/** Closes and deletes an account's database file. */
+/** Closes and deletes an account's database file; fine if it never existed. */
 export function deleteAccountDb(key: string): void {
-  open.get(key)?.closeSync();
+  checkKey(key);
+  const entry = open.get(key);
   open.delete(key);
-  deleteDatabaseSync(fileName(key));
+  try {
+    entry?.sqlite.closeSync();
+  } catch {
+    // already closed
+  }
+  try {
+    deleteDatabaseSync(fileName(key));
+  } catch {
+    // no such file
+  }
 }
