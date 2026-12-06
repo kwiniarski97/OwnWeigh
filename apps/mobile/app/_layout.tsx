@@ -25,6 +25,10 @@ function RootLayout() {
             name="log/weight"
             options={{ presentation: 'formSheet', sheetAllowedDetents: 'fitToContents' }}
           />
+          <Stack.Screen
+            name="log/measurements"
+            options={{ presentation: 'formSheet', sheetAllowedDetents: 'fitToContents' }}
+          />
         </Stack>
       </SessionProvider>
     </PaperProvider>

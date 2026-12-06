@@ -155,6 +155,14 @@
       "label": "Waga",
       "unit": "kg",
       "invalid": "Podaj wagę w kilogramach, np. 92,4."
+    },
+    "measurements": {
+      "title": "Zapisz pomiary",
+      "unit": "cm",
+      "invalid": "Podaj pomiar w centymetrach, np. 92,5.",
+      "addCustom": "Dodaj własny pomiar",
+      "customName": "Nazwa pomiaru",
+      "addConfirm": "Dodaj"
     }
   },
   "timeline": {
