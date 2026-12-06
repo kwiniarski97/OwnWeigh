@@ -30,6 +30,17 @@ export function buildConfig(variant: Variant): ExpoConfig {
       'expo-router',
       ['expo-build-properties', { android: { usesCleartextTraffic: dev } }],
       './plugins/withExactAlarmLegacy.js',
+      // Rubik is embedded at build time (copied to android assets/fonts); never fetched at runtime.
+      [
+        'expo-font',
+        {
+          fonts: [
+            '@expo-google-fonts/rubik/400Regular/Rubik_400Regular.ttf',
+            '@expo-google-fonts/rubik/500Medium/Rubik_500Medium.ttf',
+            '@expo-google-fonts/rubik/700Bold/Rubik_700Bold.ttf',
+          ],
+        },
+      ],
     ],
     experiments: { typedRoutes: true },
     extra: { variant },

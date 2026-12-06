@@ -1,10 +1,13 @@
 import '../src/polyfills';
 import { useEffect, useState } from 'react';
 import { Stack } from 'expo-router';
+import { PaperProvider } from 'react-native-paper';
 import { initI18n } from '../src/i18n';
+import { useAppTheme } from '../src/theme/theme';
 
 function RootLayout() {
   const [ready, setReady] = useState(false);
+  const theme = useAppTheme();
 
   useEffect(() => {
     initI18n()
@@ -13,7 +16,11 @@ function RootLayout() {
   }, []);
 
   if (!ready) return null;
-  return <Stack screenOptions={{ headerShown: false }} />;
+  return (
+    <PaperProvider theme={theme}>
+      <Stack screenOptions={{ headerShown: false }} />
+    </PaperProvider>
+  );
 }
 
 export default RootLayout;
