@@ -256,7 +256,18 @@
     "empty": {
       "title": "Wykresy pojawią się tutaj",
       "body": "Gdy zapiszesz kilka pomiarów, zobaczysz, jak idzie."
-    }
+    },
+    "weightTitle": "Waga",
+    "rangeLabel": "Zakres wykresu",
+    "range": {
+      "1M": "1 mies.",
+      "3M": "3 mies.",
+      "6M": "6 mies.",
+      "ALL": "Całość"
+    },
+    "weightSummary": "Wykres wagi: {{count}} pomiarów, trend, cel i zmiany dawki.",
+    "goal": "Cel",
+    "seed": "Dodaj przykładowe dane (dev)"
   },
   "you": {
     "title": "Ty",
