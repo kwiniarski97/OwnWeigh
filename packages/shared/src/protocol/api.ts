@@ -1,0 +1,89 @@
+import { z } from 'zod';
+import { CATEGORIES } from '../constants';
+import type { Category } from '../constants';
+import { uuid } from '../schemas/common';
+import { syncRecordSchema } from '../schemas/sync-record';
+import type { SyncRecord } from '../schemas/sync-record';
+
+export const ErrorCode = z.enum([
+  'UNAUTHENTICATED',
+  'FORBIDDEN_GROUP',
+  'VALIDATION_FAILED',
+  'NOT_OWNER',
+  'USER_NOT_FOUND',
+  'CANNOT_SHARE_WITH_SELF',
+  'SHARE_NOT_FOUND',
+  'SHARE_EXISTS',
+  'RATE_LIMITED',
+  'PAYLOAD_TOO_LARGE',
+  'INTERNAL',
+]);
+export type ErrorCode = z.infer<typeof ErrorCode>;
+
+export const errorBodySchema = z.object({ code: ErrorCode });
+export type ErrorBody = z.infer<typeof errorBodySchema>;
+
+export const configResponseSchema = z.object({
+  issuer: z.url(),
+  clientId: z.string(),
+  scopes: z.array(z.string()),
+  serverVersion: z.string(),
+  minAppVersion: z.string(),
+});
+export type ConfigResponse = z.infer<typeof configResponseSchema>;
+
+export const meResponseSchema = z.object({
+  id: uuid,
+  email: z.string().nullable(),
+  displayName: z.string(),
+});
+export type MeResponse = z.infer<typeof meResponseSchema>;
+
+export const PUSH_MAX_RECORDS = 500;
+export const PULL_DEFAULT_LIMIT = 500;
+export const PULL_MAX_LIMIT = 1000;
+
+export const pushRequestSchema = z.object({
+  records: z.array(syncRecordSchema).max(PUSH_MAX_RECORDS),
+});
+export type PushRequest = z.infer<typeof pushRequestSchema>;
+
+export type PushResult =
+  | { id: string; status: 'accepted'; rev: number }
+  | { id: string; status: 'ignored' }
+  | { id: string; status: 'rejected'; code: ErrorCode };
+export type PushResponse = { results: PushResult[] };
+
+export const pullQuerySchema = z.object({
+  since: z.string().default('0'),
+  limit: z.coerce.number().int().min(1).max(PULL_MAX_LIMIT).default(PULL_DEFAULT_LIMIT),
+});
+export type PullQuery = z.infer<typeof pullQuerySchema>;
+
+export type VisibilityEntry = { ownerId: string; displayName: string; categories: Category[] };
+export type PullResponse = {
+  records: SyncRecord[];
+  visibility: VisibilityEntry[];
+  cursor: string;
+  hasMore: boolean;
+};
+
+export const lookupResponseSchema = z.object({ id: uuid, displayName: z.string() });
+export type LookupResponse = z.infer<typeof lookupResponseSchema>;
+
+export const createShareSchema = z.object({
+  recipientId: uuid,
+  categories: z.array(z.enum(CATEGORIES)).min(1),
+});
+export type CreateShare = z.infer<typeof createShareSchema>;
+export const updateShareSchema = z.object({ categories: z.array(z.enum(CATEGORIES)).min(1) });
+export type UpdateShare = z.infer<typeof updateShareSchema>;
+
+export type ShareDto = {
+  id: string;
+  recipientId: string;
+  recipientDisplayName: string;
+  categories: Category[];
+  createdAt: number;
+  updatedAt: number;
+};
