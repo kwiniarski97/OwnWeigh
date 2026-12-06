@@ -2,6 +2,8 @@ import { type DynamicModule, Module } from '@nestjs/common';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { AuthModule, type AuthOverrides } from './auth/auth.module';
 import { MeController } from './users/me.controller';
+import { PushService } from './sync/push.service';
+import { SyncController } from './sync/sync.controller';
 import { DbModule } from './db/db.module';
 import type { Env } from './config/env';
 import { ENV } from './config/env.token';
@@ -13,8 +15,8 @@ export class AppModule {
     return {
       module: AppModule,
       imports: [DbModule.register(env), AuthModule.register(env, overrides), ThrottlerModule.forRoot({ throttlers: [{ name: PUBLIC_THROTTLER, ttl: 60_000, limit: 60 }] })],
-      controllers: [PublicController, MeController],
-      providers: [{ provide: ENV, useValue: env }],
+      controllers: [PublicController, MeController, SyncController],
+      providers: [PushService, { provide: ENV, useValue: env }],
       exports: [ENV],
     };
   }
