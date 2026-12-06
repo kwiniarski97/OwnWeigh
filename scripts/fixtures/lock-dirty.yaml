@@ -1,0 +1,32 @@
+lockfileVersion: '9.0'
+
+importers:
+  .:
+    dependencies:
+      left-pad:
+        specifier: ^1.0.0
+        version: 1.0.0
+
+packages:
+  left-pad@1.0.0:
+    resolution: { integrity: sha512-aaa }
+
+  '@sentry/react-native@6.0.0':
+    resolution: { integrity: sha512-bbb }
+
+  firebase@11.0.0:
+    resolution: { integrity: sha512-ccc }
+
+snapshots:
+  left-pad@1.0.0: {}
+
+  '@sentry/react-native@6.0.0(react@19.0.0)':
+    dependencies:
+      react: 19.0.0
+
+  expo-updates@0.30.0(expo@55.0.0):
+    dependencies:
+      expo: 55.0.0
+
+  /@react-native-community/netinfo@11.0.0:
+    resolution: { integrity: sha512-ddd }

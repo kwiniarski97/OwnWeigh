@@ -1,0 +1,39 @@
+lockfileVersion: '9.0'
+
+importers:
+  .:
+    dependencies:
+      firebase-tools-lookalike:
+        specifier: ^1.0.0
+        version: 1.0.0
+
+packages:
+  expo-updates-interface@1.0.0:
+    resolution: { integrity: sha512-aaa }
+
+  '@expo/sentry-free@1.0.0':
+    resolution: { integrity: sha512-bbb }
+
+  react-native-netinfo-lookalike@2.0.0:
+    resolution: { integrity: sha512-ccc }
+
+  expo-network@8.0.0:
+    resolution: { integrity: sha512-ddd }
+
+  not-sentry-lookalike@1.0.0:
+    resolution: { integrity: sha512-eee }
+
+  firebase-tools@13.0.0:
+    resolution: { integrity: sha512-fff }
+
+  /legacy-ok/1.0.0:
+    resolution: { integrity: sha512-ggg }
+
+snapshots:
+  expo-updates-interface@1.0.0(expo@55.0.0):
+    dependencies:
+      expo: 55.0.0
+
+  expo-network@8.0.0(react@19.0.0):
+    dependencies:
+      react: 19.0.0
