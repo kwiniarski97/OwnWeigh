@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('expo-constants', () => ({ default: { expoConfig: { version: '1.0.0' } } }));
 
@@ -55,6 +55,11 @@ describe('validateServerUrl', () => {
       url: 'http://x',
     });
   });
+  it('rejects out-of-range ports', () => {
+    expect(validateServerUrl('https://x:0', strict)).toEqual({ ok: false, error: 'invalid' });
+    expect(validateServerUrl('https://x:99999', strict)).toEqual({ ok: false, error: 'invalid' });
+    expect(validateServerUrl('https://x:65535', strict).ok).toBe(true);
+  });
   it('rejects other schemes and garbage', () => {
     expect(validateServerUrl('ftp://x', strict)).toEqual({ ok: false, error: 'invalid' });
     expect(validateServerUrl('not a url', strict)).toEqual({ ok: false, error: 'invalid' });
@@ -64,6 +69,25 @@ describe('validateServerUrl', () => {
 });
 
 describe('fetchServerConfig', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('timeout while reading the body is unreachable', async () => {
+    vi.useFakeTimers();
+    const fetchFn = (_u: string, init?: RequestInit) =>
+      Promise.resolve({
+        ok: true,
+        json: () =>
+          new Promise((_res, rej) => {
+            init?.signal?.addEventListener('abort', () => rej(new Error('aborted')));
+          }),
+      } as unknown as Response);
+    const p = fetchServerConfig('https://x', fetchFn, '1.0.0');
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(await p).toEqual({ ok: false, error: 'unreachable' });
+  });
+
   it('returns config on success and requests /api/config', async () => {
     const fetchFn = vi.fn<(url: string) => Promise<Response>>(() =>
       Promise.resolve(jsonResponse(goodConfig)),
@@ -88,7 +112,6 @@ describe('fetchServerConfig', () => {
     const p = fetchServerConfig('https://x', fetchFn, '1.0.0');
     await vi.advanceTimersByTimeAsync(10_000);
     expect(await p).toEqual({ ok: false, error: 'unreachable' });
-    vi.useRealTimers();
   });
   it('non-config body, non-2xx and non-JSON are not_weight_record', async () => {
     const bad = [

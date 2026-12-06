@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Button, HelperText, Text, TextInput } from 'react-native-paper';
 import { useRouter } from 'expo-router';
@@ -15,15 +15,17 @@ export function ServerStep() {
   const [value, setValue] = useState('');
   const [error, setError] = useState<ErrorKey | null>(null);
   const [pendingRequest, setPendingRequest] = useState(false);
+  const inFlight = useRef(false);
 
   async function onNext() {
-    if (pendingRequest) return;
+    if (inFlight.current) return;
     setError(null);
     const checked = validateServerUrl(value, { allowHttp: isDevBuild() });
     if (!checked.ok) {
       setError(checked.error);
       return;
     }
+    inFlight.current = true;
     setPendingRequest(true);
     try {
       const result = await fetchServerConfig(checked.url);
@@ -34,6 +36,7 @@ export function ServerStep() {
       setPendingServer({ url: checked.url, config: result.config });
       router.push('/onboarding/signin');
     } finally {
+      inFlight.current = false;
       setPendingRequest(false);
     }
   }

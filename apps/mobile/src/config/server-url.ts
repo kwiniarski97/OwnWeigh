@@ -26,6 +26,9 @@ export function validateServerUrl(input: string, opts: { allowHttp: boolean }): 
     return { ok: false, error: 'invalid' };
   const hostPort = /^(\[[0-9a-fA-F:.]+\]|[a-zA-Z0-9._-]+)(?::(\d{1,5}))?$/.exec(authority);
   if (!hostPort) return { ok: false, error: 'invalid' };
+  if (hostPort[2] !== undefined && (Number(hostPort[2]) < 1 || Number(hostPort[2]) > 65535)) {
+    return { ok: false, error: 'invalid' };
+  }
 
   path = path.replace(/\/+$/, '');
   if (path.toLowerCase() === '/api') path = '';
@@ -51,7 +54,7 @@ export async function fetchServerConfig(
     try {
       body = await res.json();
     } catch {
-      return { ok: false, error: 'not_weight_record' };
+      return { ok: false, error: controller.signal.aborted ? 'unreachable' : 'not_weight_record' };
     }
   } catch {
     return { ok: false, error: 'unreachable' };
