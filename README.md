@@ -95,3 +95,9 @@ In the app, use `http://localhost:3000` as the server URL.
 Smoke test (stack must be up): `./scripts/smoke.sh` pushes a weight entry, shares it between two users, revokes the share and checks the group restriction. It prints `SMOKE OK` on success. `./scripts/dev-token.sh alice` prints an access token for manual `curl` calls.
 
 Checks: `pnpm typecheck && pnpm lint && pnpm test`.
+
+## Building the APK
+
+> ⚠️ **PLACEHOLDER app id** (`pl.weightrecord.app`, set in `apps/mobile/app.config.ts`). It becomes hard to change once a release APK with real data is installed (Android treats a new id as a new app; local data and reminders stay with the old one). Confirm the final id with the owner before the first release install.
+
+The development variant (`APP_VARIANT=development`, the default) uses the id `<appId>.dev` and allows plain HTTP. The production variant (`APP_VARIANT=production`) requires HTTPS.

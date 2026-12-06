@@ -1,0 +1,40 @@
+import type { ExpoConfig } from 'expo/config';
+
+// ⚠️ PLACEHOLDER app id. It becomes hard to change once a release APK with real data is installed (Android treats a new id as a new app; local data and reminders stay with the old one). Confirm the final id with the owner before the first release install.
+const APP_ID = 'pl.weightrecord.app';
+const APP_NAME = 'Weight Record';
+
+export type Variant = 'development' | 'production';
+
+export function buildConfig(variant: Variant): ExpoConfig {
+  const dev = variant === 'development';
+  return {
+    name: dev ? `${APP_NAME} (dev)` : APP_NAME,
+    slug: 'weight-record',
+    version: '0.1.0',
+    orientation: 'portrait',
+    scheme: dev ? 'weightrecord-dev' : 'weightrecord',
+    userInterfaceStyle: 'automatic',
+    android: {
+      package: dev ? `${APP_ID}.dev` : APP_ID,
+      permissions: ['INTERNET', 'POST_NOTIFICATIONS', 'RECEIVE_BOOT_COMPLETED', 'VIBRATE', 'USE_EXACT_ALARM'],
+      blockedPermissions: [
+        'com.google.android.gms.permission.AD_ID',
+        'android.permission.READ_EXTERNAL_STORAGE',
+        'android.permission.WRITE_EXTERNAL_STORAGE',
+        // The overlay permission is only useful for the dev menu.
+        ...(dev ? [] : ['android.permission.SYSTEM_ALERT_WINDOW']),
+      ],
+    },
+    plugins: [
+      'expo-router',
+      ['expo-build-properties', { android: { usesCleartextTraffic: dev } }],
+      './plugins/withExactAlarmLegacy.js',
+    ],
+    experiments: { typedRoutes: true },
+    extra: { variant },
+  };
+}
+
+export default (): ExpoConfig =>
+  buildConfig(process.env.APP_VARIANT === 'production' ? 'production' : 'development');
