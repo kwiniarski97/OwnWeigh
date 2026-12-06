@@ -14,15 +14,31 @@ const LEVELS: Record<Env['LOG_LEVEL'], LogLevel[]> = {
   debug: ['error', 'warn', 'log', 'debug'],
 };
 
-export async function createApp(env: Env, overrides: AuthOverrides = {}): Promise<NestExpressApplication> {
+/** Maps the TRUST_PROXY string onto what Express expects (boolean, hop count, or preset/CIDR list). */
+export function parseTrustProxy(value: string): boolean | number | string {
+  const v = value.trim();
+  if (v === 'true') return true;
+  if (v === 'false') return false;
+  if (/^\d+$/.test(v)) return Number(v);
+  return v;
+}
+
+export async function createApp(
+  env: Env,
+  overrides: AuthOverrides = {},
+): Promise<NestExpressApplication> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule.register(env, overrides), {
     logger: LEVELS[env.LOG_LEVEL],
     bodyParser: false,
   });
+  if (env.TRUST_PROXY !== undefined) app.set('trust proxy', parseTrustProxy(env.TRUST_PROXY));
   app.useBodyParser('json', { limit: env.BODY_LIMIT });
   app.setGlobalPrefix('api');
   app.useGlobalFilters(new ErrorFilter());
-  const doc = SwaggerModule.createDocument(app, new DocumentBuilder().setTitle('Weight Record').addBearerAuth().build());
+  const doc = SwaggerModule.createDocument(
+    app,
+    new DocumentBuilder().setTitle('Weight Record').addBearerAuth().build(),
+  );
   SwaggerModule.setup('api/docs', app, doc);
   return app;
 }

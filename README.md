@@ -3,3 +3,89 @@
 A self-hosted, privacy-first weight and medication tracker: an Android app (Expo) and a small NestJS server you run yourself, with no telemetry and no third-party cloud services.
 
 See [docs/](docs/) for the product notes, design and plan.
+
+## Self-hosting
+
+The server is a single Docker image (Node 24, SQLite in `/data`, runs as the non-root `node` user). Build it from the repository root:
+
+```sh
+docker build -f apps/server/Dockerfile -t weight-record-server .
+```
+
+Then adapt [`docker-compose.example.yml`](docker-compose.example.yml) (see also [`.env.example`](.env.example)) and run it behind an HTTPS reverse proxy.
+
+### Configuration
+
+| Variable              | Required | Default  | Meaning                                                                                                                                                                                                                  |
+| --------------------- | -------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `OIDC_ISSUER`         | yes      |          | Issuer URL of your OIDC provider (discovery is `<issuer>/.well-known/openid-configuration`).                                                                                                                             |
+| `OIDC_CLIENT_ID`      | yes      |          | Client ID of the public client the app uses.                                                                                                                                                                             |
+| `OIDC_AUDIENCE`       | no       |          | If set, the access token's `aud` (or `azp`) must contain it.                                                                                                                                                             |
+| `OIDC_REQUIRED_GROUP` | no       |          | If set, only users whose groups claim contains this value may use the server.                                                                                                                                            |
+| `OIDC_GROUPS_CLAIM`   | no       | `groups` | Name of the claim that lists the user's groups.                                                                                                                                                                          |
+| `PUBLIC_URL`          | yes      |          | The public HTTPS URL users enter in the app.                                                                                                                                                                             |
+| `PORT`                | no       | `3000`   | Port the server listens on.                                                                                                                                                                                              |
+| `LOG_LEVEL`           | no       | `log`    | `error`, `warn`, `log` or `debug`. Logs never contain tokens or health data.                                                                                                                                             |
+| `DATA_DIR`            | no       | `/data`  | Where the SQLite database lives (the image declares `/data` as a volume).                                                                                                                                                |
+| `MIN_APP_VERSION`     | no       | `0.1.0`  | Oldest app version allowed; older apps are asked to update.                                                                                                                                                              |
+| `BODY_LIMIT`          | no       | `2mb`    | Maximum request body size.                                                                                                                                                                                               |
+| `TRUST_PROXY`         | no       | unset    | Express `trust proxy`: `true`/`false`, a hop count (`1`) or a preset (`loopback`). Set it behind a reverse proxy so per-IP rate limiting sees the real client address. Leave unset if clients reach the server directly. |
+
+### JWT access tokens are required
+
+The server verifies the access token locally against the provider's JWKS, so the provider must issue **JWT access tokens** (not opaque ones). It checks signature, `iss`, `exp`, the audience (`aud` or `azp`) and the optional group.
+
+- **Keycloak:** JWT by default. Add a "Group Membership" mapper (claim `groups`, full path off) to the client's access token if you use `OIDC_REQUIRED_GROUP`.
+- **Authentik:** JWT by default. Add the `groups` scope mapping to the provider if you use `OIDC_REQUIRED_GROUP`.
+- **Zitadel:** set the application's auth token type to "JWT" (the default is Bearer/opaque for some app types).
+- **Pocket ID:** JWT by default.
+- **Authelia:** configure the client with `access_token_signed_response_alg: RS256` (or another signing algorithm) so it issues JWT access tokens.
+
+### OIDC client setup
+
+Create a **public** client (no secret) with authorization-code flow and **PKCE `S256`**, and register the redirect URI `weightrecord://auth/callback`. The app requests the scopes `openid profile email offline_access` (plus `groups` when you set `OIDC_REQUIRED_GROUP`), so allow refresh tokens / offline access. Set `OIDC_ISSUER` and `OIDC_CLIENT_ID` to match.
+
+### Reverse proxy (Caddy)
+
+```caddyfile
+weight.example.com {
+	reverse_proxy server:3000
+}
+```
+
+Caddy obtains the certificate automatically. When the proxy sits in front of the server, set `TRUST_PROXY=1`.
+
+### Backups
+
+All data is one SQLite database in `/data` (`weight-record.db`). Either stop the container and copy the whole `/data` volume, or take a consistent online copy:
+
+```sh
+sqlite3 /data/weight-record.db ".backup '/backups/weight-record.db'"
+```
+
+Then copy `/data` (or the backup file) to wherever your backups live.
+
+## Development
+
+Requirements: Docker, Node 24, pnpm 12, `curl` and `jq`.
+
+```sh
+pnpm install
+mkdir -p data    # bind-mounted into the server; must be writable by uid 1000
+docker compose -f docker-compose.dev.yml up -d --build
+```
+
+This starts a dev Keycloak (realm `weight-record`, imported from `dev/keycloak/`) on `127.0.0.1:8080` and the server on `localhost:3000` (host networking, so it reaches Keycloak at `localhost:8080`). Dev users `alice`, `bob` (in group `wr-users`) and `carol` (not in the group), all with password `dev-password`; admin console login `admin` / `admin`. The Keycloak realm is not persisted, but the dev users have fixed IDs, so the server's `./data` stays consistent across restarts.
+
+For the Android emulator, forward both ports so `localhost` works inside it:
+
+```sh
+adb reverse tcp:3000 tcp:3000
+adb reverse tcp:8080 tcp:8080
+```
+
+In the app, use `http://localhost:3000` as the server URL.
+
+Smoke test (stack must be up): `./scripts/smoke.sh` pushes a weight entry, shares it between two users, revokes the share and checks the group restriction. It prints `SMOKE OK` on success. `./scripts/dev-token.sh alice` prints an access token for manual `curl` calls.
+
+Checks: `pnpm typecheck && pnpm lint && pnpm test`.

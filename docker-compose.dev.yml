@@ -1,0 +1,45 @@
+# Development stack: Keycloak (dev mode, imported realm) + the server.
+# The server uses host networking so `localhost:8080` (the issuer the emulator sees through
+# `adb reverse`) resolves inside it too. Keycloak is published on loopback only.
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8
+    command: ['start-dev', '--import-realm']
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HOSTNAME: http://localhost:8080
+      KC_HTTP_ENABLED: 'true'
+      KC_HEALTH_ENABLED: 'true'
+    ports:
+      - '127.0.0.1:8080:8080'
+    volumes:
+      - ./dev/keycloak/weight-record-realm.json:/opt/keycloak/data/import/weight-record-realm.json:ro
+    healthcheck:
+      # The image has no curl: open a TCP connection to the management port and read /health/ready.
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q '"status": "UP"' <&3
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 20s
+
+  server:
+    build:
+      context: .
+      dockerfile: apps/server/Dockerfile
+    network_mode: host
+    depends_on:
+      keycloak:
+        condition: service_healthy
+    environment:
+      OIDC_ISSUER: http://localhost:8080/realms/weight-record
+      OIDC_CLIENT_ID: weight-record-app
+      OIDC_REQUIRED_GROUP: wr-users
+      PUBLIC_URL: http://localhost:3000
+    volumes:
+      - ./data:/data

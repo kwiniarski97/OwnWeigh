@@ -1,0 +1,40 @@
+# Production-style example: the server only. Put it behind an HTTPS reverse proxy (see README).
+# Build the image first:  docker build -f apps/server/Dockerfile -t weight-record-server .
+services:
+  server:
+    image: weight-record-server
+    restart: unless-stopped
+    environment:
+      OIDC_ISSUER: https://auth.example.com/application/o/weight-record/
+      OIDC_CLIENT_ID: your-public-client-id
+      # OIDC_AUDIENCE: weight-record
+      # OIDC_REQUIRED_GROUP: weight-record-users
+      # OIDC_GROUPS_CLAIM: groups
+      PUBLIC_URL: https://weight.example.com
+      # Set when running behind a reverse proxy so per-IP rate limiting sees the client address:
+      # TRUST_PROXY: '1'
+      # PORT: '3000'
+      # LOG_LEVEL: log
+      # MIN_APP_VERSION: 0.1.0
+      # BODY_LIMIT: 2mb
+    volumes:
+      - weight-record-data:/data
+    ports:
+      - '127.0.0.1:3000:3000'
+
+  # caddy:
+  #   image: caddy:2
+  #   restart: unless-stopped
+  #   ports:
+  #     - '80:80'
+  #     - '443:443'
+  #   volumes:
+  #     - ./Caddyfile:/etc/caddy/Caddyfile:ro
+  #     - caddy-data:/data
+  #   depends_on:
+  #     - server
+  #   # Reach the server as server:3000 in the Caddyfile and drop the server's `ports:` entry above.
+
+volumes:
+  weight-record-data:
+  # caddy-data:

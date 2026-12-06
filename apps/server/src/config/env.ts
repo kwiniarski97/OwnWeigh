@@ -13,6 +13,8 @@ const envSchema = z.object({
   DATA_DIR: z.string().min(1).default('/data'),
   MIN_APP_VERSION: semver.default('0.1.0'),
   BODY_LIMIT: z.string().min(1).default('2mb'),
+  /** Express `trust proxy` setting: `true`/`false`, a hop count, or a preset such as `loopback`. Unset = trust nothing. */
+  TRUST_PROXY: z.string().min(1).optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -20,7 +22,9 @@ export type Env = z.infer<typeof envSchema>;
 /** Parses raw environment variables. Errors list key names only, never values. */
 export function parseEnv(raw: Record<string, string | undefined>): Env {
   // Treat empty strings (e.g. `OIDC_AUDIENCE=` in compose files) as unset.
-  const cleaned = Object.fromEntries(Object.entries(raw).filter(([, v]) => v !== undefined && v !== ''));
+  const cleaned = Object.fromEntries(
+    Object.entries(raw).filter(([, v]) => v !== undefined && v !== ''),
+  );
   const result = envSchema.safeParse(cleaned);
   if (!result.success) {
     const keys = [...new Set(result.error.issues.map((i) => String(i.path[0] ?? '(env)')))];

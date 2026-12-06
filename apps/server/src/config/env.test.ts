@@ -24,12 +24,19 @@ describe('parseEnv', () => {
     });
     expect(env.OIDC_AUDIENCE).toBeUndefined();
     expect(env.OIDC_REQUIRED_GROUP).toBeUndefined();
+    expect(env.TRUST_PROXY).toBeUndefined();
   });
 
   it('coerces PORT and keeps optional values', () => {
     const env = parseEnv({ ...base, PORT: '8081', OIDC_REQUIRED_GROUP: 'wr' });
     expect(env.PORT).toBe(8081);
     expect(env.OIDC_REQUIRED_GROUP).toBe('wr');
+  });
+
+  it('keeps TRUST_PROXY as a string and treats empty as unset', () => {
+    expect(parseEnv({ ...base, TRUST_PROXY: 'loopback' }).TRUST_PROXY).toBe('loopback');
+    expect(parseEnv({ ...base, TRUST_PROXY: '1' }).TRUST_PROXY).toBe('1');
+    expect(parseEnv({ ...base, TRUST_PROXY: '' }).TRUST_PROXY).toBeUndefined();
   });
 
   it('rejects a bad MIN_APP_VERSION and never prints values', () => {
