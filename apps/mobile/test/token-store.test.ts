@@ -9,7 +9,10 @@ vi.mock('expo-crypto', () => ({
 vi.mock('expo-secure-store', () => ({}));
 
 import { accountKey } from '../src/auth/accounts';
-import { SignedOutError } from '../src/api/errors';
+import { OfflineError, SignedOutError } from '../src/api/errors';
+import { assertSecureEndpoints } from '../src/auth/discovery';
+import { persistSignIn } from '../src/auth/sign-in-flow';
+import type { AccountRecord } from '../src/auth/accounts';
 import { memoryStorage, TokenStore, type Tokens } from '../src/auth/token-store';
 
 const NOW = 1_000_000;
@@ -71,7 +74,7 @@ describe('TokenStore', () => {
 
   it('refresh failure -> SignedOutError', async () => {
     const refresh = vi.fn(async () => {
-      throw new Error('invalid_grant');
+      throw Object.assign(new Error('grant revoked'), { code: 'invalid_grant' });
     });
     const { store, ready } = setup(
       { accessToken: 'o', refreshToken: 'r', expiresAt: NOW },
@@ -123,5 +126,186 @@ describe('accountKey', () => {
     expect(await accountKey('https://a.example.com', 'u1')).toBe(a);
     expect(await accountKey('https://b.example.com', 'u1')).not.toBe(a);
     expect(await accountKey('https://a.example.com', 'u2')).not.toBe(a);
+  });
+});
+
+describe('TokenStore refresh error mapping', () => {
+  const stale = { accessToken: 'o', refreshToken: 'r', expiresAt: NOW };
+  for (const code of ['invalid_grant', 'invalid_client', 'unauthorized_client']) {
+    it(`OAuth ${code} -> SignedOutError`, async () => {
+      const refresh = vi.fn(() => Promise.reject(Object.assign(new Error('x'), { code })));
+      const { store, ready } = setup(stale, refresh);
+      await ready;
+      await expect(store.getValidAccessToken(NOW)).rejects.toBeInstanceOf(SignedOutError);
+    });
+  }
+  it('HTTP 400/401 from the token endpoint -> SignedOutError', async () => {
+    for (const status of [400, 401]) {
+      const refresh = vi.fn(() => Promise.reject(Object.assign(new Error('x'), { status })));
+      const { store, ready } = setup(stale, refresh);
+      await ready;
+      await expect(store.getValidAccessToken(NOW)).rejects.toBeInstanceOf(SignedOutError);
+    }
+  });
+  it('5xx, network, parse failures -> OfflineError and tokens are kept', async () => {
+    const errors = [
+      Object.assign(new Error('x'), { status: 503 }),
+      Object.assign(new Error('x'), { code: 'server_error' }),
+      new TypeError('Network request failed'),
+      new SyntaxError('Unexpected token <'),
+    ];
+    for (const err of errors) {
+      const { store, ready } = setup(stale, () => Promise.reject(err));
+      await ready;
+      await expect(store.getValidAccessToken(NOW)).rejects.toBeInstanceOf(OfflineError);
+      expect(await store.get()).toEqual(stale);
+    }
+  });
+  it('a refresh that never resolves -> OfflineError after the timeout, then the next call retries', async () => {
+    vi.useFakeTimers();
+    try {
+      let calls = 0;
+      const refresh = vi.fn(() => {
+        calls++;
+        if (calls === 1) return new Promise<Tokens>(() => undefined);
+        return Promise.resolve({ accessToken: 'n', refreshToken: 'r', expiresAt: NOW + 300_000 });
+      });
+      const { store, ready } = setup(stale, refresh);
+      await ready;
+      const p = store.getValidAccessToken(NOW).catch((e: unknown) => e);
+      await vi.advanceTimersByTimeAsync(20_001);
+      expect(await p).toBeInstanceOf(OfflineError);
+      expect(await store.get()).toEqual(stale);
+      expect(await store.getValidAccessToken(NOW)).toBe('n');
+      expect(refresh).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('refreshAfterRejection refreshes when the rejected token is still current', async () => {
+    const refresh = vi.fn(async () => ({
+      accessToken: 'n',
+      refreshToken: 'r2',
+      expiresAt: NOW + 300_000,
+    }));
+    const { store, ready } = setup(
+      { accessToken: 'bad', refreshToken: 'r', expiresAt: NOW + 300_000 },
+      refresh,
+    );
+    await ready;
+    expect(await store.refreshAfterRejection('bad')).toBe('n');
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+  it('inFlight is cleared after a successful refresh (a later expiry refreshes again)', async () => {
+    let t = NOW;
+    const refresh = vi.fn(async () => ({
+      accessToken: `a${refresh.mock.calls.length}`,
+      refreshToken: 'r',
+      expiresAt: t + 100_000,
+    }));
+    const store = new TokenStore({ storage: memoryStorage(), key: 'k', refresh, now: () => t });
+    await store.set({ accessToken: 'o', refreshToken: 'r', expiresAt: t });
+    expect(await store.getValidAccessToken()).toBe('a1');
+    t += 200_000;
+    expect(await store.getValidAccessToken()).toBe('a2');
+  });
+});
+
+describe('assertSecureEndpoints', () => {
+  const ok = { authorizationEndpoint: 'https://kc/auth', tokenEndpoint: 'https://kc/token' };
+  const bad = { authorizationEndpoint: 'http://kc/auth', tokenEndpoint: 'https://kc/token' };
+  const bad2 = { authorizationEndpoint: 'https://kc/auth', tokenEndpoint: 'http://kc/token' };
+  it('production requires https for both endpoints', () => {
+    expect(() => assertSecureEndpoints(ok, { allowHttp: false })).not.toThrow();
+    expect(() => assertSecureEndpoints(bad, { allowHttp: false })).toThrow();
+    expect(() => assertSecureEndpoints(bad2, { allowHttp: false })).toThrow();
+    expect(() =>
+      assertSecureEndpoints({ tokenEndpoint: 'https://kc/token' }, { allowHttp: false }),
+    ).toThrow();
+  });
+  it('dev allows http', () => {
+    expect(() => assertSecureEndpoints(bad, { allowHttp: true })).not.toThrow();
+  });
+});
+
+describe('persistSignIn', () => {
+  const cfg = {
+    issuer: 'https://i',
+    clientId: 'c',
+    scopes: [],
+    serverVersion: '1.0.0',
+    minAppVersion: '0.1.0',
+    instanceId: '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b',
+  };
+  const acct = (userId: string): AccountRecord => ({
+    serverUrl: 'https://s',
+    userId,
+    displayName: 'n',
+    config: cfg,
+  });
+  const tok: Tokens = { accessToken: 'a', refreshToken: 'r', expiresAt: NOW + 300_000 };
+
+  function env() {
+    const storages = new Map<string, ReturnType<typeof memoryStorage>>();
+    const makeStore = async (a: AccountRecord) => {
+      let st = storages.get(a.userId);
+      if (!st) storages.set(a.userId, (st = memoryStorage()));
+      return new TokenStore({ storage: st, key: 'k', refresh: vi.fn(), now: () => NOW });
+    };
+    return { makeStore };
+  }
+
+  it('stores tokens and saves the account', async () => {
+    const e = env();
+    const saveAccount = vi.fn(async () => undefined);
+    const store = await persistSignIn({
+      account: acct('u1'),
+      tokens: tok,
+      previous: null,
+      makeStore: e.makeStore,
+      saveAccount,
+    });
+    expect(await store.get()).toEqual(tok);
+    expect(saveAccount).toHaveBeenCalledTimes(1);
+  });
+
+  it('clears the just-stored tokens when saving the account fails', async () => {
+    const e = env();
+    await expect(
+      persistSignIn({
+        account: acct('u1'),
+        tokens: tok,
+        previous: null,
+        makeStore: e.makeStore,
+        saveAccount: () => Promise.reject(new Error('disk')),
+      }),
+    ).rejects.toThrow('disk');
+    expect(await (await e.makeStore(acct('u1'))).get()).toBeNull();
+  });
+
+  it('clears the previous account tokens when a different account signs in', async () => {
+    const e = env();
+    await (await e.makeStore(acct('old'))).set(tok);
+    await persistSignIn({
+      account: acct('new'),
+      tokens: tok,
+      previous: acct('old'),
+      makeStore: e.makeStore,
+      saveAccount: async () => undefined,
+    });
+    expect(await (await e.makeStore(acct('old'))).get()).toBeNull();
+    expect(await (await e.makeStore(acct('new'))).get()).toEqual(tok);
+  });
+
+  it('keeps the tokens when the same account signs in again', async () => {
+    const e = env();
+    const store = await persistSignIn({
+      account: acct('u1'),
+      tokens: tok,
+      previous: acct('u1'),
+      makeStore: e.makeStore,
+      saveAccount: async () => undefined,
+    });
+    expect(await store.get()).toEqual(tok);
   });
 });

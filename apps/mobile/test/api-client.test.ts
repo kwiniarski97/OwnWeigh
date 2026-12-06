@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError, OfflineError, SignedOutError } from '../src/api/errors';
 import { createApiClient, type ApiTokens } from '../src/api/client';
+import { memoryStorage, TokenStore } from '../src/auth/token-store';
 
 const ME = { id: '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b', email: null, displayName: 'Alice' };
 
@@ -120,5 +121,56 @@ describe('ApiClient', () => {
     expect(init.method).toBe('POST');
     expect(init.body).toBe('{"records":[]}');
     expect((fetchFn.mock.calls[1] as unknown as [string, RequestInit])[1].method).toBe('DELETE');
+  });
+});
+
+describe('ApiClient body read and integration', () => {
+  it('a hung body read is aborted after 20 s -> OfflineError', async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchFn = vi.fn((_u: string, init?: RequestInit) =>
+        Promise.resolve({
+          status: 200,
+          ok: true,
+          json: () =>
+            new Promise((_r, rej) =>
+              init?.signal?.addEventListener('abort', () =>
+                rej(new DOMException('aborted', 'AbortError')),
+              ),
+            ),
+          text: () =>
+            new Promise((_r, rej) =>
+              init?.signal?.addEventListener('abort', () =>
+                rej(new DOMException('aborted', 'AbortError')),
+              ),
+            ),
+        } as unknown as Response),
+      );
+      const api = createApiClient({ baseUrl: 'https://s.example.com', tokens: tokens(), fetchFn });
+      const p = api.getMe().catch((e: unknown) => e);
+      await vi.advanceTimersByTimeAsync(20_001);
+      expect(await p).toBeInstanceOf(OfflineError);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('3 concurrent 401s with a real TokenStore cause exactly one refresh', async () => {
+    const NOW = 5_000_000;
+    const refresh = vi.fn(async () => ({
+      accessToken: 'good',
+      refreshToken: 'r2',
+      expiresAt: NOW + 300_000,
+    }));
+    const store = new TokenStore({ storage: memoryStorage(), key: 'k', refresh, now: () => NOW });
+    await store.set({ accessToken: 'revoked', refreshToken: 'r', expiresAt: NOW + 300_000 });
+    const fetchFn = vi.fn(async (_u: string, init?: RequestInit) => {
+      const auth = new Headers(init?.headers).get('authorization');
+      return auth === 'Bearer good' ? json(ME) : json({ code: 'UNAUTHENTICATED' }, 401);
+    });
+    const api = createApiClient({ baseUrl: 'https://s.example.com', tokens: store, fetchFn });
+    const results = await Promise.all([api.getMe(), api.getMe(), api.getMe()]);
+    expect(results).toEqual([ME, ME, ME]);
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 });

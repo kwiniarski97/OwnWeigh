@@ -1,4 +1,5 @@
 import { OfflineError, SignedOutError } from '../api/errors';
+import { withTimeout } from './timeout';
 
 export type Tokens = { accessToken: string; refreshToken: string | null; expiresAt: number };
 
@@ -18,6 +19,15 @@ export function memoryStorage(): KeyValueStorage {
 }
 
 const EXPIRY_MARGIN_MS = 60_000;
+const DEAD_GRANT_CODES = new Set(['invalid_grant', 'invalid_client', 'unauthorized_client']);
+
+/** OAuth error that means the refresh token will never work again (or an HTTP 400/401 from the token endpoint). */
+function isDeadGrant(e: unknown): boolean {
+  if (typeof e !== 'object' || e === null) return false;
+  const { code, status } = e as { code?: unknown; status?: unknown };
+  if (typeof code === 'string' && DEAD_GRANT_CODES.has(code)) return true;
+  return status === 400 || status === 401;
+}
 
 export type TokenStoreOptions = {
   storage: KeyValueStorage;
@@ -97,11 +107,11 @@ export class TokenStore {
     if (current.refreshToken === null) throw new SignedOutError();
     let next: Tokens;
     try {
-      next = await this.doRefresh(current.refreshToken);
+      next = await withTimeout(this.doRefresh(current.refreshToken));
     } catch (e) {
-      // A network failure is not a sign-out: keep the tokens and let the caller retry later.
-      if (e instanceof OfflineError || e instanceof TypeError) throw new OfflineError();
-      throw new SignedOutError();
+      // Only a dead grant signs the user out. Timeouts, 5xx, network and parse failures keep the tokens.
+      if (e instanceof SignedOutError || isDeadGrant(e)) throw new SignedOutError();
+      throw new OfflineError();
     }
     const merged: Tokens = { ...next, refreshToken: next.refreshToken ?? current.refreshToken };
     await this.set(merged);

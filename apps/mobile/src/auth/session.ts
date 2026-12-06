@@ -21,6 +21,7 @@ import {
   type AccountRecord,
 } from './accounts';
 import { refresh, signIn as oidcSignIn, SignInCancelledError } from './oidc';
+import { persistSignIn } from './sign-in-flow';
 import { secureStorage } from './secure-storage';
 import { memoryStorage, TokenStore } from './token-store';
 
@@ -105,10 +106,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         displayName: me.displayName,
         config: pending.config,
       };
-      const bound = await bind(account);
-      await bound.tokens.set((await transient.get()) ?? tokens);
-      await setCurrentAccount(account);
-      setState({ account, api: bound.api, tokens: bound.tokens });
+      const store = await persistSignIn({
+        account,
+        tokens: (await transient.get()) ?? tokens,
+        previous: state?.account ?? null,
+        makeStore: async (a) => (await bind(a)).tokens,
+        saveAccount: setCurrentAccount,
+      });
+      setState({
+        account,
+        api: createApiClient({ baseUrl: account.serverUrl, tokens: store }),
+        tokens: store,
+      });
       setPending(null);
       return { ok: true, account };
     } catch (e) {
@@ -117,7 +126,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (e instanceof ApiError) return { ok: false, error: e.code };
       return { ok: false, error: 'failed' };
     }
-  }, [pending]);
+  }, [pending, state]);
 
   const signOut = useCallback(async () => {
     // Task 21: refuse (or warn) when there are unsynced local changes before clearing.

@@ -10,6 +10,9 @@ import {
 import * as WebBrowser from 'expo-web-browser';
 import type { ConfigResponse } from '@wr/shared';
 import { OfflineError } from '../api/errors';
+import { isDevBuild } from '../config';
+import { assertSecureEndpoints } from './discovery';
+import { withTimeout } from './timeout';
 import type { Tokens } from './token-store';
 
 // Completes a pending auth session if the app was reopened through the redirect.
@@ -46,13 +49,15 @@ const discoveryCache = new Map<string, DiscoveryDocument>();
 async function discover(issuer: string): Promise<DiscoveryDocument> {
   const cached = discoveryCache.get(issuer);
   if (cached) return cached;
+  let doc: DiscoveryDocument;
   try {
-    const doc = await fetchDiscoveryAsync(issuer);
-    discoveryCache.set(issuer, doc);
-    return doc;
+    doc = await withTimeout(fetchDiscoveryAsync(issuer));
   } catch {
     throw new OfflineError();
   }
+  assertSecureEndpoints(doc, { allowHttp: isDevBuild() });
+  discoveryCache.set(issuer, doc);
+  return doc;
 }
 
 export async function signIn(config: ConfigResponse, scheme: string): Promise<Tokens> {
@@ -72,27 +77,28 @@ export async function signIn(config: ConfigResponse, scheme: string): Promise<To
   const code = result.params.code;
   if (!code || !request.codeVerifier) throw new SignInFailedError();
   try {
-    const token = await exchangeCodeAsync(
-      {
-        clientId: config.clientId,
-        code,
-        redirectUri,
-        extraParams: { code_verifier: request.codeVerifier },
-      },
-      discovery,
+    const token = await withTimeout(
+      exchangeCodeAsync(
+        {
+          clientId: config.clientId,
+          code,
+          redirectUri,
+          extraParams: { code_verifier: request.codeVerifier },
+        },
+        discovery,
+      ),
     );
     return toTokens(token);
   } catch (e) {
-    if (e instanceof TypeError) throw new OfflineError();
+    if (e instanceof OfflineError || e instanceof TypeError) throw new OfflineError();
     throw new SignInFailedError();
   }
 }
 
 export async function refresh(config: ConfigResponse, refreshToken: string): Promise<Tokens> {
   const discovery = await discover(config.issuer);
-  const token = await refreshAsync(
-    { clientId: config.clientId, refreshToken, scopes: config.scopes },
-    discovery,
+  const token = await withTimeout(
+    refreshAsync({ clientId: config.clientId, refreshToken, scopes: config.scopes }, discovery),
   );
   return toTokens(token);
 }

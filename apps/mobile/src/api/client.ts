@@ -41,12 +41,10 @@ export function createApiClient(opts: {
 }): ApiClient {
   const fetchFn: FetchFn = opts.fetchFn ?? ((url, init) => fetch(url, init));
 
-  async function send(
-    path: string,
-    token: string,
-    method: string,
-    body?: unknown,
-  ): Promise<Response> {
+  type Reply = { status: number; ok: boolean; text: string };
+
+  // The timer covers the headers and the body read.
+  async function send(path: string, token: string, method: string, body?: unknown): Promise<Reply> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
     try {
@@ -56,7 +54,8 @@ export function createApiClient(opts: {
         headers.set('content-type', 'application/json');
         init.body = JSON.stringify(body);
       }
-      return await fetchFn(`${opts.baseUrl}/api${path}`, init);
+      const res = await fetchFn(`${opts.baseUrl}/api${path}`, init);
+      return { status: res.status, ok: res.ok, text: await res.text() };
     } catch {
       throw new OfflineError();
     } finally {
@@ -64,10 +63,10 @@ export function createApiClient(opts: {
     }
   }
 
-  async function raise(res: Response): Promise<never> {
+  function raise(res: Reply): never {
     let code: ApiError['code'] = 'INTERNAL';
     try {
-      const parsed = errorBodySchema.safeParse(await res.json());
+      const parsed = errorBodySchema.safeParse(JSON.parse(res.text));
       if (parsed.success) code = parsed.data.code;
     } catch {
       // keep INTERNAL
@@ -75,7 +74,7 @@ export function createApiClient(opts: {
     throw new ApiError(code, res.status);
   }
 
-  async function request(path: string, method: string, body?: unknown): Promise<Response> {
+  async function request(path: string, method: string, body?: unknown): Promise<Reply> {
     const token = await opts.tokens.getValidAccessToken();
     let res = await send(path, token, method, body);
     if (res.status === 401) {
@@ -83,20 +82,20 @@ export function createApiClient(opts: {
       res = await send(path, fresh, method, body);
       if (res.status === 401) throw new SignedOutError();
     }
-    if (!res.ok) await raise(res);
+    if (!res.ok) raise(res);
     return res;
   }
 
-  async function readJson(res: Response): Promise<unknown> {
+  function readJson(res: Reply): unknown {
     try {
-      return await res.json();
+      return JSON.parse(res.text) as unknown;
     } catch {
       throw new ApiError('INTERNAL', res.status);
     }
   }
 
   async function json<T>(path: string, method: string, body?: unknown): Promise<T> {
-    return (await readJson(await request(path, method, body))) as T;
+    return readJson(await request(path, method, body)) as T;
   }
 
   async function validated<T>(
@@ -104,7 +103,7 @@ export function createApiClient(opts: {
     path: string,
   ): Promise<T> {
     const res = await request(path, 'GET');
-    const parsed = schema.safeParse(await readJson(res));
+    const parsed = schema.safeParse(readJson(res));
     if (!parsed.success) throw new ApiError('INTERNAL', res.status);
     return parsed.data;
   }
