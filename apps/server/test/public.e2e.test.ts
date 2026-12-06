@@ -15,6 +15,13 @@ describe('public endpoints', () => {
     expect(res.body).toEqual({ status: 'ok' });
   });
 
+  it('the Swagger document lists PUBLIC_URL as its server', async () => {
+    t = await createTestApp();
+    const res = await t.http.get('/api/docs-json');
+    expect(res.status).toBe(200);
+    expect((res.body as { servers: { url: string }[] }).servers).toEqual([{ url: 'http://localhost:3000' }]);
+  });
+
   it('GET /api/config returns issuer and offline_access, no groups by default', async () => {
     t = await createTestApp();
     const res = await t.http.get('/api/config');

@@ -12,7 +12,7 @@ The server is a single Docker image (Node 24, SQLite in `/data`, runs as the non
 docker build -f apps/server/Dockerfile -t weight-record-server .
 ```
 
-Then adapt [`docker-compose.example.yml`](docker-compose.example.yml) (see also [`.env.example`](.env.example)) and run it behind an HTTPS reverse proxy.
+Then copy [`.env.example`](.env.example) to `.env` (`cp .env.example .env`) and fill it in, adapt [`docker-compose.example.yml`](docker-compose.example.yml) (it loads `.env` via `env_file`) and run it behind an HTTPS reverse proxy.
 
 ### Configuration
 
@@ -20,10 +20,10 @@ Then adapt [`docker-compose.example.yml`](docker-compose.example.yml) (see also 
 | --------------------- | -------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `OIDC_ISSUER`         | yes      |          | Issuer URL of your OIDC provider (discovery is `<issuer>/.well-known/openid-configuration`).                                                                                                                             |
 | `OIDC_CLIENT_ID`      | yes      |          | Client ID of the public client the app uses.                                                                                                                                                                             |
-| `OIDC_AUDIENCE`       | no       |          | If set, the access token's `aud` (or `azp`) must contain it.                                                                                                                                                             |
+| `OIDC_AUDIENCE`       | no       |          | If set, the access token's `aud` must contain it. (Without it, `azp` or `aud` must match `OIDC_CLIENT_ID`.)                                                                                                             |
 | `OIDC_REQUIRED_GROUP` | no       |          | If set, only users whose groups claim contains this value may use the server.                                                                                                                                            |
 | `OIDC_GROUPS_CLAIM`   | no       | `groups` | Name of the claim that lists the user's groups.                                                                                                                                                                          |
-| `PUBLIC_URL`          | yes      |          | The public HTTPS URL users enter in the app.                                                                                                                                                                             |
+| `PUBLIC_URL`          | yes      |          | The public HTTPS URL users enter in the app. Also listed as the server in the Swagger document at `/api/docs`.                                                                                                          |
 | `PORT`                | no       | `3000`   | Port the server listens on.                                                                                                                                                                                              |
 | `LOG_LEVEL`           | no       | `log`    | `error`, `warn`, `log` or `debug`. Logs never contain tokens or health data.                                                                                                                                             |
 | `DATA_DIR`            | no       | `/data`  | Where the SQLite database lives (the image declares `/data` as a volume).                                                                                                                                                |
@@ -61,13 +61,13 @@ Sharing looks people up by email address, so it relies on your OIDC provider ver
 
 ### Backups
 
-All data is one SQLite database in `/data` (`weight-record.db`). Either stop the container and copy the whole `/data` volume, or take a consistent online copy:
+All data is one SQLite database in `/data` (`weight-record.db`). Either stop the container and copy the whole `/data` volume, or take a consistent online copy. The image has no `sqlite3` binary, so use the bundled driver (replace `<container>` with your container name; the copy lands in the volume):
 
 ```sh
-sqlite3 /data/weight-record.db ".backup '/backups/weight-record.db'"
+docker exec <container> node -e "require('better-sqlite3')('/data/weight-record.db').backup('/data/backup.db').then(()=>console.log('ok'))"
 ```
 
-Then copy `/data` (or the backup file) to wherever your backups live.
+Then copy `backup.db` out of the volume (`docker cp <container>:/data/backup.db .`) to wherever your backups live, and delete it from the volume. (Adjust the paths if you changed `DATA_DIR`.)
 
 ## Development
 
@@ -79,7 +79,7 @@ mkdir -p data    # bind-mounted into the server; must be writable by uid 1000
 docker compose -f docker-compose.dev.yml up -d --build
 ```
 
-This starts a dev Keycloak (realm `weight-record`, imported from `dev/keycloak/`) on `127.0.0.1:8080` and the server on `localhost:3000` (host networking, so it reaches Keycloak at `localhost:8080`). Dev users `alice`, `bob` (in group `wr-users`) and `carol` (not in the group), all with password `dev-password`; admin console login `admin` / `admin`. The Keycloak realm is not persisted, but the dev users have fixed IDs, so the server's `./data` stays consistent across restarts.
+This starts a dev Keycloak (realm `weight-record`, imported from `dev/keycloak/`) on `127.0.0.1:8080` and the server on `localhost:3000` (host networking, so it reaches Keycloak at `localhost:8080`; this also means the dev server on port 3000 is reachable from your LAN, so do not run it on an untrusted network). Dev users `alice`, `bob` (in group `wr-users`) and `carol` (not in the group), all with password `dev-password`; admin console login `admin` / `admin`. The Keycloak realm is not persisted, but the dev users have fixed IDs, so the server's `./data` stays consistent across restarts.
 
 For the Android emulator, forward both ports so `localhost` works inside it:
 
