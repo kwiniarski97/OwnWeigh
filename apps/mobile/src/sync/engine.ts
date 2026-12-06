@@ -27,6 +27,8 @@ export type SyncOutcome =
 export type SyncEngine = {
   syncNow(): Promise<SyncOutcome>;
   onSynced(listener: () => void): () => void;
+  /** Stops the engine: no more runs, no status writes, no listener calls (sign-out). */
+  dispose(): void;
 };
 
 export type SyncEngineDeps = {
@@ -39,6 +41,8 @@ export type SyncEngineDeps = {
 };
 
 const MAX_PAGES = 1000;
+
+class Disposed extends Error {}
 
 function loadVisibility(db: AppDb): VisibilityEntry[] {
   const raw = getKv(db, 'visibility');
@@ -57,6 +61,13 @@ const isTooLarge = (e: unknown): boolean =>
 export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
   const { db, api, me, now, isOnline } = deps;
   const syncedListeners = new Set<() => void>();
+  let stopped = false;
+  const setStatus = (patch: Parameters<typeof setSyncStatus>[0]): void => {
+    if (!stopped) setSyncStatus(patch);
+  };
+  const live = (): void => {
+    if (stopped) throw new Disposed();
+  };
 
   const lastSynced = (): number | null => {
     const raw = getKv(db, 'lastSyncedAt');
@@ -64,7 +75,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
   };
 
   const refresh = (state?: SyncState): void =>
-    setSyncStatus({
+    setStatus({
       ...(state === undefined ? {} : { state }),
       pending: pendingCount(db),
       rejected: rejectedCount(db),
@@ -100,8 +111,10 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
 
   async function pushAll(): Promise<void> {
     const dirty = listDirty(db);
-    for (let i = 0; i < dirty.length; i += PUSH_MAX_RECORDS)
+    for (let i = 0; i < dirty.length; i += PUSH_MAX_RECORDS) {
+      live();
       await pushBatch(dirty.slice(i, i + PUSH_MAX_RECORDS));
+    }
   }
 
   /** Returns true when the server turned out to be a different instance (own rows were re-queued). */
@@ -112,10 +125,13 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     let finished = false;
     for (let page = 0; page < MAX_PAGES; page++) {
       const res = await api.pull({ since });
+      live();
       const stored = getKv(db, 'instanceId');
       if (stored === null) {
         setKv(db, 'instanceId', res.instanceId);
       } else if (stored !== res.instanceId) {
+        // At most one restart per run; a second change means the server is unstable.
+        if (requeued) throw new Error('instance id changed twice');
         // Restored from a backup: our cursor is meaningless there. Start over and send everything of ours.
         db.transaction((tx) => {
           setKv(tx, 'cursor', '0');
@@ -140,7 +156,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     if (last !== null && finished) {
       purgeInvisible(db, me, last.visibility);
       setKv(db, 'visibility', JSON.stringify(last.visibility));
-      setSyncStatus({ visibility: last.visibility });
+      setStatus({ visibility: last.visibility });
     }
     return requeued;
   }
@@ -164,25 +180,38 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
   }
 
   async function run(): Promise<SyncOutcome> {
-    setSyncStatus({ state: 'syncing' });
     try {
-      await pushAll();
-      if (await pullAll()) await pushAll();
-      setKv(db, 'lastSyncedAt', String(now()));
-    } catch (e) {
-      const outcome = await mapError(e);
-      refresh(outcome.reason === 'error' ? 'error' : (outcome.reason as SyncState));
-      return outcome;
-    }
-    refresh('idle');
-    for (const l of [...syncedListeners]) {
+      setStatus({ state: 'syncing' });
       try {
-        l();
-      } catch {
-        // a faulty listener must not break syncing
+        await pushAll();
+        if (await pullAll()) await pushAll();
+        live();
+        setKv(db, 'lastSyncedAt', String(now()));
+      } catch (e) {
+        if (e instanceof Disposed || stopped) return { ok: false, reason: 'signed_out' };
+        const outcome = await mapError(e);
+        if (stopped) return outcome;
+        refresh(outcome.reason as SyncState);
+        return outcome;
       }
+      refresh('idle');
+      for (const l of [...syncedListeners]) {
+        if (stopped) break;
+        try {
+          l();
+        } catch {
+          // a faulty listener must not break syncing
+        }
+      }
+      return { ok: true };
+    } catch {
+      try {
+        setStatus({ state: 'error' });
+      } catch {
+        // nothing more we can do
+      }
+      return { ok: false, reason: 'error' };
     }
-    return { ok: true };
   }
 
   let inflight: Promise<SyncOutcome> | null = null;
@@ -191,7 +220,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
   function start(): Promise<SyncOutcome> {
     const p = run().finally(() => {
       inflight = null;
-      if (followUp) {
+      if (followUp && !stopped) {
         followUp = false;
         void start();
       }
@@ -202,11 +231,17 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
 
   return {
     syncNow() {
+      if (stopped) return Promise.resolve({ ok: false, reason: 'signed_out' });
       if (inflight !== null) {
         followUp = true;
         return inflight;
       }
       return start();
+    },
+    dispose() {
+      stopped = true;
+      followUp = false;
+      syncedListeners.clear();
     },
     onSynced(listener) {
       syncedListeners.add(listener);

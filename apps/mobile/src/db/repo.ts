@@ -228,12 +228,10 @@ export function rejectedCount(db: AppDb): number {
   return total;
 }
 
-/** After a server restore: every row of mine goes back into the push queue, errors cleared. */
+/** After a server restore: every row of mine goes back into the push queue, errors cleared. Caller owns the transaction. */
 export function markAllOwnDirty(db: AppDb, me: string): void {
-  db.transaction((tx) => {
-    for (const entity of ENTITIES) {
-      const t = table(entity);
-      tx.update(t).set({ dirty: 1, syncError: null }).where(eq(t.ownerId, me)).run();
-    }
-  });
+  for (const entity of ENTITIES) {
+    const t = table(entity);
+    db.update(t).set({ dirty: 1, syncError: null }).where(eq(t.ownerId, me)).run();
+  }
 }

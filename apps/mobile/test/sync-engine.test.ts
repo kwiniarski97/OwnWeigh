@@ -4,7 +4,7 @@ import type { PullResponse, PushResult, SyncRecord, VisibilityEntry } from '@wr/
 import { makeTestDb } from './helpers/test-db';
 import { ApiError, OfflineError, SignedOutError } from '../src/api/errors';
 import type { ApiClient } from '../src/api/client';
-import { applyIncoming, getKv, insertOwn, listDirty, pendingCount } from '../src/db/repo';
+import { applyIncoming, getKv, insertOwn, listDirty, pendingCount, updateOwn } from '../src/db/repo';
 import { weightEntries } from '../src/db/schema';
 import { createSyncEngine } from '../src/sync/engine';
 import { getSyncStatus, resetSyncStatus } from '../src/sync/status';
@@ -25,13 +25,14 @@ function makeFakeApi(opts: { pageSize?: number; visibility?: VisibilityEntry[] }
     pushErr: null as Error | null,
     pullErr: null as Error | null,
     maxBatch: Infinity,
-    onPush: null as null | (() => void),
+    onPush: null as null | (() => void | Promise<void>),
+    failPullAt: 0,
   };
   const calls = { push: [] as number[], pull: [] as string[] };
   const api = {
     push: vi.fn(async ({ records }: { records: Record<string, unknown>[] }) => {
       calls.push.push(records.length);
-      state.onPush?.();
+      await state.onPush?.();
       if (state.pushErr) throw state.pushErr;
       if (records.length > state.maxBatch) throw new ApiError('PAYLOAD_TOO_LARGE', 413);
       const results: PushResult[] = records.map((r) => {
@@ -46,6 +47,7 @@ function makeFakeApi(opts: { pageSize?: number; visibility?: VisibilityEntry[] }
     }),
     pull: vi.fn(async ({ since }: { since: string }): Promise<PullResponse> => {
       calls.pull.push(since);
+      if (state.failPullAt === calls.pull.length) throw new OfflineError();
       if (state.pullErr) throw state.pullErr;
       const s = Number(since);
       const all = [...store.values()].filter((x) => x.rev > s).sort((a, b) => a.rev - b.rev);
@@ -279,5 +281,76 @@ describe('sync engine', () => {
     expect(getSyncStatus().state).toBe('syncing');
     await p;
     expect(getSyncStatus().state).toBe('idle');
+  });
+
+  it('dispose: in-flight run does not touch status or listeners; later calls are signed_out', async () => {
+    const { db, fake, engine } = setup();
+    insertOwn(db, 'weight_entries', weight(alice), 10);
+    let release!: () => void;
+    fake.state.onPush = () => new Promise<void>((r) => (release = r));
+    const fn = vi.fn();
+    engine.onSynced(fn);
+    const p = engine.syncNow();
+    void engine.syncNow(); // queued follow-up
+    engine.dispose();
+    resetSyncStatus();
+    release();
+    await p;
+    expect(getSyncStatus().state).toBe('idle');
+    expect(getSyncStatus().lastSyncedAt).toBeNull();
+    expect(fn).not.toHaveBeenCalled();
+    const pushes = fake.calls.push.length;
+    expect(await engine.syncNow()).toEqual({ ok: false, reason: 'signed_out' });
+    expect(fake.calls.push.length).toBe(pushes);
+  });
+
+  it('syncNow never rejects, even when the database throws', async () => {
+    const { db, engine } = setup();
+    (db as unknown as { $client: { close(): void } }).$client.close();
+    await expect(engine.syncNow()).resolves.toEqual({ ok: false, reason: 'error' });
+  });
+
+  it('instance id changing twice in one run stops with error', async () => {
+    const { db, fake, engine } = setup();
+    await engine.syncNow();
+    let n = 0;
+    fake.api.pull = vi.fn(async () => ({
+      records: [],
+      visibility: [],
+      cursor: '0',
+      hasMore: false,
+      instanceId: `x${n++}`,
+    }));
+    expect(await engine.syncNow()).toEqual({ ok: false, reason: 'error' });
+    expect(getKv(db, 'instanceId')).toBe('x0');
+  });
+
+  it('a row edited while its push is in flight stays dirty and goes out next time', async () => {
+    const { db, fake, engine } = setup();
+    const rec = insertOwn(db, 'weight_entries', weight(alice), 10);
+    fake.state.onPush = () => {
+      updateOwn(db, 'weight_entries', rec.id, { weightKg: 85 }, 20);
+    };
+    await engine.syncNow();
+    fake.state.onPush = null;
+    expect(listDirty(db)).toHaveLength(1);
+    await engine.syncNow();
+    expect(pendingCount(db)).toBe(0);
+    const stored = [...fake.store.values()][0].rec as unknown as { weightKg: number };
+    expect(stored.weightKg).toBe(85);
+  });
+
+  it('an error on page 2 of 3 keeps page 1 cursor and skips the purge', async () => {
+    const { db, fake, engine } = setup({ pageSize: 1 });
+    const other = makeTestDb();
+    for (let i = 0; i < 3; i++) insertOwn(other, 'weight_entries', { ...weight(alice), measuredAt: i + 1 }, 10);
+    await createSyncEngine({ db: other, api: fake.api, me: alice, now: () => 1 }).syncNow();
+    applyIncoming(db, [insertOwn(makeTestDb(), 'weight_entries', weight(bob), 10)]);
+    fake.calls.pull.length = 0;
+    fake.state.failPullAt = 2;
+    expect(await engine.syncNow()).toEqual({ ok: false, reason: 'offline' });
+    expect(getKv(db, 'cursor')).toBe('1');
+    expect(getKv(db, 'visibility')).toBeNull();
+    expect(db.select().from(weightEntries).all().some((r) => r.ownerId === bob)).toBe(true);
   });
 });
