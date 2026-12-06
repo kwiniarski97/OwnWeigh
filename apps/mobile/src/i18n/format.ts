@@ -40,3 +40,13 @@ export function formatTime(d: Date, lng: string = DEFAULT_LANGUAGE): string {
 export function formatRelativeDays(n: number, lng: string = DEFAULT_LANGUAGE): string {
   return i18n.t('common.days', { count: n, lng });
 }
+
+/** "przed chwilą", "5 min temu", "3 godz. temu", "2 dni temu" for how long ago `then` was. */
+export function formatTimeAgo(then: number, now: number, lng: string = DEFAULT_LANGUAGE): string {
+  const minutes = Math.max(0, Math.floor((now - then) / 60_000));
+  if (minutes < 1) return i18n.t('common.justNow', { lng });
+  if (minutes < 60) return i18n.t('common.agoMinutes', { count: minutes, lng });
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return i18n.t('common.agoHours', { count: hours, lng });
+  return i18n.t('common.agoDays', { count: Math.floor(hours / 24), lng });
+}

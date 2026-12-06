@@ -5,13 +5,24 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import type { ReactNode } from 'react';
-import type { ConfigResponse, ErrorCode } from '@wr/shared';
+import type { ConfigResponse, ErrorCode, MeResponse } from '@wr/shared';
 import { ApiError, OfflineError } from '../api/errors';
 import { createApiClient, type ApiClient } from '../api/client';
 import { isDevBuild } from '../config';
+import { fetchServerConfig } from '../config/server-url';
+import { deleteAccountDb, openAccountDb } from '../db/open';
+import { hasOwnProfile, pendingCount } from '../db/repo';
+import type { AppDb } from '../db/schema';
+import { createSyncEngine, type SyncEngine } from '../sync/engine';
+import { isOnline, subscribeAppState, subscribeNetwork } from '../sync/native-sources';
+import { resetSyncStatus } from '../sync/status';
+import { startSyncTriggers } from '../sync/triggers';
+import { runColdStartChecks } from './cold-start';
+import { performSignOut } from './sign-out';
 import {
   accountKey,
   clearCurrentAccount,
@@ -23,12 +34,14 @@ import {
 import { refresh, signIn as oidcSignIn, SignInCancelledError } from './oidc';
 import { persistSignIn } from './sign-in-flow';
 import { secureStorage } from './secure-storage';
-import { memoryStorage, TokenStore } from './token-store';
+import { memoryStorage, TokenStore, type Tokens } from './token-store';
+
+export { registerSignOutHook } from './sign-out';
 
 export type PendingServer = { url: string; config: ConfigResponse };
 
 export type SignInResult =
-  | { ok: true; account: AccountRecord }
+  | { ok: true; account: AccountRecord; hasProfile: boolean }
   | { ok: false; error: 'cancelled' | 'offline' | 'failed' | ErrorCode };
 
 type Session = {
@@ -39,8 +52,15 @@ type Session = {
   setPending: (value: PendingServer | null) => void;
   account: AccountRecord | null;
   api: ApiClient | null;
+  /** The signed-in account's local database; null while signed out. */
+  db: AppDb | null;
+  engine: SyncEngine | null;
+  /** The server needs a newer app; syncing is paused. */
+  appTooOld: boolean;
   signIn: () => Promise<SignInResult>;
-  signOut: () => Promise<void>;
+  /** Signs in again for the current account ("Zaloguj się ponownie"); keeps the local database. */
+  reSignIn: () => Promise<SignInResult>;
+  signOut: (opts: { force: boolean }) => Promise<'done' | 'has_pending'>;
 };
 
 const SessionContext = createContext<Session | null>(null);
@@ -59,14 +79,94 @@ async function bind(account: AccountRecord): Promise<{ api: ApiClient; tokens: T
   return { api: createApiClient({ baseUrl: account.serverUrl, tokens }), tokens };
 }
 
+/** Everything that exists while an account is signed in. */
+type Active = {
+  account: AccountRecord;
+  key: string;
+  api: ApiClient;
+  tokens: TokenStore;
+  db: AppDb;
+  engine: SyncEngine;
+  stopTriggers: () => void;
+};
+
+function activate(
+  account: AccountRecord,
+  key: string,
+  api: ApiClient,
+  tokens: TokenStore,
+  shouldSync: () => boolean,
+): Active {
+  const db = openAccountDb(key);
+  const engine = createSyncEngine({ db, api, me: account.userId, now: Date.now, isOnline });
+  const stopTriggers = startSyncTriggers(engine, {
+    subscribeAppState,
+    subscribeNetwork,
+    shouldSync,
+  });
+  return { account, key, api, tokens, db, engine, stopTriggers };
+}
+
+/** Stops the triggers and the engine and blanks the status; the DB and tokens stay. */
+function deactivate(a: Active): void {
+  a.stopTriggers();
+  a.engine.dispose();
+  resetSyncStatus();
+}
+
+// The config/identity checks run once per cold start, not per sign-in.
+let coldStartChecked = false;
+
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [loaded, setLoaded] = useState(false);
   const [pending, setPending] = useState<PendingServer | null>(null);
-  const [state, setState] = useState<{
-    account: AccountRecord;
-    api: ApiClient;
-    tokens: TokenStore;
-  } | null>(null);
+  const [active, setActive] = useState<Active | null>(null);
+  const [appTooOld, setAppTooOld] = useState(false);
+  const activeRef = useRef<Active | null>(null);
+  const tooOldRef = useRef(false);
+
+  const commit = useCallback((next: Active | null) => {
+    activeRef.current = next;
+    setActive(next);
+  }, []);
+  const shouldSync = useCallback(() => !tooOldRef.current, []);
+  const markTooOld = useCallback((value: boolean) => {
+    tooOldRef.current = value;
+    setAppTooOld(value);
+  }, []);
+
+  const signOut = useCallback(
+    async (opts: { force: boolean }): Promise<'done' | 'has_pending'> => {
+      const a = activeRef.current;
+      if (!a) {
+        await clearCurrentAccount();
+        return 'done';
+      }
+      let result: 'done' | 'has_pending' = 'has_pending';
+      try {
+        result = await performSignOut(
+          {
+            pendingCount: () => pendingCount(a.db),
+            stopTriggers: () => a.stopTriggers(),
+            disposeEngine: () => a.engine.dispose(),
+            resetStatus: resetSyncStatus,
+            deleteDb: () => deleteAccountDb(a.key),
+            clearTokens: () => a.tokens.clear(),
+            clearAccount: clearCurrentAccount,
+          },
+          opts,
+        );
+      } finally {
+        // Even a partial failure must not leave a half-torn-down engine on screen.
+        if (result === 'done' || opts.force) {
+          markTooOld(false);
+          commit(null);
+        }
+      }
+      return result;
+    },
+    [commit, markTooOld],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -75,7 +175,27 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         const account = await getCurrentAccount();
         if (account && !cancelled) {
           const { api, tokens } = await bind(account);
-          if (!cancelled) setState({ account, api, tokens });
+          const key = await accountKey(account.serverUrl, account.userId);
+          if (cancelled) return;
+          const a = activate(account, key, api, tokens, shouldSync);
+          commit(a);
+          if (!coldStartChecked) {
+            coldStartChecked = true;
+            void runColdStartChecks({
+              account,
+              fetchConfig: (url) =>
+                fetchServerConfig(url, (u, i) => fetch(u, i), undefined, {
+                  allowHttp: isDevBuild(),
+                }),
+              getMe: () => api.getMe(),
+              onAppTooOld: () => {
+                if (activeRef.current === a) markTooOld(true);
+              },
+              onIdentityChanged: async () => {
+                if (activeRef.current === a) await signOut({ force: true });
+              },
+            });
+          }
         }
       } catch {
         // an unreadable store means signed out
@@ -86,66 +206,118 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
+    // runs once per mount
   }, []);
 
-  const signIn = useCallback(async (): Promise<SignInResult> => {
-    if (!pending) return { ok: false, error: 'failed' };
-    try {
-      const tokens = await oidcSignIn(pending.config, scheme());
+  // Stops the engine if the provider itself goes away.
+  useEffect(
+    () => () => {
+      const a = activeRef.current;
+      if (a) deactivate(a);
+    },
+    [],
+  );
+
+  /** Browser sign-in against `config`, then /api/me with a throwaway token store. */
+  const authenticate = useCallback(
+    async (config: ConfigResponse, url: string): Promise<{ me: MeResponse; tokens: Tokens }> => {
+      const tokens = await oidcSignIn(config, scheme());
       // The account key needs the user id, which only /api/me knows: use a transient store first.
       const transient = new TokenStore({
         storage: memoryStorage(),
         key: 't',
-        refresh: (rt) => refresh(pending.config, rt),
+        refresh: (rt) => refresh(config, rt),
       });
       await transient.set(tokens);
-      const me = await createApiClient({ baseUrl: pending.url, tokens: transient }).getMe();
-      const account: AccountRecord = {
-        serverUrl: pending.url,
-        userId: me.id,
-        displayName: me.displayName,
-        config: pending.config,
-      };
+      const me = await createApiClient({ baseUrl: url, tokens: transient }).getMe();
+      return { me, tokens: (await transient.get()) ?? tokens };
+    },
+    [],
+  );
+
+  /** Makes `account` the active one (the previous one is stopped, its database kept), then syncs once. */
+  const switchTo = useCallback(
+    async (account: AccountRecord, tokens: Tokens): Promise<SignInResult> => {
+      const previous = activeRef.current;
+      if (previous) deactivate(previous);
+      commit(null);
+      markTooOld(false);
       const store = await persistSignIn({
         account,
-        tokens: (await transient.get()) ?? tokens,
-        previous: state?.account ?? null,
+        tokens,
+        previous: previous?.account ?? null,
         makeStore: async (a) => (await bind(a)).tokens,
         saveAccount: setCurrentAccount,
       });
-      setState({
-        account,
-        api: createApiClient({ baseUrl: account.serverUrl, tokens: store }),
-        tokens: store,
-      });
+      const key = await accountKey(account.serverUrl, account.userId);
+      const api = createApiClient({ baseUrl: account.serverUrl, tokens: store });
+      const a = activate(account, key, api, store, shouldSync);
+      commit(a);
       setPending(null);
-      return { ok: true, account };
-    } catch (e) {
-      if (e instanceof SignInCancelledError) return { ok: false, error: 'cancelled' };
-      if (e instanceof OfflineError) return { ok: false, error: 'offline' };
-      if (e instanceof ApiError) return { ok: false, error: e.code };
-      return { ok: false, error: 'failed' };
-    }
-  }, [pending, state]);
+      await a.engine.syncNow();
+      return { ok: true, account, hasProfile: hasOwnProfile(a.db, account.userId) };
+    },
+    [commit, markTooOld, shouldSync],
+  );
 
-  const signOut = useCallback(async () => {
-    // Task 21: refuse (or warn) when there are unsynced local changes before clearing.
-    if (state) await state.tokens.clear();
-    await clearCurrentAccount();
-    setState(null);
-  }, [state]);
+  const mapFailure = (e: unknown): SignInResult => {
+    if (e instanceof SignInCancelledError) return { ok: false, error: 'cancelled' };
+    if (e instanceof OfflineError) return { ok: false, error: 'offline' };
+    if (e instanceof ApiError) return { ok: false, error: e.code };
+    return { ok: false, error: 'failed' };
+  };
+
+  const signIn = useCallback(async (): Promise<SignInResult> => {
+    if (!pending) return { ok: false, error: 'failed' };
+    try {
+      const { me, tokens } = await authenticate(pending.config, pending.url);
+      return await switchTo(
+        {
+          serverUrl: pending.url,
+          userId: me.id,
+          displayName: me.displayName,
+          config: pending.config,
+        },
+        tokens,
+      );
+    } catch (e) {
+      return mapFailure(e);
+    }
+  }, [pending, authenticate, switchTo]);
+
+  const reSignIn = useCallback(async (): Promise<SignInResult> => {
+    const a = activeRef.current;
+    if (!a) return { ok: false, error: 'failed' };
+    try {
+      const { me, tokens } = await authenticate(a.account.config, a.account.serverUrl);
+      if (me.id === a.account.userId) {
+        // Same account: keep the engine and the database, only the tokens are new.
+        await a.tokens.set(tokens);
+        await a.engine.syncNow();
+        return { ok: true, account: a.account, hasProfile: hasOwnProfile(a.db, me.id) };
+      }
+      // Someone else signed in: a separate account with its own database; the old one stays until sign-out.
+      return await switchTo({ ...a.account, userId: me.id, displayName: me.displayName }, tokens);
+    } catch (e) {
+      return mapFailure(e);
+    }
+  }, [authenticate, switchTo]);
 
   const value = useMemo<Session>(
     () => ({
       loaded,
       pending,
       setPending,
-      account: state?.account ?? null,
-      api: state?.api ?? null,
+      account: active?.account ?? null,
+      api: active?.api ?? null,
+      db: active?.db ?? null,
+      engine: active?.engine ?? null,
+      appTooOld,
       signIn,
+      reSignIn,
       signOut,
     }),
-    [loaded, pending, state, signIn, signOut],
+    [loaded, pending, active, appTooOld, signIn, reSignIn, signOut],
   );
   return createElement(SessionContext.Provider, { value }, children);
 }

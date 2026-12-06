@@ -10,7 +10,20 @@
     "delete": "Usuń",
     "back": "Wstecz",
     "next": "Dalej",
-    "loading": "Wczytywanie…"
+    "loading": "Wczytywanie…",
+    "justNow": "przed chwilą",
+    "agoMinutes_one": "{{count}} min temu",
+    "agoMinutes_few": "{{count}} min temu",
+    "agoMinutes_many": "{{count}} min temu",
+    "agoMinutes_other": "{{count}} min temu",
+    "agoHours_one": "{{count}} godz. temu",
+    "agoHours_few": "{{count}} godz. temu",
+    "agoHours_many": "{{count}} godz. temu",
+    "agoHours_other": "{{count}} godz. temu",
+    "agoDays_one": "{{count}} dzień temu",
+    "agoDays_few": "{{count}} dni temu",
+    "agoDays_many": "{{count}} dni temu",
+    "agoDays_other": "{{count}} dni temu"
   },
   "onboarding": {
     "server": {
@@ -47,7 +60,36 @@
   "charts": {},
   "you": {},
   "sharing": {},
-  "sync": {},
+  "sync": {
+    "syncedAgo": "Zsynchronizowano {{when}}",
+    "never": "Jeszcze nie zsynchronizowano",
+    "syncing": "Synchronizuję…",
+    "pending_one": "{{count}} zmiana czeka",
+    "pending_few": "{{count}} zmiany czekają",
+    "pending_many": "{{count}} zmian czeka",
+    "pending_other": "{{count}} zmiany czekają",
+    "offline": "Offline",
+    "unreachable": "Serwer niedostępny",
+    "signedOut": "Zaloguj się ponownie",
+    "error": "Synchronizacja się nie udała",
+    "appTooOld": "Zaktualizuj aplikację, aby synchronizować",
+    "home": {
+      "title": "Dane na tym telefonie",
+      "empty": "Brak danych"
+    },
+    "entity": {
+      "profile": "Profil",
+      "weight_entries": "Pomiary wagi",
+      "measurement_types": "Rodzaje pomiarów",
+      "measurement_entries": "Pomiary ciała",
+      "medications": "Leki",
+      "dose_changes": "Zmiany dawki",
+      "shots": "Zastrzyki",
+      "checkins": "Wpisy dnia",
+      "side_effects": "Skutki uboczne",
+      "reminder_rules": "Przypomnienia"
+    }
+  },
   "errors": {
     "UNAUTHENTICATED": "Sesja wygasła. Zaloguj się ponownie.",
     "FORBIDDEN_GROUP": "To konto nie ma dostępu do tego serwera.",
@@ -90,5 +132,16 @@
     "arm_left": "Ramię, lewe",
     "arm_right": "Ramię, prawe"
   },
-  "notification": {}
+  "notification": {},
+  "auth": {
+    "signOut": "Wyloguj się",
+    "signOutFailed": "Nie udało się wylogować. Spróbuj ponownie.",
+    "reSignInFailed": "Logowanie się nie powiodło. Spróbuj ponownie.",
+    "pendingDialog": {
+      "title": "Niezsynchronizowane zmiany",
+      "body": "Niektóre zmiany nie trafiły jeszcze na serwer. Wylogowanie bez synchronizacji usunie je z tego telefonu.",
+      "syncNow": "Synchronizuj teraz",
+      "signOutAnyway": "Wyloguj i utrać zmiany"
+    }
+  }
 }

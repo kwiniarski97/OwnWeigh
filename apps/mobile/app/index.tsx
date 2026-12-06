@@ -1,8 +1,10 @@
 import { Redirect } from 'expo-router';
+import { useSession } from '../src/auth/session';
 
-// No session yet (Task 18), so always start at onboarding.
 function Index() {
-  return <Redirect href="/onboarding/server" />;
+  const { loaded, account } = useSession();
+  if (!loaded) return null;
+  return <Redirect href={account ? '/(tabs)' : '/onboarding/server'} />;
 }
 
 export default Index;

@@ -17,6 +17,13 @@ describe('i18n', () => {
     expect(i18n.t('common.days', { count: 12 })).toBe('12 dni');
     expect(i18n.t('common.days', { count: 25 })).toBe('25 dni');
   });
+  it('pluralises pending changes in Polish', () => {
+    expect(i18n.t('sync.pending', { count: 1 })).toBe('1 zmiana czeka');
+    expect(i18n.t('sync.pending', { count: 3 })).toBe('3 zmiany czekają');
+    expect(i18n.t('sync.pending', { count: 5 })).toBe('5 zmian czeka');
+    expect(i18n.t('sync.pending', { count: 22 })).toBe('22 zmiany czekają');
+    expect(i18n.t('sync.pending', { count: 12 })).toBe('12 zmian czeka');
+  });
   it('resolves the app name', () => {
     expect(i18n.t('common.appName')).toBe('Weight Record');
   });

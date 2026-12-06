@@ -39,3 +39,17 @@ describe('format (pl)', () => {
     expect(formatRelativeDays(25)).toBe('25 dni');
   });
 });
+
+describe('formatTimeAgo', () => {
+  it('formats minutes, hours and days in Polish', async () => {
+    const { initI18n } = await import('../src/i18n');
+    const { formatTimeAgo } = await import('../src/i18n/format');
+    await initI18n('pl');
+    const now = 10_000_000_000;
+    expect(formatTimeAgo(now - 20_000, now)).toBe('przed chwilą');
+    expect(formatTimeAgo(now - 5 * 60_000, now)).toBe('5 min temu');
+    expect(formatTimeAgo(now - 3 * 3_600_000, now)).toBe('3 godz. temu');
+    expect(formatTimeAgo(now - 25 * 3_600_000, now)).toBe('1 dzień temu');
+    expect(formatTimeAgo(now - 5 * 86_400_000, now)).toBe('5 dni temu');
+  });
+});

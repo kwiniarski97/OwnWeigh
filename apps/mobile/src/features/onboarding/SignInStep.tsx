@@ -26,8 +26,8 @@ export function SignInStep() {
     try {
       const result = await signIn();
       if (result.ok) {
-        // Task 21: a returning user (profile already synced) goes to the tabs instead.
-        router.replace('/onboarding/profile');
+        // A returning user's profile arrives with the first sync; a new user fills it in.
+        router.replace(result.hasProfile ? '/(tabs)' : '/onboarding/profile');
         return;
       }
       if (result.error === 'cancelled') return;

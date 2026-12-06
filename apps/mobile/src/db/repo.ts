@@ -1,4 +1,4 @@
-import { and, count, eq, isNotNull, ne } from 'drizzle-orm';
+import { and, count, eq, isNotNull, isNull, ne } from 'drizzle-orm';
 import {
   ENTITIES,
   builtinMeasurementTypeId,
@@ -15,6 +15,26 @@ import { TABLES, kv, weightEntries, type AppDb } from './schema';
 // Every table has the same base columns; weight_entries stands in for them all at the type level.
 type AnyTable = typeof weightEntries;
 const table = (entity: EntityName): AnyTable => TABLES[entity] as unknown as AnyTable;
+
+const writeListeners = new Set<() => void>();
+
+/** Fires after every successful local insert, update or soft delete (the sync triggers debounce it). */
+export function onLocalWrite(listener: () => void): () => void {
+  writeListeners.add(listener);
+  return () => {
+    writeListeners.delete(listener);
+  };
+}
+
+function emitLocalWrite(): void {
+  for (const l of [...writeListeners]) {
+    try {
+      l();
+    } catch {
+      // a faulty listener must not fail the write
+    }
+  }
+}
 
 /** What a caller supplies on insert: everything except what the repo owns. */
 export type OwnFields<E extends EntityName> = Omit<
@@ -63,6 +83,7 @@ export function insertOwn<E extends EntityName>(
   db.insert(table(entity))
     .values({ ...row, dirty: 1 } as never)
     .run();
+  emitLocalWrite();
   return parsed;
 }
 
@@ -91,6 +112,7 @@ export function updateOwn<E extends EntityName>(
     .set({ ...pickFields(entity, row), updatedAt: now, dirty: 1, syncError: null })
     .where(eq(t.id, id))
     .run();
+  emitLocalWrite();
   return parsed;
 }
 
@@ -107,6 +129,7 @@ export function softDeleteOwn(db: AppDb, entity: EntityName, id: string, now: nu
     .set({ deletedAt: now, updatedAt: now, dirty: 1, syncError: null })
     .where(eq(t.id, id))
     .run();
+  emitLocalWrite();
 }
 
 /** Records waiting to be pushed, as wire records (tombstones for soft-deleted rows). */
@@ -234,4 +257,26 @@ export function markAllOwnDirty(db: AppDb, me: string): void {
     const t = table(entity);
     db.update(t).set({ dirty: 1, syncError: null }).where(eq(t.ownerId, me)).run();
   }
+}
+
+/** Whether the profile row for this user exists locally (a returning user has it after the first sync). */
+export function hasOwnProfile(db: AppDb, me: string): boolean {
+  const t = table('profile');
+  return (
+    db
+      .select({ id: t.id })
+      .from(t)
+      .where(and(eq(t.id, me), isNull(t.deletedAt)))
+      .get() !== undefined
+  );
+}
+
+/** Live (not deleted) rows per table; for the placeholder home screen. */
+export function liveRowCounts(db: AppDb): Record<EntityName, number> {
+  const out = {} as Record<EntityName, number>;
+  for (const entity of ENTITIES) {
+    const t = table(entity);
+    out[entity] = db.select({ n: count() }).from(t).where(isNull(t.deletedAt)).get()?.n ?? 0;
+  }
+  return out;
 }
