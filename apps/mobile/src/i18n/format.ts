@@ -50,3 +50,10 @@ export function formatTimeAgo(then: number, now: number, lng: string = DEFAULT_L
   if (hours < 24) return i18n.t('common.agoHours', { count: hours, lng });
   return i18n.t('common.agoDays', { count: Math.floor(hours / 24), lng });
 }
+
+/** Parses a typed number with a Polish decimal comma or a dot: '92,4' -> 92.4. Null for anything else. */
+export function parseDecimal(input: string): number | null {
+  const s = input.trim().replace(',', '.');
+  if (!/^\d+(\.\d+)?$/.test(s)) return null;
+  return Number(s);
+}

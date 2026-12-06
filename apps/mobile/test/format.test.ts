@@ -7,6 +7,7 @@ import {
   formatMg,
   formatRelativeDays,
   formatTime,
+  parseDecimal,
 } from '../src/i18n/format';
 import { initI18n } from '../src/i18n';
 
@@ -51,5 +52,20 @@ describe('formatTimeAgo', () => {
     expect(formatTimeAgo(now - 3 * 3_600_000, now)).toBe('3 godz. temu');
     expect(formatTimeAgo(now - 25 * 3_600_000, now)).toBe('1 dzień temu');
     expect(formatTimeAgo(now - 5 * 86_400_000, now)).toBe('5 dni temu');
+  });
+});
+
+describe('parseDecimal', () => {
+  it('accepts a decimal comma or dot', () => {
+    expect(parseDecimal('92,4')).toBe(92.4);
+    expect(parseDecimal(' 92.4 ')).toBe(92.4);
+    expect(parseDecimal('90')).toBe(90);
+  });
+  it('returns null for anything else', () => {
+    expect(parseDecimal('abc')).toBeNull();
+    expect(parseDecimal('')).toBeNull();
+    expect(parseDecimal('9,2,1')).toBeNull();
+    expect(parseDecimal('1e3')).toBeNull();
+    expect(parseDecimal('-5')).toBeNull();
   });
 });

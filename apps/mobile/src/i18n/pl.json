@@ -52,7 +52,21 @@
     },
     "profile": {
       "title": "Twój profil",
-      "signedInAs": "Zalogowano jako {{name}}"
+      "signedInAs": "Zalogowano jako {{name}}",
+      "hint": "Te dane pozwolą pokazać twój postęp. Zawsze możesz je później zmienić.",
+      "heightCm": "Wzrost (cm)",
+      "startWeightKg": "Waga na start (kg)",
+      "startDate": "Data startu (RRRR-MM-DD)",
+      "goalWeightKg": "Waga docelowa (kg)",
+      "save": "Zapisz i przejdź dalej",
+      "errors": {
+        "number": "Wpisz liczbę, np. 92,4.",
+        "date": "Wpisz poprawną datę w formacie RRRR-MM-DD.",
+        "heightCm": { "range": "Wzrost musi być między 50 a 260 cm." },
+        "startWeightKg": { "range": "Waga musi być między 20 a 400 kg." },
+        "goalWeightKg": { "range": "Waga musi być między 20 a 400 kg." },
+        "saveFailed": "Nie udało się zapisać profilu. Spróbuj ponownie."
+      }
     }
   },
   "today": {},
