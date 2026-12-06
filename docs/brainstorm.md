@@ -1,0 +1,188 @@
+# Weight Record: Brainstorm Notes
+
+_Started 2026-12-06. This is a living document, updated as we discuss. Items move to **Decisions** only once agreed._
+
+## The idea, as first described
+
+A simple Android app to track weight loss.
+
+- Cyclic notifications you can set up:
+  - reminder to take the Ozempic shot
+  - reminder to take measurements (configurable when)
+- Record weight and body measurements
+- Record notes: how you feel, side effects of weight loss and of the medication
+- Timeline with notes and measurements
+- Graphs to see how it's going
+- ~~Groups: invite other users and share data, to track together~~ (moved out of MVP, see Decisions)
+- ~~Google Sheets as the database, for now~~ (replaced, see Decisions)
+- Nice UI and UX, with animations
+- Users for now: me and my wife
+
+## Why we're building it
+
+- I like Shotsy, but the problem is **data retention**. I don't want my medical data stored "somewhere" by an outside app where anybody could access it.
+- **Core principle: we own our data.** Every other choice serves that.
+
+## Decisions
+
+| Date       | Decision |
+|------------|----------|
+| 2026-12-06 | **Monorepo from the start**, with two parts: the Android app and a **self-hostable API service with its own database**. |
+| 2026-12-06 | **Google Sheets is dropped.** It was a stepping stone, and Google is a third party too. |
+| 2026-12-06 | **Sharing is optional, configurable and revocable.** The app may later be used by people beyond me and my wife. |
+| 2026-12-06 | **Progress photos come later** and are never stored with a third party. |
+| 2026-12-06 | **Groups are outside the MVP.** |
+| 2026-12-06 | **Medication isn't fixed** to Ozempic. Each user configures their own. |
+| 2026-12-06 | **The app works offline** and syncs when it can reach the server. |
+| 2026-12-06 | **The server is network-agnostic.** It serves an HTTP API, and how it's reached (home network, VPN, reverse proxy, public domain) is up to whoever hosts it. |
+| 2026-12-06 | **No end-to-end encryption in the MVP.** You own the server, so you own the data. Maybe later. |
+| 2026-12-06 | **Login goes through an external SSO provider**, configured on the server. The server stores no passwords. |
+| 2026-12-06 | **The server is reached over HTTPS.** The app doesn't need to support plain `http://` (a dev-only exception for local testing is fine). |
+| 2026-12-06 | **Stack approach A:** React Native (Expo) app, all TypeScript, in a pnpm monorepo. |
+| 2026-12-06 | **Backend: NestJS** (instead of plain Fastify). |
+| 2026-12-06 | **Polish UI first**, with all text in translation files (JSON) from day one so the language can change later. |
+| 2026-12-06 | **Shot schedule is fixed to the calendar** (e.g. every Sunday); overdue shots show on Today, with one follow-up reminder. |
+| 2026-12-06 | **Sharing "weight" shares everything, including goal, height and start weight**, for now. Make it configurable later. |
+| 2026-12-06 | **"Delete my account and all my data" is in the MVP.** |
+| 2026-12-06 | **Visual direction C: Android-native, playful** (Material 3 Expressive: tonal greens, peach accent, scalloped countdown badge, wavy progress line, bouncy springs, shape morphing). |
+| 2026-12-06 | **Design language: Android (Material).** The app follows Android conventions; iOS drives no design decisions for now. |
+| 2026-12-06 | **Both of us take the medication**, each with our own medication, dose and shot schedule. |
+| 2026-12-06 | **Voice: neutral and factual.** Numbers and trends without praise or judgment; no streaks or celebrations. |
+| 2026-12-06 | **Exact alarms on** for reminders (`USE_EXACT_ALARM`). No store release for now: the APK is only built locally and sideloaded. |
+
+## Roadmap, as currently understood
+
+1. **MVP:** Android app + self-hosted API/DB, with the core feature list (draft below).
+2. **Later:** progress photos, taken in the app and stored on the self-hosted server.
+3. **Later:** groups; other people using the app; maybe end-to-end encryption.
+
+## Proposals (Claude's, not yet agreed)
+
+### Login (SSO)
+- **Standard OpenID Connect (OIDC)**, so any common self-hostable provider works: Authentik, Keycloak, Authelia, Pocket ID, Zitadel, etc.
+- **Server config:** the provider's address (issuer URL), the app's client ID, and optionally a group the user must belong to.
+- **First run in the app:** you enter the server address. The app asks the server which SSO provider to use, then opens the provider's login page in a browser tab and returns to the app. Uses the standard secure flow for mobile apps (authorization code with PKCE, via the AppAuth library).
+- **The server checks every request's token** against the provider's signing keys. It never sees a password.
+- **The account is created on first login**, keyed by the provider's user ID, with name and email taken from the provider.
+- **Who gets in** is decided by the SSO provider, plus the optional group restriction on the server.
+- The dev setup includes a small test provider (e.g. Dex or Pocket ID), so the stack runs out of the box.
+
+### Plain HTTP (resolved)
+- Android blocks plain `http://` by default (since Android 9). Resolved: production is HTTPS only.
+
+### Accounts and sharing (not contradicted so far)
+- **Everyone has their own account.** Nothing is shared by default.
+- **Sharing goes from one person to another, by category**: weight, measurements, medication/shots, notes (photos later). Shares are **view-only**.
+- **You find the person** by the email of an existing user on the same server.
+- **Revoke at any time.** The data disappears from their phone at their next sync.
+- **This keeps sync simple:** because shares are view-only, a record only ever changes on its owner's devices. Offline conflicts reduce to "newest edit wins" for each record.
+
+### Other app behaviour
+- **Reminders are scheduled on the phone** and need no server. Points to handle: notification permission (Android 13+), exact-alarm rules (Android 12+), and re-scheduling after a reboot.
+- **No third-party SDKs that send data out:** no analytics, no crash-reporting services, no ads.
+- **Distribution:** install the APK directly; no Play Store needed for now.
+- **Every record** gets a unique ID (generated on the phone, so it works offline), created/updated timestamps, an owner, and a soft-delete flag.
+
+### Draft MVP feature list (for review)
+- **Profile:** height, starting weight, goal weight. Metric units (kg, cm).
+- **Weight:** value + date/time + optional note.
+- **Measurements:** a default set (waist, hips, chest, neck, upper arm, thigh), plus custom ones.
+- **Medication:** name, current dose, schedule (e.g. weekly, Sunday 18:00), and dose history (doses usually step up over time).
+- **Shot log:** date/time, dose, injection site. The app suggests the next site, to rotate sites.
+- **Check-ins / notes:** how you feel (simple 1–5 scale), side effects as quick tags with severity (nausea, fatigue, constipation, heartburn, headache, + custom), and free text.
+- **Reminders:** shot (from the medication schedule), measurements (every N days or weeks, on a chosen weekday and time), optional weigh-in reminder.
+- **Timeline:** one chronological feed of everything, filterable by type. Entries from people who share with you can be shown too.
+- **Graphs:**
+  - weight with a smoothed trend line, a goal line, and markers where the dose changed
+  - each measurement over time
+  - side effects over time against dose
+  - comparison with someone who shares with you
+- **Export:** download all your own data (CSV/JSON) from the app. Owning your data includes taking it with you.
+- **Language:** Polish first. All UI text lives in translation files (JSON) from day one, so other languages (e.g. English) can be added later.
+- **Later (not MVP):** photos, groups, end-to-end encryption, smart-scale import through Android Health Connect.
+
+## Tech stack: chosen
+
+**Approach A with a NestJS backend.**
+
+```
+weight-record/
+  apps/mobile/      Expo (React Native) app: SQLite on the phone, Reanimated, Skia charts
+  apps/server/      NestJS API + SQLite, shipped as a Docker image
+  packages/shared/  types, zod validation schemas, sync protocol: used by both sides
+  docs/
+```
+
+**Claude's calls (correct if needed):**
+- **Validation with zod** (via a zod validation pipe, e.g. `nestjs-zod`) instead of Nest's default class-validator. The same schemas in `packages/shared` then check data on the phone and on the server. class-validator relies on decorators, which don't share well with a React Native app.
+- **Drizzle ORM on both sides:** expo-sqlite on the phone, SQLite on the server, with Postgres possible later.
+- **Auth:** a Nest guard that verifies the SSO provider's tokens (OIDC, provider keys fetched from its JWKS endpoint, e.g. with `jose`).
+- **API docs:** OpenAPI generated by Nest (`@nestjs/swagger`), handy for anyone self-hosting.
+
+## Visual direction (decided: C)
+
+Mockups are in `.superpowers/brainstorm/` (browser companion; `.superpowers/` should go in `.gitignore`). All three show the same home screen and data:
+
+- **A. Tape measure:** bold and physical. A chalk-grey background, tape-measure yellow as the single loud colour, condensed numerals (Barlow Condensed). Weight sits on a measuring tape that slides with a spring when you log.
+- **B. Weekly cycle:** calm and precise. Porcelain background, ink navy, teal progress, rose for the shot (Instrument Sans). Home is built around the shot week: a 7-day ring that fills up until the next shot, and thin line charts that draw themselves in.
+- **C. Android-native, playful:** Material 3 Expressive. Tonal greens, peach accent, scalloped "cookie" countdown badge, wavy progress line (Rubik). Bouncy springs and shapes that change form.
+
+## Tech stack: approaches considered
+
+**Me:** most comfortable with JavaScript/TypeScript and related tech. I know some Kotlin and Java.
+
+**Local machine (checked 2026-12-06):** Node 24, pnpm, Java 17, Docker + Podman, Android SDK + adb, WebStorm/IntelliJ via JetBrains Toolbox.
+
+**Common to both approaches (Claude's call):** the server is **Node + TypeScript** (Fastify), with **SQLite** as the database (one file, easy backup; Drizzle ORM keeps Postgres possible later), shipped as **one Docker image**. The dev `docker-compose.yml` also starts a test SSO provider.
+
+### A. All TypeScript: React Native (Expo) app + Node server (Claude's recommendation)
+- **App:** React Native with Expo, TypeScript. Local DB: SQLite on the phone (expo-sqlite + Drizzle). Animations: Reanimated. Charts: a Skia-based chart library (e.g. Victory Native). Reminders: expo-notifications (local schedules, no push service). Login: expo-auth-session (OIDC + PKCE).
+- **Monorepo:** pnpm workspaces. `apps/mobile`, `apps/server`, and `packages/shared` for types, validation schemas and the sync protocol, used by both sides, so the app and the server can't drift apart.
+- **Gains:** your strongest language everywhere; shared code; fast hot reload; iPhone support later almost for free (useful once other people use it).
+- **Costs:** not fully native. Deep Android features (Health Connect, home-screen widgets, exact alarms) go through plugins, or a small Kotlin native module if needed. APK is larger.
+- **Privacy note:** builds run locally. Expo's cloud services (EAS Build, OTA updates, push) are optional and won't be used. CLI telemetry can be turned off.
+
+### B. Native Android: Kotlin + Jetpack Compose app + Node server
+- **App:** Kotlin, Jetpack Compose (Material 3), Room for the local DB, WorkManager/AlarmManager for reminders, a Compose chart library (e.g. Vico), AppAuth for login.
+- **Monorepo:** a Gradle project next to a pnpm project. The API contract is described in OpenAPI, and a Kotlin client is generated from it.
+- **Gains:** the most native feel and smoothest Android integration (Compose motion, Health Connect, widgets, exact alarms).
+- **Costs:** two languages and two toolchains, with the app in your weaker one. No shared code between app and server. Android only.
+
+### Dropped
+- **Kotlin everywhere** (Kotlin Multiplatform + Ktor server): shared code, but all in your weaker language.
+- **Flutter:** a new language (Dart) with no gain for this project.
+- **Web app / PWA:** scheduled reminders are unreliable, and web push on Android goes through Google's servers.
+- **Capacitor (web app in a native shell):** familiar web tech, but the weakest native feel and animation quality of the options.
+
+## Open questions
+
+- ~~Which tech stack approach (A or B)?~~ Answered: A, with NestJS.
+- ~~What should the app look like?~~ Answered: direction C.
+- Is the draft MVP feature list right?
+- Which SSO provider do I run (or plan to run)?
+- **Android application id:** placeholder `pl.weightrecord.app` for now. ⚠️ Decide before installing the first release APK with real data on a phone. After that, changing it means a new app: local data and reminders stay with the old one.
+- ~~Does my wife also take the medication?~~ Answered: yes, both of us, each with our own schedule.
+- ~~Other people: account on my server, or their own copy?~~ Answered: server-agnostic. No end-to-end encryption in the MVP; you own your data.
+
+## Superseded considerations (kept for history)
+
+- Sheets-specific points (Drive sharing as the group mechanism, Sheets API rate limits, OAuth "Testing" mode 7-day token expiry, `drive.file` vs `spreadsheets` scope, encrypting values before writing them to the sheet) no longer apply now that Sheets is dropped.
+- Home hosting behind Tailscale was an assumption. It's replaced by "network-agnostic HTTP server".
+
+## Discussion log
+
+- **2026-12-06:** Kickoff. Captured the feature list and first observations.
+- **2026-12-06:** Why: Shotsy is good, but data retention is the problem. Privacy and data ownership are the core principle. Claude flagged that Google is also a third party and suggested going self-hosted directly.
+- **2026-12-06:** Decided on a monorepo (Android app + self-hostable API/DB) from the start, with Sheets dropped. Sharing must be optional, configurable and revocable, and others may use the app later.
+- **2026-12-06:** Decided: groups out of MVP; medication configurable; offline support; the server is network-agnostic over HTTP; no end-to-end encryption in the MVP; login via external SSO configured on the server. Claude proposed OIDC details, flagged Android's default block on plain HTTP, and drafted the MVP feature list.
+- **2026-12-06:** Decided: HTTPS only. Me: most comfortable in JS/TS, know some Kotlin/Java. Claude laid out stack approaches A (Expo/React Native + Node, all TypeScript; recommended) and B (Kotlin/Compose + Node).
+- **2026-12-06:** Decided: approach A (React Native/Expo), with NestJS as the backend. Claude's calls: zod for validation (shared), Drizzle on both sides, SQLite. Next: the app's look, then the full design doc.
+- **2026-12-06:** Ran `/impeccable init`, which wrote `PRODUCT.md` (the durable product record for design work). Decided: Android (Material) design language, both of us on medication, neutral and factual voice. The visual direction is still open (mockups A/B/C).
+- **2026-12-06:** Picked visual direction C (Android-native, playful, Material 3 Expressive). Next: confirm the MVP feature list, then write the full design doc.
+- **2026-12-06:** Language: Polish first, with translation files from day one.
+- **2026-12-06:** Design written: `docs/superpowers/specs/2026-12-06-weight-record-design.md`. A reviewer check led to these decisions: calendar-fixed shot schedule, full profile visible to share recipients (configurable later), account deletion in the MVP. Claude's calls: deletes erase content on the server; separate local data per account, wiped on sign-out. PRODUCT.md (created by the Impeccable plugin) updated to match.
+- **2026-12-06:** Voice: factual with a little warmth; small reactions at milestones are fine (no streaks, no guilt).
+- **2026-12-06:** Design treated as approved; the build plan will be written in a new session (superpowers:writing-plans), starting from the spec. Still open, not blocking: which SSO provider I run.
+- **2026-12-06:** Build plan written: `docs/superpowers/plans/2026-12-06-weight-record-mvp.md` (39 TDD tasks in 6 phases: repo, shared, server, mobile foundation, features, polish). Claude's calls in the plan: the server stores synced records in one generic table (JSON data, tombstones keep entity and category only); shares use dedicated endpoints; the pull cursor is opaque (`vrev:id`) so new grants backfill; deletes always win; local dev tests against Keycloak with `adb reverse`. Needs my input: Android application id and name (before Task 14), exact alarms via `USE_EXACT_ALARM` (before Task 29; the spec says not required), release keystore (before Task 39). SSO provider still open, not blocking.
+- **2026-12-06:** Decided: exact alarms on for reminders; no store release for now, APK built locally only. Spec §9 and the plan updated.
+- **2026-12-06:** Kept the placeholder app id `pl.weightrecord.app` for now. The plan adds reminders where it would become hard to change: a comment in `app.config.ts`, a README warning, the id shown on the Account screen, and a stop-and-ask before the first release install (Task 39).

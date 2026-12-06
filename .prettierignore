@@ -1,0 +1,14 @@
+node_modules
+dist
+build
+coverage
+drizzle
+src/db/migrations
+android
+ios
+.expo
+.superpowers
+.idea
+pnpm-lock.yaml
+docs
+PRODUCT.md
