@@ -20,6 +20,7 @@ export function emaTrend(points: Point[], halfLifeDays = 7): Point[] {
 
 /** Loss from the start weight: in kg, or in percent of the start weight. */
 export function relativeSeries(points: Point[], startKg: number, mode: 'kg' | 'pct'): Point[] {
+  if (mode === 'pct' && startKg <= 0) return [];
   return points.map((p) => ({
     t: p.t,
     v: mode === 'kg' ? startKg - p.v : ((startKg - p.v) / startKg) * 100,

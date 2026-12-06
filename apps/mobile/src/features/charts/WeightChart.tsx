@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { View } from 'react-native';
+import { Text } from 'react-native-paper';
 import {
   DashPathEffect,
   Line as SkLine,
@@ -11,7 +12,7 @@ import { CartesianChart, Line, Scatter } from 'victory-native';
 import { emaTrend, doseSteps, type Point } from '@wr/shared';
 import rubikRegular from '@expo-google-fonts/rubik/400Regular/Rubik_400Regular.ttf';
 import { useTranslation } from 'react-i18next';
-import { formatDayMonth, formatMg } from '../../i18n/format';
+import { formatDayMonth, formatKg, formatMg } from '../../i18n/format';
 import { useMotion } from '../../theme/motion';
 import { useAppTheme } from '../../theme/theme';
 
@@ -26,6 +27,7 @@ export type WeightChartProps = {
 };
 
 const HEIGHT = 260;
+const DAY_MS = 86_400_000;
 
 /** Raw weights as dots, the 7-day EMA as a line, the goal as a dashed line and dose changes as vertical ticks. */
 export function WeightChart({ weights, goalKg, doseChanges, from, now }: WeightChartProps) {
@@ -46,23 +48,37 @@ export function WeightChart({ weights, goalKg, doseChanges, from, now }: WeightC
     const lo = Math.floor(Math.min(...ys) - 1);
     const hi = Math.ceil(Math.max(...ys) + 1);
     const doses = doseSteps(doseChanges, start, now).filter((p) => p.t > start);
-    return { visible, start, lo, hi, doses };
+    // A single point at `now` would give a zero-width x domain.
+    const x0 = start < now ? start : now - DAY_MS;
+    const x1 = start < now ? now : now + DAY_MS;
+    return { visible, start, lo, hi, doses, x0, x1 };
   }, [weights, goalKg, doseChanges, from, now]);
 
-  if (model.visible.length === 0) return null;
+  if (model.visible.length === 0) {
+    return (
+      <View style={{ height: HEIGHT / 2, alignItems: 'center', justifyContent: 'center' }}>
+        <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+          {t('charts.noWeightsInRange')}
+        </Text>
+      </View>
+    );
+  }
+  const decimals = model.hi - model.lo <= 6 ? 1 : 0;
   const animate = reduced ? undefined : ({ type: 'spring', ...spring('gentle') } as const);
 
   return (
     <View
       style={{ height: HEIGHT }}
       accessible
-      accessibilityLabel={t('charts.weightSummary', { count: model.visible.length })}
+      accessibilityLabel={`${t('charts.weightSummary', { count: model.visible.length })}${
+        goalKg !== null ? ` ${t('charts.goal')}: ${formatKg(goalKg)}.` : ''
+      }`}
     >
       <CartesianChart
         data={model.visible}
         xKey="t"
         yKeys={['weight', 'trend']}
-        domain={{ x: [model.start, now], y: [model.lo, model.hi] }}
+        domain={{ x: [model.x0, model.x1], y: [model.lo, model.hi] }}
         domainPadding={{ left: 8, right: 8, top: 8, bottom: 8 }}
         axisOptions={{
           font,
@@ -70,7 +86,7 @@ export function WeightChart({ weights, goalKg, doseChanges, from, now }: WeightC
           labelColor: theme.colors.onSurfaceVariant,
           lineColor: theme.colors.outlineVariant,
           formatXLabel: (v) => formatDayMonth(new Date(Number(v))),
-          formatYLabel: (v) => String(Math.round(Number(v))),
+          formatYLabel: (v) => Number(v).toFixed(decimals),
         }}
       >
         {({ points, xScale, yScale, chartBounds }) => (

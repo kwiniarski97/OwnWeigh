@@ -267,6 +267,7 @@
     },
     "weightSummary": "Wykres wagi: {{count}} pomiarów, trend, cel i zmiany dawki.",
     "goal": "Cel",
+    "noWeightsInRange": "Brak pomiarów wagi w tym zakresie.",
     "seed": "Dodaj przykładowe dane (dev)"
   },
   "you": {

@@ -40,6 +40,12 @@ describe('relativeSeries', () => {
   });
 });
 
+describe('relativeSeries guard', () => {
+  it('returns nothing for pct with a non-positive start weight', () => {
+    expect(relativeSeries([{ t: 1, v: 90 }], 0, 'pct')).toEqual([]);
+  });
+});
+
 describe('sideEffectsByWeek', () => {
   it('groups Monday to Sunday in local time', () => {
     const sun = new Date(2026, 2, 29, 23, 30).getTime(); // Sunday, DST day
