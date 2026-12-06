@@ -10,7 +10,8 @@ function pad(n: number): string {
 /** 'YYYY-MM-DD' -> local Date at noon (safe from DST edges). */
 export function parseLocalDate(s: string): Date {
   const [y, m, d] = s.split('-').map(Number) as [number, number, number];
-  return new Date(y, m - 1, d, 12, 0, 0, 0);
+  const date = new Date(y, m - 1, d, 12, 0, 0, 0);
+  return Number.isNaN(date.getTime()) ? new Date() : date;
 }
 
 export function toLocalDate(d: Date): string {
@@ -19,7 +20,8 @@ export function toLocalDate(d: Date): string {
 
 function parseTime(s: string): Date {
   const [h, m] = s.split(':').map(Number) as [number, number];
-  return new Date(2000, 0, 1, h, m, 0, 0);
+  const date = new Date(2000, 0, 1, h, m, 0, 0);
+  return Number.isNaN(date.getTime()) ? new Date(2000, 0, 1, 12, 0, 0, 0) : date;
 }
 
 type Props = { label: string; value: string; onChange: (v: string) => void };

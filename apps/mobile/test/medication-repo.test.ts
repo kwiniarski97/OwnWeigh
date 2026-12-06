@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { currentDose, newId } from '@wr/shared';
 import { makeTestDb } from './helpers/test-db';
-import { listDirty } from '../src/db/repo';
+import { applyIncoming, listDirty } from '../src/db/repo';
 import { doseChanges, medications } from '../src/db/schema';
 import {
   changeDose,
@@ -88,5 +88,35 @@ describe('validateMedicationForm', () => {
         schedule: { type: 'every_n_days', n: 0, anchorDate: '2026-12-06', time: '09:00' },
       }),
     ).toEqual({ ok: false, errors: { schedule: 'onboarding.medication.errors.schedule' } });
+  });
+});
+
+describe('rows owned by someone else', () => {
+  it('updateMedication and changeDose refuse and write nothing', () => {
+    const db = makeTestDb();
+    const other = newId();
+    const medId = newId();
+    applyIncoming(db, [
+      {
+        entity: 'medications',
+        id: medId,
+        ownerId: other,
+        createdAt: 1,
+        updatedAt: 1,
+        deletedAt: null,
+        name: 'Cudzy',
+        schedule,
+        active: true,
+        startedOn: '2026-12-06',
+      },
+    ]);
+    expect(() => updateMedication(db, me, medId, { name: 'X' }, 2000)).toThrow();
+    expect(() => changeDose(db, me, medId, 0.5, startMs, 2000)).toThrow();
+    expect(db.select().from(medications).all()[0]?.name).toBe('Cudzy');
+    expect(db.select().from(doseChanges).all()).toHaveLength(0);
+  });
+  it('refuse unknown ids', () => {
+    const db = makeTestDb();
+    expect(() => changeDose(db, me, newId(), 0.5, startMs, 2000)).toThrow();
   });
 });

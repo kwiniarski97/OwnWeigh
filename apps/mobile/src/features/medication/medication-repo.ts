@@ -1,6 +1,7 @@
 import { doseChangeFields, medicationFields, type Schedule } from '@wr/shared';
+import { eq } from 'drizzle-orm';
 import { insertOwn, updateOwn } from '../../db/repo';
-import type { AppDb } from '../../db/schema';
+import { medications, type AppDb } from '../../db/schema';
 import { parseDecimal } from '../../i18n/format';
 
 export type MedicationInput = {
@@ -68,6 +69,13 @@ export function createMedication(
   });
 }
 
+/** The local db also holds other people's shared rows; writes are only for the user's own live medication. */
+function assertOwnMedication(db: AppDb, me: string, id: string): void {
+  const row = db.select().from(medications).where(eq(medications.id, id)).limit(1).all()[0];
+  if (!row || row.deletedAt !== null || row.ownerId !== me)
+    throw new Error('medication row not found');
+}
+
 /** Records a dose change as a new history row; earlier rows are never edited. */
 export function changeDose(
   db: AppDb,
@@ -77,6 +85,7 @@ export function changeDose(
   effectiveFrom: number,
   now: number,
 ): string {
+  assertOwnMedication(db, me, medicationId);
   return insertOwn(db, 'dose_changes', { ownerId: me, medicationId, doseMg, effectiveFrom }, now)
     .id;
 }
@@ -88,7 +97,7 @@ export function updateMedication(
   patch: Partial<Pick<MedicationInput, 'name' | 'schedule'> & { active: boolean }>,
   now: number,
 ): void {
-  void me;
+  assertOwnMedication(db, me, id);
   updateOwn(db, 'medications', id, patch, now);
 }
 
