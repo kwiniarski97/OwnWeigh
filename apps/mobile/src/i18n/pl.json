@@ -171,11 +171,11 @@
       "unit": "mg",
       "invalid": "Podaj dawkę w miligramach, np. 0,5.",
       "site": "Miejsce wstrzyknięcia",
-      "suggested": "sugerowane",
       "noMedication": {
         "title": "Najpierw dodaj lek",
         "body": "Zastrzyk zapiszesz, gdy w aplikacji będzie aktywny lek."
-      }
+      },
+      "siteSuggested": "{{site}} (sugerowane)"
     },
     "checkin": {
       "title": "Samopoczucie",
@@ -188,13 +188,14 @@
         "5": "Świetnie"
       },
       "sideEffects": "Dolegliwości",
-      "severity": "Nasilenie",
+      "severity": "Nasilenie: {{name}}",
       "severities": {
         "1": "łagodne",
         "2": "umiarkowane",
         "3": "silne"
       },
-      "customName": "Nazwa dolegliwości"
+      "customName": "Nazwa dolegliwości",
+      "customNameRequired": "Wpisz nazwę dolegliwości albo odznacz „Inne”."
     }
   },
   "timeline": {

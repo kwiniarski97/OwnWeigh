@@ -125,8 +125,9 @@ function ShotForm({ db, me, medicationId, header }: FormProps) {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {SITES.map((s) => (
           <Chip key={s} testID={`site-${s}`} selected={s === site} onPress={() => setSite(s)}>
-            {t(`site.${s}`)}
-            {s === defaults.site ? ` (${t('log.shot.suggested')})` : ''}
+            {s === defaults.site
+              ? t('log.shot.siteSuggested', { site: t(`site.${s}`) })
+              : t(`site.${s}`)}
           </Chip>
         ))}
       </View>

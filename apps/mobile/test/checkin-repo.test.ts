@@ -61,8 +61,16 @@ describe('updateCheckin', () => {
     expect(rows).toHaveLength(2);
     const nausea = rows.find((r) => r.tag === 'nausea')!;
     expect(nausea).toMatchObject({ severity: 3, deletedAt: null, updatedAt: 20 });
-    expect(rows.find((r) => r.tag === 'fatigue')?.deletedAt).toBe(20);
+    expect(rows.find((r) => r.tag === 'fatigue')).toMatchObject({ deletedAt: 20, dirty: 1 });
     expect(db.select().from(checkins).all()[0]?.mood).toBe(2);
+  });
+
+  it('does not rewrite a side effect whose severity is unchanged', () => {
+    const db = makeTestDb();
+    const id = saveCheckin(db, me, { ...base, sideEffects: two }, 10);
+    updateCheckin(db, me, id, { ...base, sideEffects: two }, 20);
+    const rows = db.select().from(sideEffects).all();
+    expect(rows.every((r) => r.updatedAt === 10 && r.deletedAt === null)).toBe(true);
   });
 
   it('inserts new side effects and matches custom ones by name', () => {

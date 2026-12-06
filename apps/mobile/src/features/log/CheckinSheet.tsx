@@ -161,12 +161,18 @@ function CheckinForm({ db, me, editId }: { db: AppDb; me: string; editId?: strin
                 maxLength={60}
               />
             ) : null}
+            {tag === 'custom' ? (
+              <HelperText type="error" visible={!customValid}>
+                {t('log.checkin.customNameRequired')}
+              </HelperText>
+            ) : null}
             <SegmentedButtons
               value={String(severity)}
               onValueChange={(v) => setChosen((c) => ({ ...c, [tag]: Number(v) as Severity }))}
               buttons={SEVERITIES.map((sv) => ({
                 value: String(sv),
                 label: t(`log.checkin.severities.${sv}`),
+                accessibilityLabel: `${t('log.checkin.severity', { name: t(`sideEffect.${tag}`) })}: ${t(`log.checkin.severities.${sv}`)}`,
                 testID: `severity-${tag}-${sv}`,
               }))}
             />
