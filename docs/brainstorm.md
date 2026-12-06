@@ -208,3 +208,7 @@ Mockups are in `.superpowers/brainstorm/` (browser companion; `.superpowers/` sh
 - SELinux (Fedora) blocks bind mounts without a label: the volume now uses `./data:/data:Z`.
 
 If `./data` is ever root-owned again: `docker run --rm -v ./data:/data:Z node:24-bookworm-slim chown 1000:1000 /data`.
+- **2026-12-07:** Reminders (Task 29), from reading the expo-notifications Android code; the emulator checks are still to do. Its date reminders use exact alarms (`setExactAndAllowWhileIdle`) whenever the app may set exact alarms, so the plan's own exact-alarm module isn't needed. The library also sets its reminders again after a phone restart or an app update, so no extra restart handling was added. Claude's calls:
+  - Signing out stops any reminder rescheduling in progress and then removes every scheduled reminder, so a signed-out account's medicine name and dose are never left on the phone.
+  - The reminders onboarding step asks for notification permission when you continue, if you haven't been asked yet and a reminder will exist.
+  - "Ty → Przypomnienia" is linked from the temporary "Ty" tab until the full tab is built (Task 33).
