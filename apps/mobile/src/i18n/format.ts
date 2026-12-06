@@ -9,6 +9,15 @@ function number(lng: string, value: number, min: number, max: number): string {
   }).format(value);
 }
 
+/** A plain number with a fixed count of fraction digits, in the locale's decimal separator ('98,5'). */
+export function formatDecimal(
+  value: number,
+  digits: number,
+  lng: string = DEFAULT_LANGUAGE,
+): string {
+  return number(lng, value, digits, digits);
+}
+
 export function formatKg(kg: number, lng: string = DEFAULT_LANGUAGE): string {
   return `${number(lng, kg, 1, 1)} kg`;
 }

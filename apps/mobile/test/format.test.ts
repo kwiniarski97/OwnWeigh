@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  formatDecimal,
   formatCm,
   formatDate,
   formatDayMonth,
@@ -67,5 +68,12 @@ describe('parseDecimal', () => {
     expect(parseDecimal('9,2,1')).toBeNull();
     expect(parseDecimal('1e3')).toBeNull();
     expect(parseDecimal('-5')).toBeNull();
+  });
+});
+
+describe('formatDecimal', () => {
+  it('uses the Polish decimal comma', () => {
+    expect(formatDecimal(98.5, 1)).toBe('98,5');
+    expect(formatDecimal(98.4, 0)).toBe('98');
   });
 });
