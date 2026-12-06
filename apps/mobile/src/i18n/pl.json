@@ -135,6 +135,7 @@
   "notification": {},
   "auth": {
     "signOut": "Wyloguj się",
+    "differentAccount": "To inne konto. Aby zmienić konto, najpierw się wyloguj.",
     "signOutFailed": "Nie udało się wylogować. Spróbuj ponownie.",
     "reSignInFailed": "Logowanie się nie powiodło. Spróbuj ponownie.",
     "pendingDialog": {

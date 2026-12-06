@@ -3,7 +3,9 @@ import { newId } from '@wr/shared';
 import { makeTestDb } from './helpers/test-db';
 import { insertOwn, markPushed, pendingCount } from '../src/db/repo';
 import { performSignOut, registerSignOutHook, type SignOutDeps } from '../src/auth/sign-out';
-import { runColdStartChecks } from '../src/auth/cold-start';
+import { runColdStartChecks, settleWithin } from '../src/auth/cold-start';
+import { completeReSignIn } from '../src/auth/re-sign-in';
+import { OfflineError, SignedOutError } from '../src/api/errors';
 
 const alice = newId();
 
@@ -66,6 +68,27 @@ describe('signOut', () => {
     expect(calls).toContain('account');
   });
 
+  it('a throw partway through teardown still releases the session', async () => {
+    const { deps, calls } = makeDeps();
+    const release = vi.fn(() => void calls.push('release'));
+    deps.release = release;
+    deps.clearTokens = async () => {
+      throw new Error('boom');
+    };
+    await expect(performSignOut(deps, { force: false })).rejects.toThrow('boom');
+    expect(release).toHaveBeenCalledTimes(1);
+    expect(calls).toContain('deleteDb');
+  });
+
+  it('has_pending leaves the session untouched (no release)', async () => {
+    const { db, deps } = makeDeps();
+    const release = vi.fn();
+    deps.release = release;
+    insertOwn(db, 'weight_entries', { ownerId: alice, measuredAt: 1, weightKg: 90, note: null }, 1);
+    expect(await performSignOut(deps, { force: false })).toBe('has_pending');
+    expect(release).not.toHaveBeenCalled();
+  });
+
   it('a failing hook does not break sign-out', async () => {
     const { deps } = makeDeps();
     const off = registerSignOutHook(() => {
@@ -106,7 +129,7 @@ describe('cold start checks', () => {
   });
 
   it('does nothing when offline, unreachable or signed out', async () => {
-    for (const err of [new Error('offline'), new Error('signed out')]) {
+    for (const err of [new OfflineError(), new SignedOutError()]) {
       const { events, deps } = setup({
         getMe: async () => {
           throw err;
@@ -126,5 +149,53 @@ describe('cold start checks', () => {
       },
     });
     await expect(runColdStartChecks(deps)).resolves.toBeUndefined();
+  });
+});
+
+describe('settleWithin', () => {
+  it('resolves when the promise settles, or after the timeout', async () => {
+    vi.useFakeTimers();
+    try {
+      let done = false;
+      void settleWithin(new Promise<void>(() => undefined), 10_000).then(() => (done = true));
+      await vi.advanceTimersByTimeAsync(9_999);
+      expect(done).toBe(false);
+      await vi.advanceTimersByTimeAsync(2);
+      expect(done).toBe(true);
+      await expect(settleWithin(Promise.reject(new Error('x')), 10_000)).resolves.toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('completeReSignIn', () => {
+  const tokens = { accessToken: 'a', refreshToken: 'r', expiresAt: 1 };
+  it('same user: stores the new tokens, then syncs', async () => {
+    const calls: string[] = [];
+    const res = await completeReSignIn({
+      accountUserId: 'u1',
+      meId: 'u1',
+      tokens,
+      storeTokens: async () => void calls.push('store'),
+      syncNow: async () => void calls.push('sync'),
+    });
+    expect(res).toEqual({ ok: true });
+    expect(calls).toEqual(['store', 'sync']);
+  });
+
+  it('different user: nothing is stored, synced or switched', async () => {
+    const storeTokens = vi.fn();
+    const syncNow = vi.fn();
+    const res = await completeReSignIn({
+      accountUserId: 'u1',
+      meId: 'u2',
+      tokens,
+      storeTokens,
+      syncNow,
+    });
+    expect(res).toEqual({ ok: false, error: 'different_account' });
+    expect(storeTokens).not.toHaveBeenCalled();
+    expect(syncNow).not.toHaveBeenCalled();
   });
 });

@@ -36,3 +36,18 @@ export async function runColdStartChecks(deps: ColdStartDeps): Promise<void> {
   })();
   await Promise.all([config, identity]);
 }
+
+/** Waits for `work`, but never longer than `ms`, and never rejects: a hung check must not block syncing. */
+export async function settleWithin(work: Promise<unknown>, ms: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await Promise.race([
+      work.catch(() => undefined),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, ms);
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}

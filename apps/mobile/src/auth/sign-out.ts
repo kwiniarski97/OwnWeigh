@@ -8,6 +8,8 @@ export type SignOutDeps = {
   clearTokens(): Promise<void>;
   clearAccount(): Promise<void>;
   /** Defaults to the registered hooks (Task 29 cancels notifications here). */
+  /** Called once teardown has started, even if a later step throws: the session is gone either way. */
+  release?(): void;
   runHooks?: () => Promise<void>;
 };
 
@@ -42,6 +44,7 @@ export async function performSignOut(
 ): Promise<'done' | 'has_pending'> {
   if (!opts.force && deps.pendingCount() > 0) return 'has_pending';
   let failure: unknown = null;
+  let started = false;
   const step = async (fn: () => void | Promise<void>): Promise<void> => {
     try {
       await fn();
@@ -49,6 +52,7 @@ export async function performSignOut(
       failure ??= e;
     }
   };
+  started = true;
   await step(() => deps.stopTriggers());
   await step(() => deps.disposeEngine());
   await step(() => deps.resetStatus());
@@ -56,6 +60,7 @@ export async function performSignOut(
   await step(() => deps.clearTokens());
   await step(() => deps.clearAccount());
   await step(() => (deps.runHooks ?? runSignOutHooks)());
+  if (started) await step(() => deps.release?.());
   if (failure !== null) throw failure instanceof Error ? failure : new Error('sign-out failed');
   return 'done';
 }

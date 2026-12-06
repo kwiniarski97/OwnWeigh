@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Chip } from 'react-native-paper';
+import { View } from 'react-native';
+import { Chip, HelperText } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '../auth/session';
 import { formatTimeAgo } from '../i18n/format';
@@ -12,6 +13,7 @@ export function SyncStatusChip() {
   const status = useSyncStatus();
   const [now, setNow] = useState(() => Date.now());
   const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
 
   // "5 min temu" ages while the screen stays open.
   useEffect(() => {
@@ -31,7 +33,15 @@ export function SyncStatusChip() {
     onPress = () => {
       if (busy) return;
       setBusy(true);
-      void reSignIn().finally(() => setBusy(false));
+      setProblem(null);
+      void reSignIn()
+        .then((r) => {
+          if (r.ok || r.error === 'cancelled') return;
+          setProblem(
+            r.error === 'different_account' ? t('auth.differentAccount') : t('auth.reSignInFailed'),
+          );
+        })
+        .finally(() => setBusy(false));
     };
   } else if (status.state === 'offline') {
     label = t('sync.offline');
@@ -56,8 +66,13 @@ export function SyncStatusChip() {
   }
 
   return (
-    <Chip icon={icon} onPress={onPress} disabled={busy} accessibilityLabel={label}>
-      {label}
-    </Chip>
+    <View>
+      <Chip icon={icon} onPress={onPress} disabled={busy} accessibilityLabel={label}>
+        {label}
+      </Chip>
+      <HelperText type="error" visible={problem !== null}>
+        {problem ?? ''}
+      </HelperText>
+    </View>
   );
 }

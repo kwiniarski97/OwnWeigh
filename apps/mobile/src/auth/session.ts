@@ -21,7 +21,8 @@ import { createSyncEngine, type SyncEngine } from '../sync/engine';
 import { isOnline, subscribeAppState, subscribeNetwork } from '../sync/native-sources';
 import { resetSyncStatus } from '../sync/status';
 import { startSyncTriggers } from '../sync/triggers';
-import { runColdStartChecks } from './cold-start';
+import { runColdStartChecks, settleWithin } from './cold-start';
+import { completeReSignIn } from './re-sign-in';
 import { performSignOut } from './sign-out';
 import {
   accountKey,
@@ -42,7 +43,7 @@ export type PendingServer = { url: string; config: ConfigResponse };
 
 export type SignInResult =
   | { ok: true; account: AccountRecord; hasProfile: boolean }
-  | { ok: false; error: 'cancelled' | 'offline' | 'failed' | ErrorCode };
+  | { ok: false; error: 'cancelled' | 'offline' | 'failed' | 'different_account' | ErrorCode };
 
 type Session = {
   /** False until the stored account has been read. */
@@ -87,8 +88,12 @@ type Active = {
   tokens: TokenStore;
   db: AppDb;
   engine: SyncEngine;
+  /** Starts the sync triggers (once); a no-op after stopTriggers. */
+  startTriggers: () => void;
   stopTriggers: () => void;
 };
+
+const COLD_START_TIMEOUT_MS = 10_000;
 
 function activate(
   account: AccountRecord,
@@ -99,12 +104,24 @@ function activate(
 ): Active {
   const db = openAccountDb(key);
   const engine = createSyncEngine({ db, api, me: account.userId, now: Date.now, isOnline });
-  const stopTriggers = startSyncTriggers(engine, {
-    subscribeAppState,
-    subscribeNetwork,
-    shouldSync,
-  });
-  return { account, key, api, tokens, db, engine, stopTriggers };
+  let stop: (() => void) | null = null;
+  let stopped = false;
+  return {
+    account,
+    key,
+    api,
+    tokens,
+    db,
+    engine,
+    startTriggers: () => {
+      if (stopped || stop !== null) return;
+      stop = startSyncTriggers(engine, { subscribeAppState, subscribeNetwork, shouldSync });
+    },
+    stopTriggers: () => {
+      stopped = true;
+      stop?.();
+    },
+  };
 }
 
 /** Stops the triggers and the engine and blanks the status; the DB and tokens stay. */
@@ -142,28 +159,23 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         await clearCurrentAccount();
         return 'done';
       }
-      let result: 'done' | 'has_pending' = 'has_pending';
-      try {
-        result = await performSignOut(
-          {
-            pendingCount: () => pendingCount(a.db),
-            stopTriggers: () => a.stopTriggers(),
-            disposeEngine: () => a.engine.dispose(),
-            resetStatus: resetSyncStatus,
-            deleteDb: () => deleteAccountDb(a.key),
-            clearTokens: () => a.tokens.clear(),
-            clearAccount: clearCurrentAccount,
+      return performSignOut(
+        {
+          pendingCount: () => pendingCount(a.db),
+          stopTriggers: () => a.stopTriggers(),
+          disposeEngine: () => a.engine.dispose(),
+          resetStatus: resetSyncStatus,
+          deleteDb: () => deleteAccountDb(a.key),
+          clearTokens: () => a.tokens.clear(),
+          clearAccount: clearCurrentAccount,
+          // Once teardown started the engine is disposed and the DB closed: the account is gone either way.
+          release: () => {
+            markTooOld(false);
+            commit(null);
           },
-          opts,
-        );
-      } finally {
-        // Even a partial failure must not leave a half-torn-down engine on screen.
-        if (result === 'done' || opts.force) {
-          markTooOld(false);
-          commit(null);
-        }
-      }
-      return result;
+        },
+        opts,
+      );
     },
     [commit, markTooOld],
   );
@@ -179,21 +191,29 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           if (cancelled) return;
           const a = activate(account, key, api, tokens, shouldSync);
           commit(a);
-          if (!coldStartChecked) {
+          if (coldStartChecked) {
+            a.startTriggers();
+          } else {
             coldStartChecked = true;
-            void runColdStartChecks({
-              account,
-              fetchConfig: (url) =>
-                fetchServerConfig(url, (u, i) => fetch(u, i), undefined, {
-                  allowHttp: isDevBuild(),
-                }),
-              getMe: () => api.getMe(),
-              onAppTooOld: () => {
-                if (activeRef.current === a) markTooOld(true);
-              },
-              onIdentityChanged: async () => {
-                if (activeRef.current === a) await signOut({ force: true });
-              },
+            // The checks settle (or time out) before the first sync, so an old app never syncs.
+            void settleWithin(
+              runColdStartChecks({
+                account,
+                fetchConfig: (url) =>
+                  fetchServerConfig(url, (u, i) => fetch(u, i), undefined, {
+                    allowHttp: isDevBuild(),
+                  }),
+                getMe: () => api.getMe(),
+                onAppTooOld: () => {
+                  if (activeRef.current === a) markTooOld(true);
+                },
+                onIdentityChanged: async () => {
+                  if (activeRef.current === a) await signOut({ force: true });
+                },
+              }),
+              COLD_START_TIMEOUT_MS,
+            ).then(() => {
+              if (activeRef.current === a) a.startTriggers();
             });
           }
         }
@@ -253,6 +273,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const api = createApiClient({ baseUrl: account.serverUrl, tokens: store });
       const a = activate(account, key, api, store, shouldSync);
       commit(a);
+      a.startTriggers();
       setPending(null);
       await a.engine.syncNow();
       return { ok: true, account, hasProfile: hasOwnProfile(a.db, account.userId) };
@@ -290,18 +311,19 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (!a) return { ok: false, error: 'failed' };
     try {
       const { me, tokens } = await authenticate(a.account.config, a.account.serverUrl);
-      if (me.id === a.account.userId) {
-        // Same account: keep the engine and the database, only the tokens are new.
-        await a.tokens.set(tokens);
-        await a.engine.syncNow();
-        return { ok: true, account: a.account, hasProfile: hasOwnProfile(a.db, me.id) };
-      }
-      // Someone else signed in: a separate account with its own database; the old one stays until sign-out.
-      return await switchTo({ ...a.account, userId: me.id, displayName: me.displayName }, tokens);
+      const done = await completeReSignIn({
+        accountUserId: a.account.userId,
+        meId: me.id,
+        tokens,
+        storeTokens: (t) => a.tokens.set(t),
+        syncNow: () => a.engine.syncNow(),
+      });
+      if (!done.ok) return done;
+      return { ok: true, account: a.account, hasProfile: hasOwnProfile(a.db, me.id) };
     } catch (e) {
       return mapFailure(e);
     }
-  }, [authenticate, switchTo]);
+  }, [authenticate]);
 
   const value = useMemo<Session>(
     () => ({
