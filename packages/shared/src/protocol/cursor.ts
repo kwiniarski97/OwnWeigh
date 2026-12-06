@@ -1,6 +1,7 @@
 export type Cursor = { vrev: number; id: string };
 
 export function encodeCursor(c: Cursor): string {
+  if (c.id === '' && c.vrev !== 0) throw new Error('Invalid cursor');
   return c.vrev === 0 && c.id === '' ? '0' : `${c.vrev}:${c.id}`;
 }
 

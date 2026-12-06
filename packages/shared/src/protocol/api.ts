@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import { CATEGORIES } from '../constants';
 import type { Category } from '../constants';
+import { semver } from '../logic/version';
 import { uuid } from '../schemas/common';
-import { syncRecordSchema } from '../schemas/sync-record';
 import type { SyncRecord } from '../schemas/sync-record';
 
 export const ErrorCode = z.enum([
@@ -27,8 +27,8 @@ export const configResponseSchema = z.object({
   issuer: z.url(),
   clientId: z.string(),
   scopes: z.array(z.string()),
-  serverVersion: z.string(),
-  minAppVersion: z.string(),
+  serverVersion: semver,
+  minAppVersion: semver,
 });
 export type ConfigResponse = z.infer<typeof configResponseSchema>;
 
@@ -44,7 +44,8 @@ export const PULL_DEFAULT_LIMIT = 500;
 export const PULL_MAX_LIMIT = 1000;
 
 export const pushRequestSchema = z.object({
-  records: z.array(syncRecordSchema).max(PUSH_MAX_RECORDS),
+  // Records are validated one by one on the server (per-record results).
+  records: z.array(z.looseObject({ id: z.string() })).max(PUSH_MAX_RECORDS),
 });
 export type PushRequest = z.infer<typeof pushRequestSchema>;
 
@@ -71,12 +72,13 @@ export type PullResponse = {
 export const lookupResponseSchema = z.object({ id: uuid, displayName: z.string() });
 export type LookupResponse = z.infer<typeof lookupResponseSchema>;
 
-export const createShareSchema = z.object({
-  recipientId: uuid,
-  categories: z.array(z.enum(CATEGORIES)).min(1),
-});
+const categoryList = z
+  .array(z.enum(CATEGORIES))
+  .min(1)
+  .refine((c) => new Set(c).size === c.length, 'duplicate categories');
+export const createShareSchema = z.object({ recipientId: uuid, categories: categoryList });
 export type CreateShare = z.infer<typeof createShareSchema>;
-export const updateShareSchema = z.object({ categories: z.array(z.enum(CATEGORIES)).min(1) });
+export const updateShareSchema = z.object({ categories: categoryList });
 export type UpdateShare = z.infer<typeof updateShareSchema>;
 
 export type ShareDto = {

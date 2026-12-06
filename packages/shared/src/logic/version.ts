@@ -1,5 +1,10 @@
+import { z } from 'zod';
+
+const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+export const semver = z.string().regex(SEMVER);
+
 function parse(v: string): [number, number, number] {
-  const m = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.exec(v);
+  const m = SEMVER.exec(v);
   if (!m) throw new Error(`Invalid version: ${v}`);
   return [Number(m[1]), Number(m[2]), Number(m[3])];
 }

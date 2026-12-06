@@ -3,7 +3,9 @@ import {
   ENTITIES,
   ENTITY_SCHEMAS,
   builtinMeasurementTypeId,
+  CATEGORY_OF,
   categoryOf,
+  uuid,
   hhmm,
   isTombstone,
   liveRecordSchema,
@@ -203,5 +205,39 @@ describe('sync records', () => {
     expect(categoryOf(syncRecordSchema.parse(live('shots')))).toBe('medication');
     expect(categoryOf(syncRecordSchema.parse(live('reminder_rules')))).toBeNull();
     expect(categoryOf(syncRecordSchema.parse(tomb({ entity: 'checkins' })))).toBe('notes');
+  });
+});
+
+describe('hardening gaps', () => {
+  const tomb = (over: Record<string, unknown> = {}) => ({
+    entity: 'weight_entries',
+    ...base(),
+    deletedAt: 3000,
+    ...over,
+  });
+  it('rejects tombstones with missing or unknown entity', () => {
+    const noEntity: Record<string, unknown> = tomb();
+    delete noEntity.entity;
+    expect(syncRecordSchema.safeParse(noEntity).success).toBe(false);
+    expect(syncRecordSchema.safeParse(tomb({ entity: 'nope' })).success).toBe(false);
+  });
+  it('rejects out-of-range values', () => {
+    expect(
+      syncRecordSchema.safeParse(live('weight_entries', { note: 'x'.repeat(2001) })).success,
+    ).toBe(false);
+    expect(
+      syncRecordSchema.safeParse(live('weight_entries', { note: 'x'.repeat(2000) })).success,
+    ).toBe(true);
+    expect(syncRecordSchema.safeParse(live('side_effects', { severity: 4 })).success).toBe(false);
+    expect(syncRecordSchema.safeParse(live('checkins', { mood: 0 })).success).toBe(false);
+  });
+  it.each(ENTITIES)('categoryOf maps %s per CATEGORY_OF', (e) => {
+    expect(categoryOf(syncRecordSchema.parse(live(e)))).toBe(CATEGORY_OF[e]);
+    expect(categoryOf(syncRecordSchema.parse(tomb({ entity: e })))).toBe(CATEGORY_OF[e]);
+  });
+  it('uuid must be lowercase', () => {
+    const id = newId();
+    expect(uuid.safeParse(id).success).toBe(true);
+    expect(uuid.safeParse(id.toUpperCase()).success).toBe(false);
   });
 });

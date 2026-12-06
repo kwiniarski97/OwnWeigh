@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const uuid = z.uuid();
+export const uuid = z.uuid().refine((s) => s === s.toLowerCase(), 'uuid must be lowercase');
 export const epochMs = z.int().min(0);
 
 /** Calendar date YYYY-MM-DD; impossible dates (2026-02-30) are rejected. */
