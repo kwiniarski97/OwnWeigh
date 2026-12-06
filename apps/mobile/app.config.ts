@@ -16,6 +16,8 @@ export function buildConfig(variant: Variant): ExpoConfig {
     scheme: dev ? 'weightrecord-dev' : 'weightrecord',
     userInterfaceStyle: 'automatic',
     android: {
+      // Health data must never leave the phone: no Auto Backup to Google Drive (see plugins/withNoBackup.js).
+      allowBackup: false,
       package: dev ? `${APP_ID}.dev` : APP_ID,
       permissions: ['INTERNET', 'POST_NOTIFICATIONS', 'RECEIVE_BOOT_COMPLETED', 'VIBRATE', 'USE_EXACT_ALARM'],
       blockedPermissions: [
@@ -32,6 +34,7 @@ export function buildConfig(variant: Variant): ExpoConfig {
       'expo-web-browser',
       ['expo-build-properties', { android: { usesCleartextTraffic: dev } }],
       './plugins/withExactAlarmLegacy.js',
+      './plugins/withNoBackup.js',
       // Rubik is embedded at build time (copied to android assets/fonts); never fetched at runtime.
       [
         'expo-font',

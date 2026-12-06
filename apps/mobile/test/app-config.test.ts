@@ -59,4 +59,12 @@ describe('app config', () => {
       expect(config.userInterfaceStyle).toBe('automatic');
     }
   });
+
+  it('both: Android backup and device transfer are off', () => {
+    for (const v of ['development', 'production'] as const) {
+      const { config } = buildProps(v);
+      expect(config.android?.allowBackup).toBe(false);
+      expect(config.plugins).toContain('./plugins/withNoBackup.js');
+    }
+  });
 });
