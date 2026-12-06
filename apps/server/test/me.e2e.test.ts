@@ -111,9 +111,23 @@ describe('GET /api/me', () => {
     const a = await t.http.get('/api/me').set('Authorization', `Bearer ${token}`);
     expect(a.body).toMatchObject({ email: 'ui@x.io', displayName: 'From Userinfo' });
     expect(userinfo).toHaveBeenCalledTimes(1);
-    expect(userinfo).toHaveBeenCalledWith(token);
+    expect(userinfo).toHaveBeenCalledWith(token, 'alice');
     await t.http.get('/api/me').set('Authorization', `Bearer ${token}`);
     expect(userinfo).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a userinfo-provided display name on later requests', async () => {
+    const userinfo = vi.fn().mockResolvedValue({ email: 'ui@x.io', name: 'Alice Userinfo' });
+    await boot({ userinfo });
+    await me({ sub: 'alice', preferred_username: 'alice' });
+    const b = await me({ sub: 'alice', preferred_username: 'alice' });
+    expect(b.body).toMatchObject({ displayName: 'Alice Userinfo', email: 'ui@x.io' });
+  });
+
+  it('replaces the "User" placeholder with a later preferred_username', async () => {
+    await boot();
+    await me({ sub: 'alice' });
+    expect((await me({ sub: 'alice', preferred_username: 'al' })).body.displayName).toBe('al');
   });
 
   it('does not call userinfo when the token carries an email, or for an existing user', async () => {

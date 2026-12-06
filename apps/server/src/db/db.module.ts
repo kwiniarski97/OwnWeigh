@@ -12,12 +12,16 @@ export class DbModule implements OnApplicationShutdown {
   static register(env: Env): DynamicModule {
     return {
       module: DbModule,
-      providers: [{ provide: DB, useFactory: (): AppDb => {
-          const migrationsFolder = resolveMigrationsDir();
-          new Logger('Database').log(`Migrations folder: ${migrationsFolder}`);
-          return openDatabase(env.DATA_DIR, migrationsFolder);
+      providers: [
+        {
+          provide: DB,
+          useFactory: (): AppDb => {
+            const migrationsFolder = resolveMigrationsDir();
+            new Logger('Database').log(`Migrations folder: ${migrationsFolder}`);
+            return openDatabase(env.DATA_DIR, migrationsFolder);
+          },
         },
-      }],
+      ],
       exports: [DB],
     };
   }

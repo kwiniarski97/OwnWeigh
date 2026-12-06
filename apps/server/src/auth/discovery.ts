@@ -22,6 +22,7 @@ export class OidcDiscovery {
   private load(): Promise<{ doc: DiscoveryDoc; jwks: JWTVerifyGetKey }> {
     this.doc ??= this.fetchDoc().catch((e: unknown) => {
       this.doc = undefined;
+      this.logger.warn(`discovery failed: ${e instanceof Error ? e.message : 'unknown error'}`);
       throw e;
     });
     return this.doc;
@@ -39,12 +40,8 @@ export class OidcDiscovery {
 
   /** Key resolver for jose; discovery errors propagate to the verifier (-> 401). */
   readonly getKey: JWTVerifyGetKey = async (header, input) => {
-    try {
-      return await (await this.load()).jwks(header, input);
-    } catch (e) {
-      this.logger.warn(`key lookup failed: ${e instanceof Error ? e.message : 'unknown error'}`);
-      throw e;
-    }
+    // Unknown-kid / verification failures are expected for hostile tokens: not logged here.
+    return (await this.load()).jwks(header, input);
   };
 
   async userinfoEndpoint(): Promise<string | undefined> {

@@ -52,6 +52,17 @@ describe('TokenVerifier', () => {
     expect((await verifier.verify(await issuer.sign({ sub: 'a', azp: 'other', aud: [TEST_CLIENT_ID] }))).sub).toBe('a');
   });
 
+  it('accepts a string aud equal to the client id when azp differs', async () => {
+    const { issuer, verifier } = await setup();
+    expect((await verifier.verify(await issuer.sign({ sub: 'a', azp: 'other', aud: TEST_CLIENT_ID }))).sub).toBe('a');
+  });
+
+  it('with OIDC_AUDIENCE set, a string aud is matched exactly', async () => {
+    const { issuer, verifier } = await setup({ OIDC_AUDIENCE: 'wr-api' });
+    expect((await verifier.verify(await issuer.sign({ sub: 'a', aud: 'wr-api' }))).sub).toBe('a');
+    await rejects(verifier.verify(await issuer.sign({ sub: 'a', aud: 'other' })), 'UNAUTHENTICATED', 401);
+  });
+
   it('with OIDC_AUDIENCE set, aud must include it', async () => {
     const { issuer, verifier } = await setup({ OIDC_AUDIENCE: 'wr-api' });
     await rejects(verifier.verify(await issuer.sign({ sub: 'a' })), 'UNAUTHENTICATED', 401);

@@ -28,7 +28,7 @@ export class UsersService {
     let { email, name, preferredUsername } = claims;
     if (!this.find(claims.iss, claims.sub) && !email) {
       // Only at account creation, only to fill the gaps; errors yield null.
-      const info = await this.userinfo(accessToken);
+      const info = await this.userinfo(accessToken, claims.sub);
       email = info?.email;
       name ??= info?.name;
       preferredUsername ??= info?.preferredUsername;
@@ -54,7 +54,10 @@ export class UsersService {
         .get() as User;
       const patch: Partial<Pick<User, 'email' | 'displayName'>> = {};
       if (email && email !== row.email) patch.email = email;
-      if (derivedName && derivedName !== row.displayName) patch.displayName = derivedName;
+      // A real name wins; the preferred_username/email fallback only replaces the placeholder,
+      // so a name filled from userinfo at creation is not overwritten by a leaner token.
+      if (name && name !== row.displayName) patch.displayName = name;
+      else if (!name && row.displayName === 'User' && derivedName) patch.displayName = derivedName;
       if (Object.keys(patch).length === 0) return row;
       return tx.update(users).set(patch).where(eq(users.id, row.id)).returning().get();
     });
