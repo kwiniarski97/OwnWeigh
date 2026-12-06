@@ -143,7 +143,20 @@
       "other": "{{name}} nie ma jeszcze wpisów, które możesz zobaczyć."
     }
   },
-  "log": {},
+  "log": {
+    "date": "Data",
+    "time": "Godzina",
+    "note": "Notatka (opcjonalnie)",
+    "saveFailed": "Nie udało się zapisać. Spróbuj ponownie.",
+    "notFound": "Nie znaleziono tego wpisu.",
+    "weight": {
+      "title": "Zapisz wagę",
+      "editTitle": "Edytuj wagę",
+      "label": "Waga",
+      "unit": "kg",
+      "invalid": "Podaj wagę w kilogramach, np. 92,4."
+    }
+  },
   "timeline": {
     "empty": {
       "title": "Oś czasu jest jeszcze pusta",

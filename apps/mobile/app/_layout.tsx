@@ -20,7 +20,12 @@ function RootLayout() {
   return (
     <PaperProvider theme={theme}>
       <SessionProvider>
-        <Stack screenOptions={{ headerShown: false }} />
+        <Stack screenOptions={{ headerShown: false }}>
+          <Stack.Screen
+            name="log/weight"
+            options={{ presentation: 'formSheet', sheetAllowedDetents: 'fitToContents' }}
+          />
+        </Stack>
       </SessionProvider>
     </PaperProvider>
   );
