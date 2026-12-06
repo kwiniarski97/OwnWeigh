@@ -8,5 +8,8 @@ export function useProfile(db: AppDb, ownerId: string) {
   const result = useLiveQuery(db.select().from(profile).where(eq(profile.id, ownerId)).limit(1), [
     ownerId,
   ]);
-  return { profile: result.data[0] ?? null, loaded: !result.error && result.updatedAt !== undefined };
+  return {
+    profile: result.data[0] ?? null,
+    loaded: !result.error && result.updatedAt !== undefined,
+  };
 }

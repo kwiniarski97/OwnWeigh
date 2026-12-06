@@ -9,7 +9,11 @@ describe('paper themes', () => {
     expect(darkTheme.dark).toBe(true);
   });
   it('uses bundled Rubik everywhere', () => {
-    expect(fontFamilies).toEqual({ 400: 'Rubik_400Regular', 500: 'Rubik_500Medium', 700: 'Rubik_700Bold' });
+    expect(fontFamilies).toEqual({
+      400: 'Rubik_400Regular',
+      500: 'Rubik_500Medium',
+      700: 'Rubik_700Bold',
+    });
     expect(lightTheme.fonts.bodyLarge.fontFamily).toBe('Rubik_400Regular');
     expect(lightTheme.fonts.titleMedium.fontFamily).toBe('Rubik_500Medium');
     expect(darkTheme.fonts.headlineLarge.fontFamily).toBe('Rubik_400Regular');

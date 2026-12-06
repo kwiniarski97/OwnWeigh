@@ -57,3 +57,9 @@ export function parseDecimal(input: string): number | null {
   if (!/^\d+(\.\d+)?$/.test(s)) return null;
   return Number(s);
 }
+
+/** "niedziela, 18:00" for the weekday and time of a shot slot. */
+export function formatWeekdayTime(d: Date, lng: string = DEFAULT_LANGUAGE): string {
+  const day = new Intl.DateTimeFormat(lng, { weekday: 'long' }).format(d);
+  return `${day}, ${formatTime(d, lng)}`;
+}

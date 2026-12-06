@@ -4,14 +4,26 @@ import type { PullResponse, PushResult, SyncRecord, VisibilityEntry } from '@wr/
 import { makeTestDb } from './helpers/test-db';
 import { ApiError, OfflineError, SignedOutError } from '../src/api/errors';
 import type { ApiClient } from '../src/api/client';
-import { applyIncoming, getKv, insertOwn, listDirty, pendingCount, updateOwn } from '../src/db/repo';
+import {
+  applyIncoming,
+  getKv,
+  insertOwn,
+  listDirty,
+  pendingCount,
+  updateOwn,
+} from '../src/db/repo';
 import { weightEntries } from '../src/db/schema';
 import { createSyncEngine } from '../src/sync/engine';
 import { getSyncStatus, resetSyncStatus } from '../src/sync/status';
 
 const alice = newId();
 const bob = newId();
-const weight = (ownerId: string, kg = 90) => ({ ownerId, measuredAt: 1000, weightKg: kg, note: null });
+const weight = (ownerId: string, kg = 90) => ({
+  ownerId,
+  measuredAt: 1000,
+  weightKg: kg,
+  note: null,
+});
 
 type Stored = { rec: SyncRecord; rev: number };
 
@@ -38,7 +50,12 @@ function makeFakeApi(opts: { pageSize?: number; visibility?: VisibilityEntry[] }
       const results: PushResult[] = records.map((r) => {
         const rec = r as unknown as SyncRecord;
         const cur = store.get(rec.id);
-        if (!shouldServerAccept(cur ? { updatedAt: cur.rec.updatedAt, deleted: isTombstone(cur.rec) } : null, rec))
+        if (
+          !shouldServerAccept(
+            cur ? { updatedAt: cur.rec.updatedAt, deleted: isTombstone(cur.rec) } : null,
+            rec,
+          )
+        )
           return { id: rec.id, status: 'ignored' };
         store.set(rec.id, { rec, rev: ++rev });
         return { id: rec.id, status: 'accepted', rev };
@@ -64,7 +81,10 @@ function makeFakeApi(opts: { pageSize?: number; visibility?: VisibilityEntry[] }
   return { api: api as unknown as ApiClient, store, state, calls, wipe: () => store.clear() };
 }
 
-const setup = (o: Parameters<typeof makeFakeApi>[0] = {}, extra: { isOnline?: () => Promise<boolean> } = {}) => {
+const setup = (
+  o: Parameters<typeof makeFakeApi>[0] = {},
+  extra: { isOnline?: () => Promise<boolean> } = {},
+) => {
   resetSyncStatus();
   const db = makeTestDb();
   const fake = makeFakeApi(o);
@@ -110,7 +130,8 @@ describe('sync engine', () => {
   it('pulls 3 pages and the cursor equals the last page cursor', async () => {
     const { db, fake, engine } = setup({ pageSize: 2 });
     const other = makeTestDb();
-    for (let i = 0; i < 5; i++) insertOwn(other, 'weight_entries', { ...weight(alice), measuredAt: i + 1 }, 10 + i);
+    for (let i = 0; i < 5; i++)
+      insertOwn(other, 'weight_entries', { ...weight(alice), measuredAt: i + 1 }, 10 + i);
     await createSyncEngine({ db: other, api: fake.api, me: alice, now: () => 1 }).syncNow();
     await engine.syncNow();
     expect(db.select().from(weightEntries).all()).toHaveLength(5);
@@ -147,7 +168,14 @@ describe('sync engine', () => {
     const a = setup({}, { isOnline: async () => false });
     a.fake.state.pullErr = new OfflineError();
     expect(await a.engine.syncNow()).toEqual({ ok: false, reason: 'offline' });
-    const b = setup({}, { isOnline: async () => { throw new Error('x'); } });
+    const b = setup(
+      {},
+      {
+        isOnline: async () => {
+          throw new Error('x');
+        },
+      },
+    );
     b.fake.state.pullErr = new OfflineError();
     expect(await b.engine.syncNow()).toEqual({ ok: false, reason: 'offline' });
   });
@@ -179,7 +207,9 @@ describe('sync engine', () => {
     const rec = insertOwn(bobDb, 'weight_entries', weight(bob), 10);
     applyIncoming(db, [rec]);
     expect(db.select().from(weightEntries).all()).toHaveLength(1);
-    const vis: VisibilityEntry[] = [{ ownerId: newId(), displayName: 'Eve', categories: ['weight'] }];
+    const vis: VisibilityEntry[] = [
+      { ownerId: newId(), displayName: 'Eve', categories: ['weight'] },
+    ];
     fake.state.visibility = vis;
     await engine.syncNow();
     expect(db.select().from(weightEntries).all()).toHaveLength(0);
@@ -191,7 +221,9 @@ describe('sync engine', () => {
   });
 
   it('visible rows of others are kept', async () => {
-    const { db, fake, engine } = setup({ visibility: [{ ownerId: bob, displayName: 'Bob', categories: ['weight'] }] });
+    const { db, fake, engine } = setup({
+      visibility: [{ ownerId: bob, displayName: 'Bob', categories: ['weight'] }],
+    });
     applyIncoming(db, [insertOwn(makeTestDb(), 'weight_entries', weight(bob), 10)]);
     await engine.syncNow();
     expect(db.select().from(weightEntries).all()).toHaveLength(1);
@@ -199,7 +231,9 @@ describe('sync engine', () => {
   });
 
   it('changed instanceId restarts from 0, re-pushes own rows, leaves others untouched', async () => {
-    const { db, fake, engine } = setup({ visibility: [{ ownerId: bob, displayName: 'Bob', categories: ['weight'] }] });
+    const { db, fake, engine } = setup({
+      visibility: [{ ownerId: bob, displayName: 'Bob', categories: ['weight'] }],
+    });
     insertOwn(db, 'weight_entries', weight(alice), 10);
     const bobRec = insertOwn(makeTestDb(), 'weight_entries', weight(bob), 10);
     applyIncoming(db, [bobRec]);
@@ -243,7 +277,8 @@ describe('sync engine', () => {
 
   it('413 splits the batch in half; a single 413 record is quarantined', async () => {
     const { db, fake, engine } = setup();
-    for (let i = 0; i < 4; i++) insertOwn(db, 'weight_entries', { ...weight(alice), measuredAt: i + 1 }, 10);
+    for (let i = 0; i < 4; i++)
+      insertOwn(db, 'weight_entries', { ...weight(alice), measuredAt: i + 1 }, 10);
     fake.state.maxBatch = 2;
     await engine.syncNow();
     expect(fake.calls.push).toEqual([4, 2, 2]);
@@ -343,7 +378,8 @@ describe('sync engine', () => {
   it('an error on page 2 of 3 keeps page 1 cursor and skips the purge', async () => {
     const { db, fake, engine } = setup({ pageSize: 1 });
     const other = makeTestDb();
-    for (let i = 0; i < 3; i++) insertOwn(other, 'weight_entries', { ...weight(alice), measuredAt: i + 1 }, 10);
+    for (let i = 0; i < 3; i++)
+      insertOwn(other, 'weight_entries', { ...weight(alice), measuredAt: i + 1 }, 10);
     await createSyncEngine({ db: other, api: fake.api, me: alice, now: () => 1 }).syncNow();
     applyIncoming(db, [insertOwn(makeTestDb(), 'weight_entries', weight(bob), 10)]);
     fake.calls.pull.length = 0;
@@ -351,6 +387,12 @@ describe('sync engine', () => {
     expect(await engine.syncNow()).toEqual({ ok: false, reason: 'offline' });
     expect(getKv(db, 'cursor')).toBe('1');
     expect(getKv(db, 'visibility')).toBeNull();
-    expect(db.select().from(weightEntries).all().some((r) => r.ownerId === bob)).toBe(true);
+    expect(
+      db
+        .select()
+        .from(weightEntries)
+        .all()
+        .some((r) => r.ownerId === bob),
+    ).toBe(true);
   });
 });

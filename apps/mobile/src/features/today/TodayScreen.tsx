@@ -1,0 +1,238 @@
+import { useState } from 'react';
+import { RefreshControl, ScrollView, View, useWindowDimensions } from 'react-native';
+import { Chip, Icon, Text } from 'react-native-paper';
+import { useRouter } from 'expo-router';
+import { useTranslation } from 'react-i18next';
+import { useSession } from '../../auth/session';
+import { formatKg, formatMg, formatTimeAgo, formatWeekdayTime } from '../../i18n/format';
+import { useVisibility } from '../../sync/status';
+import { useAppTheme } from '../../theme/theme';
+import { ButtonGroup } from '../../ui/ButtonGroup';
+import { CookieBadge } from '../../ui/CookieBadge';
+import { EmptyState } from '../../ui/EmptyState';
+import { PersonSwitcher } from '../../ui/PersonSwitcher';
+import { SyncStatusChip } from '../../ui/SyncStatusChip';
+import { WavyProgress } from '../../ui/WavyProgress';
+import type { TimelineItem } from '../timeline/items';
+import { useViewingPerson } from '../viewing/ViewingPersonContext';
+import { shotCountdown } from './today-model';
+import { useNow } from './use-now';
+import { useToday } from './use-today';
+
+const LOG_ROUTES = {
+  weight: '/log/weight',
+  shot: '/log/shot',
+  checkin: '/log/checkin',
+  measurements: '/log/measurements',
+} as const;
+
+const KIND_ICON: Record<TimelineItem['kind'], string> = {
+  weight: 'scale-bathroom',
+  measurement: 'tape-measure',
+  shot: 'needle',
+  checkin: 'emoticon-happy-outline',
+  dose_change: 'arrow-up-bold-circle-outline',
+};
+
+function LatestRow({ item, now }: { item: TimelineItem; now: number }) {
+  const { t } = useTranslation();
+  const theme = useAppTheme();
+  const s = item.summary;
+  let text: string;
+  switch (item.kind) {
+    case 'weight':
+      text = t('today.latest.weight', { value: formatKg(s.weightKg as number) });
+      break;
+    case 'shot':
+      text = t('today.latest.shot', {
+        dose: formatMg(s.doseMg as number),
+        site: t(`site.${s.site as string}`, { defaultValue: t('today.latest.unknownSite') }),
+      });
+      break;
+    case 'checkin':
+      text = t('today.latest.checkin', { mood: s.mood as number });
+      break;
+    case 'dose_change':
+      text = t('today.latest.doseChange', { dose: formatMg(s.doseMg as number) });
+      break;
+    default:
+      text = t('today.latest.measurement');
+  }
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <View
+        style={{
+          width: 40,
+          height: 40,
+          borderRadius: 14,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: theme.colors.primaryContainer,
+        }}
+      >
+        <Icon source={KIND_ICON[item.kind]} size={20} color={theme.colors.onPrimaryContainer} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text variant="bodyLarge">{text}</Text>
+        <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+          {formatTimeAgo(item.at, now)}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+function TodayContent() {
+  const { t } = useTranslation();
+  const theme = useAppTheme();
+  const router = useRouter();
+  const { width } = useWindowDimensions();
+  const { db, engine, appTooOld } = useSession();
+  const visibility = useVisibility();
+  const { ownerId, isMe } = useViewingPerson();
+  const now = useNow();
+  const [refreshing, setRefreshing] = useState(false);
+  const { model, loaded } = useToday(db!, ownerId, now);
+  const { weight, shot, latest } = model;
+
+  async function onRefresh() {
+    if (!engine || appTooOld) return;
+    setRefreshing(true);
+    try {
+      await engine.syncNow();
+    } finally {
+      setRefreshing(false);
+    }
+  }
+
+  const log = (key: keyof typeof LOG_ROUTES) => router.push(LOG_ROUTES[key] as never);
+  const percent = weight ? Math.round(weight.progress0to1 * 100) : 0;
+  const otherName = visibility.find((v) => v.ownerId === ownerId)?.displayName ?? '';
+  const muted = { color: theme.colors.onSurfaceVariant };
+
+  return (
+    <ScrollView
+      style={{ backgroundColor: theme.colors.background }}
+      contentContainerStyle={{ padding: 24, paddingTop: 56, gap: 20 }}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />}
+    >
+      <PersonSwitcher />
+      {weight ? (
+        <View style={{ gap: 6 }}>
+          <Text variant="labelLarge" style={muted}>
+            {t('today.weight.label')}
+          </Text>
+          <Text variant="displayMedium">{formatKg(weight.currentKg)}</Text>
+          <WavyProgress
+            width={width - 48}
+            progress={weight.progress0to1}
+            accessibilityLabel={t('today.weight.progressA11y', { percent })}
+          />
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <Text variant="labelMedium" style={muted}>
+              {formatKg(weight.startKg)}
+            </Text>
+            <Text variant="labelMedium" style={muted}>
+              {t('today.weight.goal', { kg: formatKg(weight.goalKg) })}
+            </Text>
+          </View>
+          <Text variant="bodyMedium" style={muted}>
+            {weight.lostKg > 0
+              ? t('today.weight.lost', { kg: formatKg(weight.lostKg), percent })
+              : t('today.weight.changed', {
+                  kg: `${weight.lostKg < 0 ? '+' : ''}${formatKg(Math.abs(weight.lostKg))}`,
+                })}
+          </Text>
+        </View>
+      ) : null}
+      {loaded && !weight ? (
+        isMe ? (
+          <EmptyState
+            icon="scale-bathroom"
+            title={t('today.empty.title')}
+            body={t('today.empty.body')}
+            actionLabel={t('today.empty.cta')}
+            onAction={() => log('weight')}
+          />
+        ) : (
+          <EmptyState
+            icon="account-outline"
+            title={otherName}
+            body={t('today.empty.other', { name: otherName })}
+          />
+        )
+      ) : null}
+      {shot ? (
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 16,
+            padding: 16,
+            borderRadius: 28,
+            backgroundColor: theme.colors.surfaceVariant,
+          }}
+        >
+          {shot.status.state === 'overdue' ? (
+            <CookieBadge state="overdue" />
+          ) : (
+            <CookieBadge state="upcoming" {...shotCountdown(shot.status.slot, now)} />
+          )}
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text variant="labelLarge" style={muted}>
+              {shot.status.state === 'overdue'
+                ? t('today.shot.overdueTitle')
+                : t('today.shot.next')}
+            </Text>
+            <Text variant="titleMedium">{formatWeekdayTime(shot.status.slot)}</Text>
+            {shot.status.state === 'overdue' ? (
+              <Text variant="bodySmall" style={muted}>
+                {t('today.shot.overdueHint')}
+              </Text>
+            ) : null}
+            <View style={{ flexDirection: 'row' }}>
+              <Chip compact>
+                {shot.doseMg === null ? t('today.shot.doseUnknown') : formatMg(shot.doseMg)}
+              </Chip>
+            </View>
+            {isMe ? (
+              <Text variant="bodySmall" style={muted}>
+                {t('today.shot.nextSite', { site: t(`site.${shot.site}`) })}
+              </Text>
+            ) : null}
+          </View>
+        </View>
+      ) : null}
+      {isMe ? (
+        <ButtonGroup
+          label={t('today.quick.label')}
+          items={[
+            { key: 'weight', label: t('today.quick.weight'), icon: 'scale-bathroom' },
+            { key: 'shot', label: t('today.quick.shot'), icon: 'needle' },
+            { key: 'checkin', label: t('today.quick.checkin'), icon: 'emoticon-happy-outline' },
+            { key: 'measurements', label: t('today.quick.measurements'), icon: 'tape-measure' },
+          ].map((q) => ({ ...q, onPress: () => log(q.key as keyof typeof LOG_ROUTES) }))}
+        />
+      ) : null}
+      {latest.length > 0 ? (
+        <View style={{ gap: 12 }}>
+          <Text variant="titleMedium">{t('today.latest.title')}</Text>
+          {latest.map((item) => (
+            <LatestRow key={item.key} item={item} now={now.getTime()} />
+          ))}
+        </View>
+      ) : null}
+      <View style={{ alignItems: 'flex-start' }}>
+        <SyncStatusChip />
+      </View>
+    </ScrollView>
+  );
+}
+
+/** Today tab: the viewed person's weight, next shot, quick-log buttons and latest entries. */
+function TodayScreen() {
+  const { db } = useSession();
+  return db ? <TodayContent /> : null;
+}
+
+export default TodayScreen;

@@ -92,11 +92,73 @@
       }
     }
   },
-  "today": {},
+  "today": {
+    "heading": "Dziś",
+    "weight": {
+      "label": "Waga",
+      "start": "Start {{kg}}",
+      "goal": "Cel {{kg}}",
+      "lost": "{{kg}} mniej, {{percent}}% drogi do celu.",
+      "changed": "Zmiana od startu: {{kg}}.",
+      "progressA11y": "Postęp do celu: {{percent}}%"
+    },
+    "shot": {
+      "next": "Następny zastrzyk",
+      "overdueHint": "Zapisz go, gdy będziesz gotowy.",
+      "nextSite": "Następne miejsce: {{site}}",
+      "doseUnknown": "Dawka nieustalona",
+      "overdueBadge": "Czeka",
+      "dayUnit_one": "dzień",
+      "dayUnit_few": "dni",
+      "dayUnit_many": "dni",
+      "dayUnit_other": "dni",
+      "hourUnit_one": "godz.",
+      "hourUnit_few": "godz.",
+      "hourUnit_many": "godz.",
+      "hourUnit_other": "godz.",
+      "badgeA11y": "Następny zastrzyk za {{value}}",
+      "overdueA11y": "Zastrzyk czeka na zapisanie",
+      "overdueTitle": "Zastrzyk czeka"
+    },
+    "latest": {
+      "title": "Ostatnie wpisy",
+      "weight": "Waga: {{value}}",
+      "shot": "Zastrzyk: {{dose}}, {{site}}",
+      "checkin": "Samopoczucie: {{mood}} z 5",
+      "measurement": "Pomiary ciała",
+      "doseChange": "Nowa dawka: {{dose}}",
+      "unknownSite": "nieznane miejsce"
+    },
+    "quick": {
+      "weight": "Waga",
+      "shot": "Zastrzyk",
+      "checkin": "Samopoczucie",
+      "measurements": "Pomiary",
+      "label": "Szybki zapis"
+    },
+    "empty": {
+      "title": "Zapisz pierwszą wagę",
+      "body": "Pierwszy wpis pokaże twój postęp na tym ekranie.",
+      "cta": "Zapisz pierwszą wagę",
+      "other": "{{name}} nie ma jeszcze wpisów, które możesz zobaczyć."
+    }
+  },
   "log": {},
-  "timeline": {},
-  "charts": {},
-  "you": {},
+  "timeline": {
+    "empty": {
+      "title": "Oś czasu jest jeszcze pusta",
+      "body": "Tu zobaczysz wszystkie wpisy w jednym miejscu."
+    }
+  },
+  "charts": {
+    "empty": {
+      "title": "Wykresy pojawią się tutaj",
+      "body": "Gdy zapiszesz kilka pomiarów, zobaczysz, jak idzie."
+    }
+  },
+  "you": {
+    "title": "Ty"
+  },
   "sharing": {},
   "sync": {
     "syncedAgo": "Zsynchronizowano {{when}}",
@@ -205,5 +267,15 @@
     "errors": {
       "n": "Wpisz liczbę dni od 1 do 365."
     }
+  },
+  "nav": {
+    "today": "Dziś",
+    "timeline": "Oś czasu",
+    "charts": "Wykresy",
+    "you": "Ty"
+  },
+  "viewing": {
+    "me": "Ja",
+    "switcher": "Czyje dane pokazać"
   }
 }

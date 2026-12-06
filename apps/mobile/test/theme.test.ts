@@ -27,9 +27,15 @@ describe('light palette', () => {
   it('keeps text on overridden roles readable (AA)', () => {
     expect(contrastRatio(lightColors.onPrimary, lightColors.primary)).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(lightColors.onSurface, lightColors.surface)).toBeGreaterThanOrEqual(7);
-    expect(contrastRatio(lightColors.onPrimaryContainer, lightColors.primaryContainer)).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio(lightColors.onSecondaryContainer, lightColors.secondaryContainer)).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio(lightColors.onTertiaryContainer, lightColors.tertiaryContainer)).toBeGreaterThanOrEqual(4.5);
+    expect(
+      contrastRatio(lightColors.onPrimaryContainer, lightColors.primaryContainer),
+    ).toBeGreaterThanOrEqual(4.5);
+    expect(
+      contrastRatio(lightColors.onSecondaryContainer, lightColors.secondaryContainer),
+    ).toBeGreaterThanOrEqual(4.5);
+    expect(
+      contrastRatio(lightColors.onTertiaryContainer, lightColors.tertiaryContainer),
+    ).toBeGreaterThanOrEqual(4.5);
   });
 });
 
@@ -49,7 +55,14 @@ describe('dark palette', () => {
   });
   it('maps every Paper role incl. elevation', () => {
     for (const c of [lightColors, darkColors]) {
-      expect(Object.keys(c.elevation)).toEqual(['level0', 'level1', 'level2', 'level3', 'level4', 'level5']);
+      expect(Object.keys(c.elevation)).toEqual([
+        'level0',
+        'level1',
+        'level2',
+        'level3',
+        'level4',
+        'level5',
+      ]);
       expect(c.surfaceVariant).toMatch(/^#/);
       expect(c.inverseSurface).toMatch(/^#/);
       expect(c.backdrop).toBeTruthy();
@@ -71,9 +84,9 @@ describe('springs', () => {
 
 describe('font config', () => {
   it('embeds Rubik 400/500/700 through the expo-font plugin (no runtime fetch)', () => {
-    const entry = buildConfig('production').plugins?.find((p) => Array.isArray(p) && p[0] === 'expo-font') as
-      | [string, { fonts: string[] }]
-      | undefined;
+    const entry = buildConfig('production').plugins?.find(
+      (p) => Array.isArray(p) && p[0] === 'expo-font',
+    ) as [string, { fonts: string[] }] | undefined;
     expect(entry).toBeDefined();
     expect(entry![1].fonts.map((f) => f.split('/').pop())).toEqual([
       'Rubik_400Regular.ttf',

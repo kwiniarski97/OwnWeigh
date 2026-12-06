@@ -10,7 +10,10 @@ type Variants = keyof typeof MD3LightTheme.fonts;
 const config = Object.fromEntries(
   (Object.keys(MD3LightTheme.fonts) as Variants[]).map((variant) => [
     variant,
-    { fontFamily: familyForWeight(MD3LightTheme.fonts[variant].fontWeight), fontWeight: '400' as const },
+    {
+      fontFamily: familyForWeight(MD3LightTheme.fonts[variant].fontWeight),
+      fontWeight: '400' as const,
+    },
   ]),
 ) as Record<Variants, { fontFamily: string; fontWeight: '400' }>;
 

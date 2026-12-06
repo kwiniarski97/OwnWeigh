@@ -3,7 +3,11 @@ import { MEASUREMENT_KEYS, builtinMeasurementTypeId, newId } from '@wr/shared';
 import { makeTestDb } from './helpers/test-db';
 import { hasOwnProfile, listDirty } from '../src/db/repo';
 import { measurementTypes, profile, weightEntries } from '../src/db/schema';
-import { saveProfile, validateProfileForm, todayLocalDate } from '../src/features/profile/profile-repo';
+import {
+  saveProfile,
+  validateProfileForm,
+  todayLocalDate,
+} from '../src/features/profile/profile-repo';
 
 const me = newId();
 const input = {
@@ -21,7 +25,12 @@ describe('saveProfile', () => {
 
     const profiles = db.select().from(profile).all();
     expect(profiles).toHaveLength(1);
-    expect(profiles[0]).toMatchObject({ id: me, goalWeightKg: 78, createdAt: 1000, updatedAt: 2000 });
+    expect(profiles[0]).toMatchObject({
+      id: me,
+      goalWeightKg: 78,
+      createdAt: 1000,
+      updatedAt: 2000,
+    });
 
     const types = db.select().from(measurementTypes).all();
     expect(types).toHaveLength(6);
@@ -61,7 +70,12 @@ describe('saveProfile', () => {
 });
 
 describe('validateProfileForm', () => {
-  const form = { heightCm: '178', startWeightKg: '92,4', startDate: '2026-12-06', goalWeightKg: '80' };
+  const form = {
+    heightCm: '178',
+    startWeightKg: '92,4',
+    startDate: '2026-12-06',
+    goalWeightKg: '80',
+  };
   it('accepts decimal commas', () => {
     expect(validateProfileForm(form)).toEqual({
       ok: true,
