@@ -78,8 +78,9 @@ describe('RemindersStep', () => {
   });
 
   it('asks for notification permission', async () => {
-    await act(async () => {
+    await act(() => {
       handler(byTestId('allow-notifications'), 'onPress')?.();
+      return Promise.resolve();
     });
     expect(mockRequest).toHaveBeenCalledTimes(1);
   });

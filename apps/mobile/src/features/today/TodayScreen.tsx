@@ -105,7 +105,7 @@ function TodayContent() {
     }
   }
 
-  const log = (key: keyof typeof LOG_ROUTES) => router.push(LOG_ROUTES[key] as never);
+  const log = (key: keyof typeof LOG_ROUTES) => router.push(LOG_ROUTES[key]);
   const percent = weight ? Math.round(weight.progress0to1 * 100) : 0;
   const otherName = visibility.find((v) => v.ownerId === ownerId)?.displayName ?? '';
   const muted = { color: theme.colors.onSurfaceVariant };
