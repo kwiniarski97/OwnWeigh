@@ -232,7 +232,9 @@ function TodayContent() {
 /** Today tab: the viewed person's weight, next shot, quick-log buttons and latest entries. */
 function TodayScreen() {
   const { db } = useSession();
-  return db ? <TodayContent /> : null;
+  const { ownerId } = useViewingPerson();
+  // Keyed so a person switch remounts the live queries instead of showing the previous rows.
+  return db ? <TodayContent key={ownerId} /> : null;
 }
 
 export default TodayScreen;
