@@ -7,3 +7,5 @@ export * from './protocol/api';
 export * from './protocol/cursor';
 export * from './protocol/merge';
 export * from './logic/version';
+export * from './logic/schedule';
+export * from './logic/shots';
