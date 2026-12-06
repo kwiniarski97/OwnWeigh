@@ -1,6 +1,6 @@
 // Privacy guard: fails when the lockfile contains telemetry, analytics,
 // crash-reporting, ads or other "phone home" packages.
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 // Entries ending in '/' or '-' are prefixes; all others are exact names.
@@ -62,8 +62,13 @@ export function findBannedPackages(lockfileText) {
   return [...found];
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const lockPath = new URL('../pnpm-lock.yaml', import.meta.url);
+// Compare real paths so a symlinked checkout cannot silently skip the check.
+const isMain =
+  process.argv[1] !== undefined &&
+  realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+
+if (isMain) {
+  const lockPath = process.argv[2] ?? new URL('../pnpm-lock.yaml', import.meta.url);
   const banned = findBannedPackages(readFileSync(lockPath, 'utf8'));
   if (banned.length > 0) {
     console.error('Privacy check failed. Banned packages in pnpm-lock.yaml:');

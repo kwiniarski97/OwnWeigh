@@ -16,7 +16,15 @@ apps/mobile/ios/
 *.db
 *.db-wal
 *.db-shm
-data/
+/data/
 .idea/
 *.log
 .DS_Store
+*.tsbuildinfo
+expo-env.d.ts
+.metro-health-check*
+*.sqlite
+*.sqlite-*
+google-services.json
+GoogleService-Info.plist
+credentials.json

@@ -1,4 +1,8 @@
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'vitest';
 import { findBannedPackages } from './check-privacy.mjs';
 
@@ -54,5 +58,36 @@ describe('findBannedPackages', () => {
     const lock =
       'packages:\n  firebase-tools@1.0.0:\n    resolution: {}\n  expo-updates-interface@1.0.0:\n    resolution: {}\n';
     expect(findBannedPackages(lock)).toEqual([]);
+  });
+});
+
+describe('CLI', () => {
+  const script = fileURLToPath(new URL('./check-privacy.mjs', import.meta.url));
+  const scriptsDir = fileURLToPath(new URL('.', import.meta.url));
+  const dirty = fileURLToPath(new URL('./fixtures/lock-dirty.yaml', import.meta.url));
+  const clean = fileURLToPath(new URL('./fixtures/lock-clean.yaml', import.meta.url));
+  const run = (path, lock) => spawnSync(process.execPath, [path, lock], { encoding: 'utf8' });
+
+  test('exits 1 and lists banned names for a dirty lockfile', () => {
+    const r = run(script, dirty);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('firebase');
+    expect(r.stderr).toContain('@sentry/react-native');
+  });
+
+  test('exits 0 for a clean lockfile', () => {
+    expect(run(script, clean).status).toBe(0);
+  });
+
+  test('still fails when reached through a symlink', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'privacy-'));
+    try {
+      symlinkSync(scriptsDir, join(tmp, 'scripts'), 'dir');
+      const r = run(join(tmp, 'scripts', 'check-privacy.mjs'), dirty);
+      expect(r.status).toBe(1);
+      expect(r.stderr).toContain('firebase');
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
   });
 });
