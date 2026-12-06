@@ -6,5 +6,6 @@ const workspaceRoot = path.resolve(projectRoot, '../..');
 
 const config = getDefaultConfig(projectRoot);
 config.watchFolders = [workspaceRoot];
+config.resolver.sourceExts.push('sql');
 
 module.exports = config;
