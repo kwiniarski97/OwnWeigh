@@ -212,3 +212,8 @@ If `./data` is ever root-owned again: `docker run --rm -v ./data:/data:Z node:24
   - Signing out stops any reminder rescheduling in progress and then removes every scheduled reminder, so a signed-out account's medicine name and dose are never left on the phone.
   - The reminders onboarding step asks for notification permission when you continue, if you haven't been asked yet and a reminder will exist.
   - "Ty → Przypomnienia" is linked from the temporary "Ty" tab until the full tab is built (Task 33).
+- **2026-12-07:** Timeline (Task 30) and the weight chart (Task 31) are done. Claude's calls:
+  - The timeline's "Edytuj" also opens shots and measurement groups. The shot and measurement sheets can now edit, and they refuse records that aren't yours.
+  - Dose changes have no menu in the timeline; they are managed under You → medications.
+  - Deleting a check-in also deletes its side effects. Deleting a measurement group deletes every value logged at that time.
+  - The chart library victory-native is pinned to 42.0.1. Versions 43 and 44 depend on a renamed Skia package, which would put a second copy of Skia in the app. 42.0.1 declares support for the installed Reanimated 4, but that combination still has to be checked on the emulator.
