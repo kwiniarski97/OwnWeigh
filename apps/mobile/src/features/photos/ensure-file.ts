@@ -72,7 +72,10 @@ export async function ensureOwnPhotoFiles(deps: EnsureDeps): Promise<void> {
         and(eq(photos.ownerId, deps.me), isNull(photos.deletedAt), eq(photos.fileState, 'remote')),
       )
       .all();
-    for (const r of rows) await ensurePhotoFile(deps, r);
+    for (const r of rows) {
+      // Offline: every further download would wait for its own timeout; the export screen reports what is missing.
+      if ((await ensurePhotoFile(deps, r)).state === 'offline') break;
+    }
   } catch {
     // best effort: the export screen counts what is still missing
   }

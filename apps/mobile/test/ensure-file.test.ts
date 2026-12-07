@@ -171,4 +171,13 @@ describe('ensureOwnPhotoFiles', () => {
     incoming(me);
     await expect(ensureOwnPhotoFiles(deps)).resolves.toBeUndefined();
   });
+
+  it('stops after the first offline result instead of trying every photo', async () => {
+    const { deps, downloadPhoto, incoming } = setup(() => Promise.reject(new OfflineError()));
+    incoming(me);
+    incoming(me);
+    incoming(me);
+    await ensureOwnPhotoFiles(deps);
+    expect(downloadPhoto).toHaveBeenCalledTimes(1);
+  });
 });
