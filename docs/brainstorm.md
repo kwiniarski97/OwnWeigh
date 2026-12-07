@@ -286,3 +286,23 @@ If `./data` is ever root-owned again: `docker run --rm -v ./data:/data:Z node:24
   - Claude's call: `build:apk` sets `APP_VARIANT=production` for Gradle too. Without it the APK embedded the development variant, which would have shown the dev row counts and accepted `http://` servers.
 - **2026-12-07:** The whole-branch final review is done (with fixes, all applied). The release audit now fails closed: a failing or silent `aapt2`, `dexdump` or `apksigner` stops it, and it also fails on a debug-signed APK, on an APK that embeds the development variant (Gradle run without `APP_VARIANT=production`), on any `networkSecurityConfig`, and unless cleartext is explicitly off. The release-signing plugin throws if the Gradle template ever changes shape, instead of quietly signing with the debug key. Kept for later: reduced motion is read asynchronously on each component's first render (Reanimated covers it at start-up); a lost response to "delete account" leaves an empty account row until the user retries; one unused string. No old weight-record names remain outside docs.
 - **2026-12-07:** Automatic versioning. Every push to main gets the next `vX.Y.Z` tag from `.github/workflows/release.yml`; `scripts/next-version.sh` picks the bump from Conventional Commits since the last tag (`feat!`/`BREAKING CHANGE` major, `feat` minor, anything else patch; the first tag is `v0.1.0`). The workflow then starts `mobile-apk.yml` and `server-image.yml` on that tag with workflow_dispatch, because a tag pushed with `GITHUB_TOKEN` does not trigger tag-push workflows. Nothing is committed back to main; the version lives only in the tag. `[skip release]` in the last commit message skips a push. Manual tag pushes still work.
+
+## Progress photos (2026-12-07)
+
+Agreed with the owner (requirements only; the build approach is still to be picked in the implementation session):
+
+- **Photos show on the timeline** as their own entries, with a "Photos" option in the timeline's type filter.
+- **Photos can be attached to a measurement**: added from the measurement form, shown inside that measurement's timeline card instead of as separate entries.
+- **Pose labels are optional**: Przód (front), Bok (side), Tył (back), or none. The owner usually takes front and side.
+- **Sharing only if configured**: a new `photos` sharing category, unchecked by default; existing shares don't gain it. A photo attached to a measurement still belongs to `photos`, so sharing measurements alone never shows pictures.
+- **Blur setting** in You: photos blurred until tapped (default) or shown plainly. Applies everywhere, including shared people's photos.
+
+Claude's proposals the owner accepted ("looks good"):
+- Camera or gallery as the source; photos live only in the app's private storage, never in the phone gallery or its backup.
+- Before upload, the phone strips EXIF (GPS, device, timestamps) and re-encodes to JPEG, longest side about 2000 px.
+- Server rejects non-images and files over about 10 MB.
+- Deleting a photo deletes the file on the server; deleting the account deletes all photo files.
+- Export includes the photo files in the ZIP.
+- The blur setting is per phone, not synced.
+- Recipients' cached copies are removed on revoke and on sign-out, like other shared data.
+- Not in this round: side-by-side comparison screen, photos on Charts, cropping or editing.
