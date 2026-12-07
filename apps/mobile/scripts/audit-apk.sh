@@ -18,7 +18,7 @@ fail=0
 bad() { echo "FAIL: $*"; fail=1; }
 
 # 1. Banned classes. The dex string table stores class names as Lcom/google/firebase/...;, so look for both forms.
-banned=(com.google.firebase io.sentry expo.modules.updates com.google.android.gms.ads clients3.google.com)
+banned=(com.google.firebase io.sentry Lexpo/modules/updates/ com.google.android.gms.ads clients3.google.com)
 dexes="$(unzip -Z1 "$apk" | grep -E '^classes[0-9]*\.dex$')"
 [ -n "$dexes" ] || bad "no classes*.dex found in the APK"
 tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT

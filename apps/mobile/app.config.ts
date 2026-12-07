@@ -4,6 +4,33 @@ import type { ExpoConfig } from 'expo/config';
 const APP_ID = 'pl.ownweigh.app';
 const APP_NAME = 'OwnWeigh';
 
+const UNUSED_LIBRARY_PERMISSIONS = [
+  // expo-network
+  'android.permission.ACCESS_WIFI_STATE',
+  // expo-secure-store (androidx.biometric); the app does not use biometrics
+  'android.permission.USE_BIOMETRIC',
+  'android.permission.USE_FINGERPRINT',
+  // expo-application (install referrer)
+  'com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE',
+  // expo-notifications (ShortcutBadger): launcher icon badges
+  'com.sec.android.provider.badge.permission.READ',
+  'com.sec.android.provider.badge.permission.WRITE',
+  'com.htc.launcher.permission.READ_SETTINGS',
+  'com.htc.launcher.permission.UPDATE_SHORTCUT',
+  'com.sonyericsson.home.permission.BROADCAST_BADGE',
+  'com.sonymobile.home.permission.PROVIDER_INSERT_BADGE',
+  'com.anddoes.launcher.permission.UPDATE_COUNT',
+  'com.majeur.launcher.permission.UPDATE_BADGE',
+  'com.huawei.android.launcher.permission.CHANGE_BADGE',
+  'com.huawei.android.launcher.permission.READ_SETTINGS',
+  'com.huawei.android.launcher.permission.WRITE_SETTINGS',
+  'android.permission.READ_APP_BADGE',
+  'com.oppo.launcher.permission.READ_SETTINGS',
+  'com.oppo.launcher.permission.WRITE_SETTINGS',
+  'me.everything.badger.permission.BADGE_COUNT_READ',
+  'me.everything.badger.permission.BADGE_COUNT_WRITE',
+];
+
 export type Variant = 'development' | 'production';
 
 export function buildConfig(variant: Variant): ExpoConfig {
@@ -32,6 +59,9 @@ export function buildConfig(variant: Variant): ExpoConfig {
         'android.permission.WRITE_EXTERNAL_STORAGE',
         // The overlay permission is only useful for the dev menu.
         ...(dev ? [] : ['android.permission.SYSTEM_ALERT_WINDOW']),
+        // Production only: permissions merged in from libraries whose features the app does not use.
+        // Remove an entry (and add it to the allow-list in scripts/audit-apk.sh) if a feature needs it later, e.g. USE_BIOMETRIC for fingerprint unlock.
+        ...(dev ? [] : UNUSED_LIBRARY_PERMISSIONS),
       ],
     },
     plugins: [
@@ -44,6 +74,8 @@ export function buildConfig(variant: Variant): ExpoConfig {
       ['expo-build-properties', { android: { usesCleartextTraffic: dev } }],
       './plugins/withExactAlarmLegacy.js',
       './plugins/withNoBackup.js',
+      // expo-notifications drags in Firebase Cloud Messaging; the app only schedules local notifications.
+      './plugins/withNoFirebase.js',
       // Release signing keys come from ~/.gradle/gradle.properties or the environment; only the production variant needs them.
       ...(dev ? [] : ['./plugins/withReleaseSigning.js']),
       // Rubik is embedded at build time (copied to android assets/fonts); never fetched at runtime.

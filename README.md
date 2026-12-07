@@ -141,3 +141,8 @@ adb install -r apps/mobile/android/app/build/outputs/apk/release/app-release.apk
 `build:apk` regenerates the gitignored `apps/mobile/android` from scratch (`expo prebuild --clean`) in the production variant. The audit must print `AUDIT OK`: it fails on Firebase, Sentry, Expo Updates or ad classes, cleartext traffic, or any permission outside the allow-list.
 
 The production build refuses `http://` server URLs, so point it at an HTTPS server (your real one, or a dev server behind Caddy with internal TLS).
+
+### What is stripped from the release APK
+
+- **Firebase**: `expo-notifications` depends on Firebase Cloud Messaging, but the app only schedules local notifications. `plugins/withNoFirebase.js` (both variants) excludes `com.google.firebase` and `play-services-cloud-messaging` from Gradle, removes the FCM service, receiver and provider from the manifest, and adds narrow R8 `-dontwarn` rules. No `google-services.json` is used.
+- **Unused permissions** (production only, `blockedPermissions` in `apps/mobile/app.config.ts`): Wi-Fi state, biometrics and fingerprint, the install-referrer service, and the launcher-badge permissions pulled in by libraries. If a feature needs one later (for example fingerprint unlock), remove its entry from `blockedPermissions` and add it to the allow-list in `apps/mobile/scripts/audit-apk.sh`.
