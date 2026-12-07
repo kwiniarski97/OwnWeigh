@@ -25,14 +25,19 @@ banned_classes=(Lcom/google/firebase/ Lio/sentry/ Lexpo/modules/updates/ Lcom/go
 banned_strings=(clients3.google.com)
 dexes="$(unzip -Z1 "$apk" | grep -E '^classes[0-9]*\.dex$')"
 [ -n "$dexes" ] || bad "no classes*.dex found in the APK"
-tmp="$(mktemp)"; descriptors="$(mktemp)"; trap 'rm -f "$tmp" "$descriptors"' EXIT
+tmp="$(mktemp)" && descriptors="$(mktemp)" && cls="$(mktemp)" || { echo "mktemp failed" >&2; exit 2; }
+trap 'rm -f "$tmp" "$descriptors" "$cls"' EXIT
+own_classes=0
 for dex in $dexes; do
   # Extract first: piping into grep -q makes unzip die of SIGPIPE, which pipefail turns into a false "not found".
-  unzip -p "$apk" "$dex" > "$tmp"
+  unzip -p "$apk" "$dex" > "$tmp" || { echo "could not extract $dex" >&2; exit 2; }
   "$dexdump" "$tmp" > "$descriptors" 2>/dev/null || { echo "dexdump failed on $dex" >&2; exit 2; }
-  grep "Class descriptor" "$descriptors" > "$descriptors.cls" || true
+  # No descriptors at all means the scan is blind (format change, wrong tool): never pass silently.
+  grep "Class descriptor" "$descriptors" > "$cls"
+  [ -s "$cls" ] || { echo "no class descriptors found in $dex: dexdump output not understood" >&2; exit 2; }
+  if grep -q -F "'Lpl/ownweigh/" "$cls"; then own_classes=1; fi
   for name in "${banned_classes[@]}"; do
-    if grep -q -F "'$name" "$descriptors.cls"; then
+    if grep -q -F "'$name" "$cls"; then
       bad "$dex defines classes under ${name%/}"
     fi
   done
@@ -41,8 +46,9 @@ for dex in $dexes; do
       bad "$dex contains the string $name"
     fi
   done
-  rm -f "$descriptors.cls"
 done
+
+[ "$own_classes" -eq 1 ] || bad "no class under Lpl/ownweigh/ found in the dex files: the scan did not see the app"
 
 # 2. Cleartext traffic.
 manifest="$("$aapt2" dump xmltree --file AndroidManifest.xml "$apk")"
