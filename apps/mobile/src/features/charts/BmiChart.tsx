@@ -1,7 +1,13 @@
-import { useMemo } from 'react';
+import { Fragment, useMemo } from 'react';
 import { View } from 'react-native';
 import { Text } from 'react-native-paper';
-import { DashPathEffect, Line as SkLine, useFont, vec } from '@shopify/react-native-skia';
+import {
+  DashPathEffect,
+  Line as SkLine,
+  Text as SkText,
+  useFont,
+  vec,
+} from '@shopify/react-native-skia';
 import { CartesianChart, Line, Scatter } from 'victory-native';
 import { emaTrend, type Point } from '@ow/shared';
 import rubikRegular from '@expo-google-fonts/rubik/400Regular/Rubik_400Regular.ttf';
@@ -23,7 +29,7 @@ export type BmiChartProps = {
 const HEIGHT = 260;
 const DAY_MS = 86_400_000;
 
-/** Raw BMI as dots, its 7-day EMA as a line, neutral reference lines and a dashed goal line. */
+/** Raw BMI as dots, its 7-day EMA as a line, WHO threshold lines (labelled) and a dashed goal line. */
 export function BmiChart({ bmi, goalBmi, from, now }: BmiChartProps) {
   const { t } = useTranslation();
   const theme = useAppTheme();
@@ -85,15 +91,30 @@ export function BmiChart({ bmi, goalBmi, from, now }: BmiChartProps) {
       >
         {({ points, yScale, chartBounds }) => (
           <>
-            {model.refs.map((r) => (
-              <SkLine
-                key={r}
-                p1={vec(chartBounds.left, yScale(r))}
-                p2={vec(chartBounds.right, yScale(r))}
-                color={theme.colors.outlineVariant}
-                strokeWidth={1}
-              />
-            ))}
+            {model.refs.map((r) => {
+              const label = font
+                ? `${formatDecimal(r, r % 1 === 0 ? 0 : 1)} · ${t(`charts.bmiWho.${r}`)}`
+                : '';
+              return (
+                <Fragment key={r}>
+                  <SkLine
+                    p1={vec(chartBounds.left, yScale(r))}
+                    p2={vec(chartBounds.right, yScale(r))}
+                    color={theme.colors.outlineVariant}
+                    strokeWidth={1}
+                  />
+                  {font ? (
+                    <SkText
+                      x={chartBounds.right - font.measureText(label).width - 4}
+                      y={yScale(r) - 4}
+                      text={label}
+                      font={font}
+                      color={theme.colors.onSurfaceVariant}
+                    />
+                  ) : null}
+                </Fragment>
+              );
+            })}
             {goalBmi !== null ? (
               <SkLine
                 p1={vec(chartBounds.left, yScale(goalBmi))}
