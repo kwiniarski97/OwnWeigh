@@ -313,3 +313,10 @@ Build approach (2026-12-07, implementation session):
 - **Deleting a measurement session deletes its attached photos** (owner's choice, 2026-12-07); the confirmation says how many. Consistent with a check-in taking its side effects.
 - Accepted with the approach (2026-12-07): the measurement form adds and removes photos; photos taken on my other phone download in the background into permanent app storage (needed offline and for export); photos waiting to upload count as unsynced changes; after a server restore phones upload their photo files again; new server error codes `PHOTO_NOT_FOUND` and `UNSUPPORTED_MEDIA`.
 - Design: `docs/superpowers/specs/2026-12-07-progress-photos-design.md`.
+
+Implementation notes (2026-12-07, server batch S2):
+- The server declares `express` (5.2.1, the version NestJS already ships) as a direct dependency for the photo raw-body parser. Not a new third party.
+- A malformed photo id answers 404 `PHOTO_NOT_FOUND`, like shares do. A body-parser 415 (e.g. unknown `content-encoding`) maps to `UNSUPPORTED_MEDIA`.
+- Photo checks run in this order: record ownership (404), then content type and JPEG bytes (415). The size limit (413) applies first, in the parser.
+- If deleting a photo file after a push or account deletion fails, the request still succeeds. The error is logged by name only, and the startup sweep removes the file later.
+- The startup sweep also removes stray non-`.jpg` files and anything at the photos root that is not an owner folder.

@@ -4,7 +4,8 @@ import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { newId } from '@ow/shared';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PhotoStore } from '../src/photos/photo-store';
 import { createTestApp, type TestApp } from './helpers/app';
 import { makeIssuer, type TestIssuer } from './helpers/oidc';
 
@@ -144,6 +145,17 @@ describe('photo deletes', () => {
     expect(existsSync(join(app().dataDir, 'photos', a.id))).toBe(true);
     expect((await app().http.delete('/api/me').set(auth(a.token))).status).toBe(204);
     expect(existsSync(join(app().dataDir, 'photos', a.id))).toBe(false);
+  });
+
+  it('DELETE /api/me still answers 204 when the photo folder cannot be removed', async () => {
+    issuer = await makeIssuer();
+    await start();
+    const a = await login('alice');
+    vi.spyOn(app().app.get(PhotoStore), 'removeOwner').mockRejectedValue(
+      Object.assign(new Error('x'), { code: 'EACCES' }),
+    );
+    expect((await app().http.delete('/api/me').set(auth(a.token))).status).toBe(204);
+    vi.restoreAllMocks();
   });
 
   it('startup sweep removes orphans and temp files', async () => {

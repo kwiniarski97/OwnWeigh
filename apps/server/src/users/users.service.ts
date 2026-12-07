@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { and, eq, or, sql } from 'drizzle-orm';
 import { USERINFO, type UserinfoFetcher } from '../auth/userinfo';
@@ -12,6 +12,8 @@ export type User = typeof users.$inferSelect;
 
 @Injectable()
 export class UsersService {
+  private readonly logger = new Logger('UsersService');
+
   constructor(
     @Inject(DB) private readonly db: AppDb,
     @Inject(USERINFO) private readonly userinfo: UserinfoFetcher,
@@ -86,6 +88,8 @@ export class UsersService {
       tx.delete(shares).where(or(eq(shares.ownerId, userId), eq(shares.recipientId, userId))).run();
       tx.delete(users).where(eq(users.id, userId)).run();
     });
-    await this.photos.removeOwner(userId);
+    await this.photos
+      .removeOwner(userId)
+      .catch((e: unknown) => this.logger.warn(`photo folder removal failed: ${(e as Error).name}`));
   }
 }
