@@ -9,6 +9,8 @@ export type TodayShot = {
   /** Null when the medication has no dose history and no shot yet. */
   doseMg: number | null;
   site: Site;
+  /** Id of the medication's latest live shot, null when none. */
+  lastShotId: string | null;
 };
 
 export type TodayModel = {
@@ -23,7 +25,13 @@ export type TodayModel = {
   latest: TimelineItem[];
 };
 
-type ShotRow = { takenAt: number; site: string; doseMg?: number; deletedAt: number | null };
+type ShotRow = {
+  id?: string;
+  takenAt: number;
+  site: string;
+  doseMg?: number;
+  deletedAt: number | null;
+};
 
 export type TodayInput = {
   profile: { startWeightKg: number; goalWeightKg: number } | null;
@@ -99,6 +107,7 @@ export function buildTodayModel(input: TodayInput): TodayModel {
         last?.doseMg ??
         null,
       site: nextSite(lastSite),
+      lastShotId: last?.id ?? null,
     };
   }
 

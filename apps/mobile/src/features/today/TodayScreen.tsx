@@ -104,12 +104,15 @@ function TodayContent() {
   const prevSlot = useRef<ShotSlotKey | null>(null);
   const slotMs = shot ? shot.status.slot.getTime() : null;
   const medId = shot?.medicationId ?? null;
+  const lastShotId = shot?.lastShotId ?? null;
   useEffect(() => {
     const next =
-      slotMs !== null && medId !== null ? { ownerId, medicationId: medId, slotMs } : null;
+      slotMs !== null && medId !== null
+        ? { ownerId, medicationId: medId, slotMs, lastShotId }
+        : null;
     if (shotSatisfied(prevSlot.current, next)) setCelebrateKey((k) => k + 1);
     prevSlot.current = next;
-  }, [ownerId, medId, slotMs]);
+  }, [ownerId, medId, slotMs, lastShotId]);
 
   async function onRefresh() {
     if (!engine || appTooOld) return;

@@ -11,6 +11,7 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { useMotion } from '../theme/motion';
@@ -31,7 +32,6 @@ const SCALLOP = scallopPath(C, C, 43, 37, 9);
 const CHECK = checkPath(C, C, 34);
 const ROTATION_MS = 20_000;
 const CHECK_HOLD_MS = 1200;
-const MORPH_BACK_MS = 700;
 const clamp01 = (n: number) => Math.min(Math.max(n, 0), 1);
 
 /**
@@ -89,20 +89,23 @@ export function CookieBadge(props: Props) {
     const key = props.celebrateKey ?? 0;
     if (key === lastKey.current) return;
     lastKey.current = key;
-    const go = (to: number) => {
-      progress.value = reducedRef.current ? to : withSpring(to, springRef.current('bouncy'));
-    };
+    const finish = () => setMorphing(false);
     setMorphing(true);
-    go(1);
-    const back = setTimeout(() => go(0), CHECK_HOLD_MS);
-    const done = setTimeout(
-      () => setMorphing(false),
-      CHECK_HOLD_MS + (reducedRef.current ? 0 : MORPH_BACK_MS),
-    );
-    return () => {
-      clearTimeout(back);
-      clearTimeout(done);
-    };
+    if (reducedRef.current) progress.value = 1;
+    else progress.value = withSpring(1, springRef.current('bouncy'));
+    const back = setTimeout(() => {
+      if (reducedRef.current) {
+        progress.value = 0;
+        finish();
+        return;
+      }
+      // Swap back to the idle scallop only once the spring has actually settled.
+      progress.value = withSpring(0, springRef.current('bouncy'), (finished) => {
+        'worklet';
+        if (finished) scheduleOnRN(finish);
+      });
+    }, CHECK_HOLD_MS);
+    return () => clearTimeout(back);
   }, [props.celebrateKey, progress]);
   useEffect(() => () => cancelAnimation(progress), [progress]);
 

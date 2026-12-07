@@ -1,5 +1,6 @@
 /* global jest */
 // Reanimated's native worklets runtime does not load under jest, so stub the few APIs we use.
+// NOTE: any new reanimated export used by a component must be added to this stub, or rntests break.
 // Animated components render as their plain React Native counterparts; animations are no-ops.
 jest.mock('react-native-reanimated', () => {
   const RN = require('react-native');
