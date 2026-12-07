@@ -1,5 +1,5 @@
 {
-  "realm": "weight-record",
+  "realm": "ownweigh",
   "enabled": true,
   "sslRequired": "none",
   "registrationAllowed": false,
@@ -172,8 +172,8 @@
   ],
   "clients": [
     {
-      "clientId": "weight-record-app",
-      "name": "Weight Record",
+      "clientId": "ownweigh-app",
+      "name": "OwnWeigh",
       "enabled": true,
       "publicClient": true,
       "protocol": "openid-connect",
@@ -181,7 +181,7 @@
       "directAccessGrantsEnabled": true,
       "implicitFlowEnabled": false,
       "serviceAccountsEnabled": false,
-      "redirectUris": ["weightrecord://auth/callback", "weightrecord-dev://auth/callback"],
+      "redirectUris": ["ownweigh://auth/callback", "ownweigh-dev://auth/callback"],
       "webOrigins": [],
       "attributes": {
         "pkce.code.challenge.method": "S256"

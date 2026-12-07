@@ -7,7 +7,7 @@ import { useSession } from '../../src/auth/session';
 /** Without a running sign-in the callback is a leftover (Android killed the app during the browser tab). */
 const ORPHAN_TIMEOUT_MS = 3_000;
 
-// Target of the weightrecord://auth/callback deep link. The pending sign-in promise does the navigation.
+// Target of the ownweigh://auth/callback deep link. The pending sign-in promise does the navigation.
 function AuthCallbackScreen() {
   const router = useRouter();
   const { inProgress } = useSession();

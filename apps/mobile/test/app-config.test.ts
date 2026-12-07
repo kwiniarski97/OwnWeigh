@@ -14,10 +14,10 @@ describe('app config', () => {
   it('production: no cleartext, own scheme, no updates, no location', () => {
     const { config, buildProps: bp } = buildProps('production');
     expect(bp.android?.usesCleartextTraffic).toBe(false);
-    expect(config.scheme).toBe('weightrecord');
+    expect(config.scheme).toBe('ownweigh');
     expect(config).not.toHaveProperty('updates');
     expect(config.android?.permissions).not.toContain('ACCESS_FINE_LOCATION');
-    expect(config.android?.package).toBe('pl.weightrecord.app');
+    expect(config.android?.package).toBe('pl.ownweigh.app');
     expect(config.extra?.variant).toBe('production');
   });
 
@@ -25,7 +25,7 @@ describe('app config', () => {
     const { config, buildProps: bp } = buildProps('development');
     expect(bp.android?.usesCleartextTraffic).toBe(true);
     expect(config.android?.package?.endsWith('.dev')).toBe(true);
-    expect(config.scheme).toBe('weightrecord-dev');
+    expect(config.scheme).toBe('ownweigh-dev');
     expect(config.name).toMatch(/ \(dev\)$/);
     expect(config.extra?.variant).toBe('development');
   });

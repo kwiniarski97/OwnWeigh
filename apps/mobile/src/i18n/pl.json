@@ -1,6 +1,6 @@
 {
   "common": {
-    "appName": "Weight Record",
+    "appName": "OwnWeigh",
     "days_one": "{{count}} dzień",
     "days_few": "{{count}} dni",
     "days_many": "{{count}} dni",
@@ -28,7 +28,7 @@
   "onboarding": {
     "server": {
       "title": "Adres serwera",
-      "hint": "Wpisz adres serwera Weight Record, z którego korzystasz.",
+      "hint": "Wpisz adres serwera OwnWeigh, z którego korzystasz.",
       "label": "Adres serwera",
       "placeholder": "wr.example.com"
     },
@@ -36,7 +36,7 @@
       "invalid": "To nie wygląda na poprawny adres. Sprawdź go i spróbuj ponownie.",
       "https_required": "Adres musi zaczynać się od https://.",
       "unreachable": "Nie udało się połączyć z serwerem. Sprawdź adres i połączenie z internetem.",
-      "not_weight_record": "Ten adres nie odpowiada jak serwer Weight Record.",
+      "not_ownweigh": "Ten adres nie odpowiada jak serwer OwnWeigh.",
       "app_too_old": "Ta wersja aplikacji jest za stara dla tego serwera. Zaktualizuj aplikację.",
       "issuer_not_https": "Serwer wskazuje dostawcę logowania bez https://. Z takim serwerem nie można się połączyć."
     },

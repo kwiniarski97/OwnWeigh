@@ -1,5 +1,5 @@
 'use strict';
-// Online backup of the Weight Record SQLite database.
+// Online backup of the OwnWeigh SQLite database.
 //   node scripts/backup.cjs [<src.db> [<dest.db>]]   copy src to dest, give the copy a fresh instance id
 //   node scripts/backup.cjs --rotate-only <db>        only give <db> a fresh instance id (server stopped)
 // The instance id tells phones that the database was restored, so they resync (see README).
@@ -30,7 +30,7 @@ async function main() {
     rotate(args[1]);
     return;
   }
-  const src = args[0] || path.join(dataDir, 'weight-record.db');
+  const src = args[0] || path.join(dataDir, 'ownweigh.db');
   const dest = args[1] || path.join(dataDir, 'backup.db');
   const db = new Database(src, { readonly: true, fileMustExist: true });
   try {

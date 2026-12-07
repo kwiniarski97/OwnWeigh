@@ -14,7 +14,7 @@ services:
     ports:
       - '127.0.0.1:8080:8080'
     volumes:
-      - ./dev/keycloak/weight-record-realm.json:/opt/keycloak/data/import/weight-record-realm.json:ro
+      - ./dev/keycloak/ownweigh-realm.json:/opt/keycloak/data/import/ownweigh-realm.json:ro
     healthcheck:
       # The image has no curl: open a TCP connection to the management port and read /health/ready.
       test:
@@ -37,8 +37,8 @@ services:
       keycloak:
         condition: service_healthy
     environment:
-      OIDC_ISSUER: http://localhost:8080/realms/weight-record
-      OIDC_CLIENT_ID: weight-record-app
+      OIDC_ISSUER: http://localhost:8080/realms/ownweigh
+      OIDC_CLIENT_ID: ownweigh-app
       OIDC_REQUIRED_GROUP: wr-users
       PUBLIC_URL: http://localhost:3000
     volumes:

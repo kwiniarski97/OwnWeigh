@@ -23,7 +23,9 @@ describe('public endpoints', () => {
     t = await createTestApp();
     const res = await t.http.get('/api/docs-json');
     expect(res.status).toBe(200);
-    expect((res.body as { servers: { url: string }[] }).servers).toEqual([{ url: 'http://localhost:3000' }]);
+    expect((res.body as { servers: { url: string }[] }).servers).toEqual([
+      { url: 'http://localhost:3000' },
+    ]);
   });
 
   it('GET /api/config returns issuer and offline_access, no groups by default', async () => {
@@ -32,7 +34,7 @@ describe('public endpoints', () => {
     expect(res.status).toBe(200);
     const body = configResponseSchema.parse(res.body);
     expect(body.issuer).toBe('https://issuer.test/realms/wr');
-    expect(body.clientId).toBe('weight-record-app');
+    expect(body.clientId).toBe('ownweigh-app');
     expect(body.serverVersion).toBe('0.1.0');
     expect(body.minAppVersion).toBe('0.1.0');
     expect(body.scopes).toContain('offline_access');
@@ -71,7 +73,8 @@ describe('public endpoints', () => {
   });
 
   describe('instance id', () => {
-    const idOf = async (app: TestApp) => (await app.http.get('/api/config')).body as { instanceId: string };
+    const idOf = async (app: TestApp) =>
+      (await app.http.get('/api/config')).body as { instanceId: string };
 
     it('is a uuid, stable across requests', async () => {
       t = await createTestApp();

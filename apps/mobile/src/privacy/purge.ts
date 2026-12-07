@@ -1,5 +1,5 @@
 /** Prefix of the export files written to the cache directory (see export/share.ts). */
-export const EXPORT_PREFIX = 'weight-record-export-';
+export const EXPORT_PREFIX = 'ownweigh-export-';
 
 export type PurgeDeps = {
   /** Waits for a reminder reschedule in flight, so nothing is scheduled after the cancel. */

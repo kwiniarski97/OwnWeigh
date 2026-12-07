@@ -1,5 +1,5 @@
 # Build context is the repository root:
-#   docker build -f apps/server/Dockerfile -t weight-record-server .
+#   docker build -f apps/server/Dockerfile -t ownweigh-server .
 FROM node:24-bookworm-slim AS build
 ENV CI=true SCARF_ANALYTICS=false
 RUN corepack enable && corepack prepare pnpm@12.15.0 --activate

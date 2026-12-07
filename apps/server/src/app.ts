@@ -37,7 +37,7 @@ export async function createApp(
   app.useGlobalFilters(new ErrorFilter());
   const doc = SwaggerModule.createDocument(
     app,
-    new DocumentBuilder().setTitle('Weight Record').addServer(env.PUBLIC_URL).addBearerAuth().build(),
+    new DocumentBuilder().setTitle('OwnWeigh').addServer(env.PUBLIC_URL).addBearerAuth().build(),
   );
   SwaggerModule.setup('api/docs', app, doc);
   return app;

@@ -1,4 +1,4 @@
-# Weight Record
+# OwnWeigh
 
 A self-hosted, privacy-first weight and medication tracker: an Android app (Expo) and a small NestJS server you run yourself, with no telemetry and no third-party cloud services.
 
@@ -9,7 +9,7 @@ See [docs/](docs/) for the product notes, design and plan.
 The server is a single Docker image (Node 24, SQLite in `/data`, runs as the non-root `node` user). Build it from the repository root:
 
 ```sh
-docker build -f apps/server/Dockerfile -t weight-record-server .
+docker build -f apps/server/Dockerfile -t ownweigh-server .
 ```
 
 Then copy [`.env.example`](.env.example) to `.env` (`cp .env.example .env`) and fill it in, adapt [`docker-compose.example.yml`](docker-compose.example.yml) (it loads `.env` via `env_file`) and run it behind an HTTPS reverse proxy.
@@ -43,7 +43,7 @@ The server verifies the access token locally against the provider's JWKS, so the
 
 ### OIDC client setup
 
-Create a **public** client (no secret) with authorization-code flow and **PKCE `S256`**, and register the redirect URI `weightrecord://auth/callback`. The app requests the scopes `openid profile email offline_access` (plus `groups` when you set `OIDC_REQUIRED_GROUP`), so allow refresh tokens / offline access. Set `OIDC_ISSUER` and `OIDC_CLIENT_ID` to match.
+Create a **public** client (no secret) with authorization-code flow and **PKCE `S256`**, and register the redirect URI `ownweigh://auth/callback`. The app requests the scopes `openid profile email offline_access` (plus `groups` when you set `OIDC_REQUIRED_GROUP`), so allow refresh tokens / offline access. Set `OIDC_ISSUER` and `OIDC_CLIENT_ID` to match.
 
 ### Reverse proxy (Caddy)
 
@@ -61,7 +61,7 @@ Sharing looks people up by email address, so it relies on your OIDC provider ver
 
 ### Backups
 
-All data is one SQLite database in `/data` (`weight-record.db`). Take a consistent online copy with the bundled script (replace `<container>` with your container name; the copy lands in the volume and is safe to take while the server runs):
+All data is one SQLite database in `/data` (`ownweigh.db`). Take a consistent online copy with the bundled script (replace `<container>` with your container name; the copy lands in the volume and is safe to take while the server runs):
 
 ```sh
 docker exec <container> node scripts/backup.cjs
@@ -69,7 +69,7 @@ docker exec <container> node scripts/backup.cjs
 
 Then copy `backup.db` out of the volume (`docker cp <container>:/data/backup.db .`) to wherever your backups live, and delete it from the volume. (Adjust the paths if you changed `DATA_DIR`; the script also accepts `<src.db> <dest.db>`.)
 
-To restore, stop the server, put the backup file in place as `/data/weight-record.db`, and start it again. The script gives every backup a fresh instance id, so phones notice that the database changed and resync automatically. A raw file or volume copy made any other way keeps the old id, so phones that are ahead of it would not resync. After restoring such a copy, and with the server stopped, run `node scripts/backup.cjs --rotate-only /data/weight-record.db` (for example with `docker run --rm -v <volume>:/data <image> node scripts/backup.cjs --rotate-only /data/weight-record.db`).
+To restore, stop the server, put the backup file in place as `/data/ownweigh.db`, and start it again. The script gives every backup a fresh instance id, so phones notice that the database changed and resync automatically. A raw file or volume copy made any other way keeps the old id, so phones that are ahead of it would not resync. After restoring such a copy, and with the server stopped, run `node scripts/backup.cjs --rotate-only /data/ownweigh.db` (for example with `docker run --rm -v <volume>:/data <image> node scripts/backup.cjs --rotate-only /data/ownweigh.db`).
 
 ## Development
 
@@ -81,7 +81,7 @@ mkdir -p data    # bind-mounted into the server; must be writable by uid 1000
 docker compose -f docker-compose.dev.yml up -d --build
 ```
 
-This starts a dev Keycloak (realm `weight-record`, imported from `dev/keycloak/`) on `127.0.0.1:8080` and the server on `localhost:3000` (host networking, so it reaches Keycloak at `localhost:8080`; this also means the dev server on port 3000 is reachable from your LAN, so do not run it on an untrusted network). Dev users `alice`, `bob` (in group `wr-users`) and `carol` (not in the group), all with password `dev-password`; admin console login `admin` / `admin`. The Keycloak realm is not persisted, but the dev users have fixed IDs, so the server's `./data` stays consistent across restarts.
+This starts a dev Keycloak (realm `ownweigh`, imported from `dev/keycloak/`) on `127.0.0.1:8080` and the server on `localhost:3000` (host networking, so it reaches Keycloak at `localhost:8080`; this also means the dev server on port 3000 is reachable from your LAN, so do not run it on an untrusted network). Dev users `alice`, `bob` (in group `wr-users`) and `carol` (not in the group), all with password `dev-password`; admin console login `admin` / `admin`. The Keycloak realm is not persisted, but the dev users have fixed IDs, so the server's `./data` stays consistent across restarts.
 
 For the Android emulator, forward both ports so `localhost` works inside it:
 
@@ -98,6 +98,6 @@ Checks: `pnpm typecheck && pnpm lint && pnpm test`.
 
 ## Building the APK
 
-> ⚠️ **PLACEHOLDER app id** (`pl.weightrecord.app`, set in `apps/mobile/app.config.ts`). It becomes hard to change once a release APK with real data is installed (Android treats a new id as a new app; local data and reminders stay with the old one). Confirm the final id with the owner before the first release install.
+> ⚠️ **The app id** (`pl.ownweigh.app`, set in `apps/mobile/app.config.ts`) must not change once a release APK with real data is installed. Android treats a new id as a new app, and local data and reminders stay with the old one.
 
 The development variant (`APP_VARIANT=development`, the default) uses the id `<appId>.dev` and allows plain HTTP. The production variant (`APP_VARIANT=production`) requires HTTPS.

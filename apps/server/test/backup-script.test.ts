@@ -44,7 +44,7 @@ describe('backup.cjs', () => {
     const db = openDatabase(dir);
     db.$client.prepare("INSERT INTO users (id, oidc_issuer, oidc_subject, display_name, created_at) VALUES ('u1', 'i', 's1', 'A', 1)").run();
     closeDatabase(db);
-    src = join(dir, 'weight-record.db');
+    src = join(dir, 'ownweigh.db');
   });
   afterEach(async () => {
     await rm(dir, { recursive: true, force: true });

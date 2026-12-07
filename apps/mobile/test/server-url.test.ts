@@ -6,7 +6,7 @@ import { fetchServerConfig, validateServerUrl } from '../src/config/server-url';
 
 const goodConfig = {
   issuer: 'https://sso.example.com/realms/x',
-  clientId: 'weight-record',
+  clientId: 'ownweigh',
   scopes: ['openid'],
   serverVersion: '1.0.0',
   minAppVersion: '0.1.0',
@@ -113,7 +113,7 @@ describe('fetchServerConfig', () => {
     await vi.advanceTimersByTimeAsync(10_000);
     expect(await p).toEqual({ ok: false, error: 'unreachable' });
   });
-  it('non-config body, non-2xx and non-JSON are not_weight_record', async () => {
+  it('non-config body, non-2xx and non-JSON are not_ownweigh', async () => {
     const bad = [
       () => Promise.resolve(jsonResponse({ hello: 'world' })),
       () => Promise.resolve(jsonResponse({ code: 'VALIDATION_FAILED' }, 404)),
@@ -122,7 +122,7 @@ describe('fetchServerConfig', () => {
     for (const fetchFn of bad) {
       expect(await fetchServerConfig('https://x', fetchFn, '1.0.0')).toEqual({
         ok: false,
-        error: 'not_weight_record',
+        error: 'not_ownweigh',
       });
     }
   });

@@ -76,7 +76,7 @@ function ownRows(db: AppDb, entity: Entity, me: string): Row[] {
 }
 
 export type ExportDocument = {
-  app: 'weight-record';
+  app: 'ownweigh';
   schemaVersion: 1;
   exportedAt: string;
   profile: Row | null;
@@ -95,7 +95,7 @@ export type ExportDocument = {
 export function buildExportJson(db: AppDb, me: string, now: number): ExportDocument {
   const rows = (e: Entity) => ownRows(db, e, me);
   return {
-    app: 'weight-record',
+    app: 'ownweigh',
     schemaVersion: 1,
     exportedAt: iso(now),
     profile: rows('profile')[0] ?? null,

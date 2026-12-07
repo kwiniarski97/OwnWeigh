@@ -32,7 +32,7 @@ export function resolveMigrationsDir(): string {
 }
 
 export function openDatabase(dataDir: string, migrationsFolder: string = resolveMigrationsDir()): AppDb {
-  const client = new Database(join(dataDir, 'weight-record.db'));
+  const client = new Database(join(dataDir, 'ownweigh.db'));
   client.pragma('journal_mode = WAL');
   client.pragma('foreign_keys = ON');
   client.pragma('busy_timeout = 5000');

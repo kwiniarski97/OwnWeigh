@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseEnv } from './env';
 
 const base = {
-  OIDC_ISSUER: 'http://localhost:8080/realms/weight-record',
+  OIDC_ISSUER: 'http://localhost:8080/realms/ownweigh',
   OIDC_CLIENT_ID: 'x',
   PUBLIC_URL: 'http://localhost:3000',
 };

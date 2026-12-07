@@ -31,11 +31,11 @@ describe('i18n', () => {
     expect(i18n.t('sync.rejected', { count: 22 })).toBe('22 zmiany odrzucone przez serwer');
   });
   it('resolves the app name', () => {
-    expect(i18n.t('common.appName')).toBe('Weight Record');
+    expect(i18n.t('common.appName')).toBe('OwnWeigh');
   });
   it('falls back to pl for unsupported languages', async () => {
     await initI18n('en-US');
-    expect(i18n.t('common.appName')).toBe('Weight Record');
+    expect(i18n.t('common.appName')).toBe('OwnWeigh');
     expect(i18n.language).toBe('pl');
   });
 

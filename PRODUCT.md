@@ -26,7 +26,7 @@ Decided before init (see `docs/brainstorm.md`): a pnpm monorepo, all TypeScript.
 
 A private weight-loss and GLP-1 medication tracker for Android. It records weight, measurements, shots, side effects and notes, and shows the trend on a timeline and in graphs.
 
-It exists because existing apps (e.g. Shotsy) keep sensitive medical data with an outside company. Success: both users log everything in Weight Record instead of a third-party app, reminders arrive reliably, and the graphs answer "how is it going?" at a glance.
+It exists because existing apps (e.g. Shotsy) keep sensitive medical data with an outside company. Success: both users log everything in OwnWeigh instead of a third-party app, reminders arrive reliably, and the graphs answer "how is it going?" at a glance.
 
 ## Positioning
 
@@ -64,7 +64,7 @@ It exists because existing apps (e.g. Shotsy) keep sensitive medical data with a
 
 ## Brand Commitments
 
-- **Name:** Ownweigh (chosen 2026-12-07). The code still uses the working name Weight Record until the rename task is done.
+- **Name:** OwnWeigh (chosen 2026-12-07), written that way wherever people see it; lowercase `ownweigh` in ids, addresses and file names.
 - **Voice: factual with a little warmth** (owner's decision). State numbers and trends plainly. A gain is just data, and side effects are recorded without judgment. **Small reactions are welcome** at real milestones (e.g. every 5 kg lost, goal reached, first month done): a short line and a brief, playful animation. No streak pressure, no guilt, no nagging, no big confetti moments.
 
 ## Evidence on Hand

@@ -1,8 +1,8 @@
 import type { ExpoConfig } from 'expo/config';
 
-// ⚠️ PLACEHOLDER app id. It becomes hard to change once a release APK with real data is installed (Android treats a new id as a new app; local data and reminders stay with the old one). Confirm the final id with the owner before the first release install.
-const APP_ID = 'pl.weightrecord.app';
-const APP_NAME = 'Weight Record';
+// App id, chosen 2026-12-07 with the OwnWeigh name. Don't change it once a release APK with real data is installed: Android treats a new id as a new app, and local data and reminders stay with the old one.
+const APP_ID = 'pl.ownweigh.app';
+const APP_NAME = 'OwnWeigh';
 
 export type Variant = 'development' | 'production';
 
@@ -10,10 +10,10 @@ export function buildConfig(variant: Variant): ExpoConfig {
   const dev = variant === 'development';
   return {
     name: dev ? `${APP_NAME} (dev)` : APP_NAME,
-    slug: 'weight-record',
+    slug: 'ownweigh',
     version: '0.1.0',
     orientation: 'portrait',
-    scheme: dev ? 'weightrecord-dev' : 'weightrecord',
+    scheme: dev ? 'ownweigh-dev' : 'ownweigh',
     userInterfaceStyle: 'automatic',
     android: {
       // Health data must never leave the phone: no Auto Backup to Google Drive (see plugins/withNoBackup.js).

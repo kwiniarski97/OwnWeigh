@@ -7,7 +7,7 @@ export type ValidateResult =
 
 export type FetchConfigResult =
   | { ok: true; config: ConfigResponse }
-  | { ok: false; error: 'unreachable' | 'not_weight_record' | 'app_too_old' | 'issuer_not_https' };
+  | { ok: false; error: 'unreachable' | 'not_ownweigh' | 'app_too_old' | 'issuer_not_https' };
 
 const FETCH_TIMEOUT_MS = 10_000;
 
@@ -50,11 +50,11 @@ export async function fetchServerConfig(
   let body: unknown;
   try {
     res = await fetchFn(`${url}/api/config`, { signal: controller.signal });
-    if (!res.ok) return { ok: false, error: 'not_weight_record' };
+    if (!res.ok) return { ok: false, error: 'not_ownweigh' };
     try {
       body = await res.json();
     } catch {
-      return { ok: false, error: controller.signal.aborted ? 'unreachable' : 'not_weight_record' };
+      return { ok: false, error: controller.signal.aborted ? 'unreachable' : 'not_ownweigh' };
     }
   } catch {
     return { ok: false, error: 'unreachable' };
@@ -62,7 +62,7 @@ export async function fetchServerConfig(
     clearTimeout(timer);
   }
   const parsed = configResponseSchema.safeParse(body);
-  if (!parsed.success) return { ok: false, error: 'not_weight_record' };
+  if (!parsed.success) return { ok: false, error: 'not_ownweigh' };
   // The issuer must be https too (dev variant may use http), or tokens would travel in clear.
   if (!opts.allowHttp && !parsed.data.issuer.toLowerCase().startsWith('https://'))
     return { ok: false, error: 'issuer_not_https' };

@@ -4,11 +4,11 @@
 set -euo pipefail
 
 user="${1:?usage: dev-token.sh <alice|bob|carol>}"
-base="${KEYCLOAK_URL:-http://localhost:8080}/realms/weight-record/protocol/openid-connect/token"
+base="${KEYCLOAK_URL:-http://localhost:8080}/realms/ownweigh/protocol/openid-connect/token"
 
 response="$(curl -fsS "$base" \
   --data-urlencode grant_type=password \
-  --data-urlencode client_id=weight-record-app \
+  --data-urlencode client_id=ownweigh-app \
   --data-urlencode "username=$user" \
   --data-urlencode password=dev-password \
   --data-urlencode 'scope=openid profile email groups')"

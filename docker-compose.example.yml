@@ -1,8 +1,8 @@
 # Production-style example: the server only. Put it behind an HTTPS reverse proxy (see README).
-# Build the image first:  docker build -f apps/server/Dockerfile -t weight-record-server .
+# Build the image first:  docker build -f apps/server/Dockerfile -t ownweigh-server .
 services:
   server:
-    image: weight-record-server
+    image: ownweigh-server
     restart: unless-stopped
     # Settings (OIDC_*, PUBLIC_URL, TRUST_PROXY, ...) come from .env: cp .env.example .env and edit it.
     env_file: .env
@@ -10,7 +10,7 @@ services:
       # Fixed by the image; change the volume mount rather than these.
       DATA_DIR: /data
     volumes:
-      - weight-record-data:/data
+      - ownweigh-data:/data
     ports:
       - '127.0.0.1:3000:3000'
 
@@ -28,5 +28,5 @@ services:
   #   # Reach the server as server:3000 in the Caddyfile and drop the server's `ports:` entry above.
 
 volumes:
-  weight-record-data:
+  ownweigh-data:
   # caddy-data:

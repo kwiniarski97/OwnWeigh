@@ -11,7 +11,7 @@ type ErrorKey =
   | 'invalid'
   | 'https_required'
   | 'unreachable'
-  | 'not_weight_record'
+  | 'not_ownweigh'
   | 'app_too_old'
   | 'issuer_not_https';
 

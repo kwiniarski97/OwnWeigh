@@ -50,7 +50,7 @@ function seed() {
 describe('buildExportJson', () => {
   it('contains only own rows', () => {
     const doc = buildExportJson(seed(), alice, NOW);
-    expect(doc.app).toBe('weight-record');
+    expect(doc.app).toBe('ownweigh');
     expect(doc.schemaVersion).toBe(1);
     expect(doc.exportedAt).toBe(new Date(NOW).toISOString());
     expect(doc.weightEntries).toHaveLength(1);
@@ -133,7 +133,7 @@ describe('buildExportZip', () => {
     expect(csv).toContain("'=HYPERLINK");
     expect(csv).not.toContain(bob);
     expect((JSON.parse(strFromU8(files['export.json'])) as { app: string }).app).toBe(
-      'weight-record',
+      'ownweigh',
     );
   });
 });
