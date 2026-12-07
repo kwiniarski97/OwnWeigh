@@ -45,8 +45,8 @@ export function ComparisonChart({
     }
     const data = [...byT.values()].sort((a, b) => a.t - b.t);
     const vs = [...me, ...other].map((p) => p.v);
-    const lo = Math.min(0, Math.floor(Math.min(...vs)));
-    const hi = Math.max(1, Math.ceil(Math.max(...vs)));
+    const lo = vs.length > 0 ? Math.min(0, Math.floor(Math.min(...vs))) : 0;
+    const hi = vs.length > 0 ? Math.max(1, Math.ceil(Math.max(...vs))) : 1;
     return { data, lo, hi };
   }, [me, other]);
 

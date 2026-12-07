@@ -128,6 +128,15 @@ describe('sideEffectDoseRows', () => {
     ).toEqual([]);
     expect(sideEffectDoseRows(checkins, [], changes, null, at(2026, 3, 20))).toEqual([]);
   });
+  it('does not show a future dose change in the current week', () => {
+    // Now is Wed Mar 18; the change on Fri Mar 20 is still ahead.
+    const future = [
+      { doseMg: 2.5, effectiveFrom: at(2026, 2, 1) },
+      { doseMg: 5, effectiveFrom: at(2026, 3, 20) },
+    ];
+    const rows = sideEffectDoseRows(checkins, effects, future, null, at(2026, 3, 18));
+    expect(rows[rows.length - 1].dose).toBe(2.5);
+  });
   it('dose is null before any change', () => {
     const rows = sideEffectDoseRows(checkins, effects, [], null, at(2026, 3, 20));
     expect(rows.every((r) => r.dose === null)).toBe(true);
@@ -169,16 +178,19 @@ describe('buildComparison', () => {
     const r = buildComparison(me, other, null, now, 'kg')!;
     expect(r.startT).toBe(new Date(2026, 0, 8).getTime());
     // me baseline: last weight <= Jan 8 is Jan 4 (98); points from T: Jan 10 (95)
-    expect(r.me).toEqual([{ t: w(10, 0).t, v: 3 }]);
+    expect(r.me).toEqual([
+      { t: r.startT, v: 0 },
+      { t: w(10, 0).t, v: 3 },
+    ]);
     // other baseline: Jan 6 (80); points from T: Jan 9 -> 2, Jan 15 -> 4
-    expect(r.other.map((p) => p.v)).toEqual([2, 4]);
+    expect(r.other.map((p) => p.v)).toEqual([0, 2, 4]);
   });
   it('uses the first weight after T when none before', () => {
     const me = { startDate: '2026-01-01', weights: [w(3, 90), w(5, 88)] };
     const other = { startDate: '2026-01-01', weights: [w(2, 70)] };
     const r = buildComparison(me, other, null, now, 'kg')!;
-    expect(r.me.map((p) => p.v)).toEqual([0, 2]);
-    expect(r.other.map((p) => p.v)).toEqual([0]);
+    expect(r.me.map((p) => p.v)).toEqual([0, 0, 2]);
+    expect(r.other.map((p) => p.v)).toEqual([0, 0]);
   });
   it('does not start before the range start and clips to now', () => {
     const from = at(2026, 1, 9);
@@ -186,8 +198,8 @@ describe('buildComparison', () => {
     const other = { startDate: '2026-01-01', weights: [w(1, 50), w(12, 45)] };
     const r = buildComparison(me, other, from, at(2026, 1, 20), 'pct')!;
     expect(r.startT).toBe(from);
-    expect(r.me.map((p) => p.v)).toEqual([10]);
-    expect(r.other.map((p) => p.v)).toEqual([10]);
+    expect(r.me.map((p) => p.v)).toEqual([0, 10]);
+    expect(r.other.map((p) => p.v)).toEqual([0, 10]);
   });
   it('returns null when one person has no weights', () => {
     expect(
@@ -203,6 +215,26 @@ describe('buildComparison', () => {
   it('keeps a gain as a plain negative loss value', () => {
     const me = { startDate: '2026-01-01', weights: [w(1, 80), w(2, 81)] };
     const other = { startDate: '2026-01-01', weights: [w(1, 70)] };
-    expect(buildComparison(me, other, null, now, 'kg')!.me.map((p) => p.v)).toEqual([0, -1]);
+    expect(buildComparison(me, other, null, now, 'kg')!.me.map((p) => p.v)).toEqual([0, 0, -1]);
+  });
+  it('starts both series at T, without duplicating a weigh-in exactly at T', () => {
+    const t0 = new Date(2026, 0, 1).getTime();
+    const me = { startDate: '2026-01-01', weights: [{ t: t0, v: 80 }, w(2, 79)] };
+    const other = { startDate: '2026-01-01', weights: [w(3, 70)] };
+    const r = buildComparison(me, other, null, now, 'kg')!;
+    expect(r.me[0]).toEqual({ t: t0, v: 0 });
+    expect(r.me).toHaveLength(2);
+    expect(r.other[0]).toEqual({ t: t0, v: 0 });
+  });
+  it('is null when someone has no weigh-in from T on', () => {
+    const me = { startDate: '2026-01-01', weights: [w(1, 80), w(2, 79)] };
+    const other = { startDate: '2026-01-20', weights: [w(1, 70)] };
+    expect(buildComparison(me, other, null, now, 'kg')).toBeNull();
+    // 1M range with nothing after the range start
+    expect(
+      buildComparison(me, { ...other, startDate: '2026-01-01' }, at(2026, 1, 25), now, 'kg'),
+    ).toBeNull();
+    // start date in the future
+    expect(buildComparison({ ...me, startDate: '2026-03-01' }, other, null, now, 'kg')).toBeNull();
   });
 });

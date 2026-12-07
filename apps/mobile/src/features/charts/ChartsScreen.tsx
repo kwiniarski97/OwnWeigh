@@ -83,35 +83,27 @@ function ChartsContent({ db, ownerId, isMe }: { db: AppDb; ownerId: string; isMe
     </Button>
   ) : null;
 
-  if (weightsQ.data.length === 0) {
-    return (
-      <ScrollView
-        style={{ backgroundColor: theme.colors.background }}
-        contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center' }}
-      >
-        <EmptyState
-          icon="chart-line"
-          title={t('charts.empty.title')}
-          body={t('charts.empty.body')}
-        />
-        {seed}
-      </ScrollView>
-    );
-  }
-
   return (
     <ScrollView
       style={{ backgroundColor: theme.colors.background }}
       contentContainerStyle={{ padding: 16, gap: 16 }}
     >
       <ChartCard title={t('charts.weightTitle')}>
-        <WeightChart
-          weights={weightsQ.data}
-          goalKg={profileQ.data[0]?.goal ?? null}
-          doseChanges={doses}
-          from={from}
-          now={now}
-        />
+        {weightsQ.data.length === 0 ? (
+          <EmptyState
+            icon="chart-line"
+            title={t('charts.empty.title')}
+            body={t('charts.empty.body')}
+          />
+        ) : (
+          <WeightChart
+            weights={weightsQ.data}
+            goalKg={profileQ.data[0]?.goal ?? null}
+            doseChanges={doses}
+            from={from}
+            now={now}
+          />
+        )}
         <ButtonGroup
           label={t('charts.rangeLabel')}
           selectedKey={range}

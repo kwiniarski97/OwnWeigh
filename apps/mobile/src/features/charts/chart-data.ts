@@ -114,7 +114,8 @@ export function sideEffectDoseRows(
     d.getTime() <= last;
     d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 7)
   ) {
-    const end = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 7).getTime() - 1;
+    const weekEnd = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 7).getTime() - 1;
+    const end = Math.min(weekEnd, to);
     rows.push({
       t: d.getTime(),
       severity: byWeek.get(d.getTime()) ?? 0,
@@ -168,7 +169,12 @@ export function buildComparison(
       [...sorted].reverse().find((w) => w.t <= startT) ?? sorted.find((w) => w.t > startT);
     if (!base) return [];
     const pts = sorted.filter((w) => w.t >= startT && w.t <= now);
-    return relativeSeries(pts, base.v, mode);
+    if (pts.length === 0) return [];
+    const rel = relativeSeries(pts, base.v, mode);
+    return rel[0] && rel[0].t === startT ? rel : [{ t: startT, v: 0 }, ...rel];
   };
-  return { startT, me: series(me), other: series(other) };
+  const meSeries = series(me);
+  const otherSeries = series(other);
+  if (meSeries.length === 0 || otherSeries.length === 0) return null;
+  return { startT, me: meSeries, other: otherSeries };
 }

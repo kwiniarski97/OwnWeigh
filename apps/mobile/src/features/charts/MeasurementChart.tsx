@@ -36,8 +36,8 @@ export function MeasurementChart({
     const start = from ?? points[0]?.t ?? now;
     return {
       data,
-      lo: Math.floor(Math.min(...vs) - 1),
-      hi: Math.ceil(Math.max(...vs) + 1),
+      lo: vs.length > 0 ? Math.floor(Math.min(...vs) - 1) : 0,
+      hi: vs.length > 0 ? Math.ceil(Math.max(...vs) + 1) : 1,
       x0: start < now ? start : now - DAY_MS,
       x1: start < now ? now : now + DAY_MS,
     };
