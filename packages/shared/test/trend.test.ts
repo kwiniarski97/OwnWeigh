@@ -68,9 +68,9 @@ describe('sideEffectsByWeek', () => {
 
 describe('doseSteps', () => {
   const changes = [
-    { doseMg: 5, effectiveFrom: 30 * DAY },
-    { doseMg: 2.5, effectiveFrom: 0 },
-    { doseMg: 7.5, effectiveFrom: 60 * DAY },
+    { id: 'b', doseMg: 5, effectiveFrom: 30 * DAY },
+    { id: 'a', doseMg: 2.5, effectiveFrom: 0 },
+    { id: 'c', doseMg: 7.5, effectiveFrom: 60 * DAY },
   ];
   it('starts with the dose in effect at from, then a point per change in range', () => {
     expect(doseSteps(changes, 10 * DAY, 70 * DAY)).toEqual([
@@ -81,6 +81,15 @@ describe('doseSteps', () => {
   });
   it('has no starting point before the first dose', () => {
     expect(doseSteps(changes, -5 * DAY, 10 * DAY)).toEqual([{ t: 0, v: 2.5 }]);
+  });
+  it('on a tie the higher id wins at from and is the last point in the range', () => {
+    const tie = [
+      { id: '01-new', doseMg: 5, effectiveFrom: 10 },
+      { id: '00-old', doseMg: 2.5, effectiveFrom: 10 },
+    ];
+    expect(doseSteps(tie, 20, 30)).toEqual([{ t: 20, v: 5 }]);
+    expect(doseSteps([...tie].reverse(), 20, 30)).toEqual([{ t: 20, v: 5 }]);
+    expect(doseSteps(tie, 0, 30).at(-1)).toEqual({ t: 10, v: 5 });
   });
   it('is empty without changes', () => {
     expect(doseSteps([], 0, 10)).toEqual([]);

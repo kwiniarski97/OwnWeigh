@@ -1,3 +1,5 @@
+import { compareDoseChanges } from './shots';
+
 export type Point = { t: number; v: number };
 
 const DAY_MS = 86_400_000;
@@ -29,11 +31,11 @@ export function relativeSeries(points: Point[], startKg: number, mode: 'kg' | 'p
 
 /** Step series over [from, to]: the dose in effect at `from`, then a point at each change inside the range. */
 export function doseSteps(
-  changes: { doseMg: number; effectiveFrom: number }[],
+  changes: { id: string; doseMg: number; effectiveFrom: number }[],
   from: number,
   to: number,
 ): Point[] {
-  const sorted = [...changes].sort((a, b) => a.effectiveFrom - b.effectiveFrom);
+  const sorted = [...changes].sort(compareDoseChanges);
   const out: Point[] = [];
   const atFrom = sorted.filter((c) => c.effectiveFrom <= from).pop();
   if (atFrom) out.push({ t: from, v: atFrom.doseMg });

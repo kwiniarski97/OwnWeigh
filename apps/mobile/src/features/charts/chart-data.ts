@@ -94,7 +94,7 @@ function weekStartOf(at: number): Date {
 export function sideEffectDoseRows(
   checkins: { id: string; at: number }[],
   effects: { checkinId: string; severity: number }[],
-  changes: { doseMg: number; effectiveFrom: number }[],
+  changes: { id: string; doseMg: number; effectiveFrom: number }[],
   from: number | null,
   to: number,
 ): WeekRow[] {

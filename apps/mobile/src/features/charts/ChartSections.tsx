@@ -154,6 +154,7 @@ export function SideEffectsSection({ db, ownerId, from, now }: SectionProps) {
   const dosesQ = useLiveQuery(
     db
       .select({
+        id: doseChanges.id,
         medicationId: doseChanges.medicationId,
         doseMg: doseChanges.doseMg,
         effectiveFrom: doseChanges.effectiveFrom,

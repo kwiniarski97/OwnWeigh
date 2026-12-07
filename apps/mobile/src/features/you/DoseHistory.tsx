@@ -16,6 +16,7 @@ import { formatDate, formatMg } from '../../i18n/format';
 import { DateField, toLocalDate } from '../../ui/PickerField';
 import {
   deleteDoseChange,
+  sortDoseHistory,
   startOfDay,
   updateDoseChange,
   validateDoseInput,
@@ -40,7 +41,7 @@ export function DoseHistory({
   const [deleting, setDeleting] = useState<DoseRow | null>(null);
   const [failed, setFailed] = useState(false);
 
-  const sorted = [...doseChanges].sort((a, b) => b.effectiveFrom - a.effectiveFrom);
+  const sorted = sortDoseHistory(doseChanges);
   const earliestId = sorted[sorted.length - 1]?.id;
 
   function confirmDelete() {

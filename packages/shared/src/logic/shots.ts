@@ -9,14 +9,24 @@ function slotAfter(schedule: Schedule, slot: Date): Date {
   return slotAtOrAfter(schedule, new Date(slot.getTime() + 1));
 }
 
-/** A shot counts for `slot` if slot - 48h <= takenAt < nextSlot - 48h. */
+/**
+ * Start of the window in which a shot counts for `slot`: slot - early(slot), where
+ * early(slot) = min(48h, (next(slot) - slot) / 2). The clamp keeps windows of short schedules
+ * (every 1-2 days) from reaching past the previous slot; weekly schedules keep the full 48h.
+ */
+function windowStart(schedule: Schedule, slot: Date): number {
+  const gap = slotAfter(schedule, slot).getTime() - slot.getTime();
+  return slot.getTime() - Math.min(SHOT_EARLY_WINDOW_MS, gap / 2);
+}
+
+/** A shot counts for `slot` if windowStart(slot) <= takenAt < windowStart(nextSlot). */
 export function slotSatisfied(
   schedule: Schedule,
   slot: Date,
   shots: { takenAt: number }[],
 ): boolean {
-  const from = slot.getTime() - SHOT_EARLY_WINDOW_MS;
-  const to = slotAfter(schedule, slot).getTime() - SHOT_EARLY_WINDOW_MS;
+  const from = windowStart(schedule, slot);
+  const to = windowStart(schedule, slotAfter(schedule, slot));
   return shots.some((s) => s.takenAt >= from && s.takenAt < to);
 }
 
@@ -43,7 +53,7 @@ export function shotStatus(
     !slotSatisfied(med.schedule, latest, shots)
   ) {
     const next = slotAfter(med.schedule, latest);
-    if (now.getTime() < next.getTime() - SHOT_EARLY_WINDOW_MS) {
+    if (now.getTime() < windowStart(med.schedule, next)) {
       return { state: 'overdue', slot: latest };
     }
   }
@@ -63,15 +73,24 @@ export function nextSite(last: Site | null): Site {
   return SITES[(SITES.indexOf(last) + 1) % SITES.length]!;
 }
 
+/** Dose-change order used everywhere: (effectiveFrom, id). On a tie the higher id (UUIDv7: created later) is later. */
+export function compareDoseChanges(
+  a: { id: string; effectiveFrom: number },
+  b: { id: string; effectiveFrom: number },
+): number {
+  if (a.effectiveFrom !== b.effectiveFrom) return a.effectiveFrom - b.effectiveFrom;
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+
 /** Dose of the latest non-deleted change with effectiveFrom <= now. */
 export function currentDose(
-  changes: { doseMg: number; effectiveFrom: number; deletedAt?: number | null }[],
+  changes: { id: string; doseMg: number; effectiveFrom: number; deletedAt?: number | null }[],
   now: number,
 ): number | null {
-  let best: { doseMg: number; effectiveFrom: number } | null = null;
+  let best: { id: string; doseMg: number; effectiveFrom: number } | null = null;
   for (const c of changes) {
     if (c.deletedAt != null || c.effectiveFrom > now) continue;
-    if (!best || c.effectiveFrom > best.effectiveFrom) best = c;
+    if (!best || compareDoseChanges(c, best) > 0) best = c;
   }
   return best ? best.doseMg : null;
 }

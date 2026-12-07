@@ -110,8 +110,8 @@ describe('sideEffectDoseRows', () => {
     { checkinId: 'zz', severity: 3 },
   ];
   const changes = [
-    { doseMg: 2.5, effectiveFrom: at(2026, 2, 1) },
-    { doseMg: 5, effectiveFrom: at(2026, 3, 10) },
+    { id: 'd2.5', doseMg: 2.5, effectiveFrom: at(2026, 2, 1) },
+    { id: 'd5', doseMg: 5, effectiveFrom: at(2026, 3, 10) },
   ];
   it('gives contiguous weekly rows with max severity and dose in effect', () => {
     const rows = sideEffectDoseRows(checkins, effects, changes, null, at(2026, 3, 20));
@@ -131,8 +131,8 @@ describe('sideEffectDoseRows', () => {
   it('does not show a future dose change in the current week', () => {
     // Now is Wed Mar 18; the change on Fri Mar 20 is still ahead.
     const future = [
-      { doseMg: 2.5, effectiveFrom: at(2026, 2, 1) },
-      { doseMg: 5, effectiveFrom: at(2026, 3, 20) },
+      { id: 'd2.5', doseMg: 2.5, effectiveFrom: at(2026, 2, 1) },
+      { id: 'd5', doseMg: 5, effectiveFrom: at(2026, 3, 20) },
     ];
     const rows = sideEffectDoseRows(checkins, effects, future, null, at(2026, 3, 18));
     expect(rows[rows.length - 1].dose).toBe(2.5);

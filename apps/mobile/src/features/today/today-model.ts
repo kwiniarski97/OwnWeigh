@@ -37,6 +37,7 @@ export type TodayInput = {
   }[];
   shotsByMed: Record<string, ShotRow[]>;
   doseChanges: {
+    id: string;
     medicationId: string;
     doseMg: number;
     effectiveFrom: number;

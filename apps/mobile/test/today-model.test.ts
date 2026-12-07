@@ -87,9 +87,9 @@ describe('buildTodayModel shot', () => {
         ],
       },
       doseChanges: [
-        { medicationId: 'a', doseMg: 0.25, effectiveFrom: 1, deletedAt: null },
-        { medicationId: 'a', doseMg: 0.5, effectiveFrom: 2, deletedAt: null },
-        { medicationId: 'b', doseMg: 9, effectiveFrom: 3, deletedAt: null },
+        { id: 'x1', medicationId: 'a', doseMg: 0.25, effectiveFrom: 1, deletedAt: null },
+        { id: 'x2', medicationId: 'a', doseMg: 0.5, effectiveFrom: 2, deletedAt: null },
+        { id: 'x3', medicationId: 'b', doseMg: 9, effectiveFrom: 3, deletedAt: null },
       ],
     });
     expect(m.shot).toMatchObject({

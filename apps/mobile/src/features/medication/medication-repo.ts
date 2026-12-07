@@ -1,4 +1,4 @@
-import { doseChangeFields, medicationFields, type Schedule } from '@wr/shared';
+import { compareDoseChanges, doseChangeFields, medicationFields, type Schedule } from '@wr/shared';
 import { and, desc, eq, isNull } from 'drizzle-orm';
 import { insertOwn, softDeleteOwn, updateOwn } from '../../db/repo';
 import { doseChanges, medications, type AppDb } from '../../db/schema';
@@ -133,6 +133,11 @@ export function setMedicationActive(
   now: number,
 ): void {
   updateMedication(db, me, id, { active }, now);
+}
+
+/** The one dose ordering, newest first: (effectiveFrom, id) descending. The last item is the protected earliest. */
+export function sortDoseHistory<T extends { id: string; effectiveFrom: number }>(rows: T[]): T[] {
+  return [...rows].sort((a, b) => compareDoseChanges(b, a));
 }
 
 /** Live dose changes of one medication, newest effective date first. */

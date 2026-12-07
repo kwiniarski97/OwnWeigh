@@ -20,7 +20,7 @@ export type WeightChartProps = {
   /** All live weights of the person, any order. */
   weights: Point[];
   goalKg: number | null;
-  doseChanges: { doseMg: number; effectiveFrom: number }[];
+  doseChanges: { id: string; doseMg: number; effectiveFrom: number }[];
   /** Start of the visible range in epoch ms, or null for everything. */
   from: number | null;
   now: number;
