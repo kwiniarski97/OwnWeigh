@@ -168,7 +168,7 @@ git commit -am "feat(shared): photos and measurement sessions entities"
   - **Download:** allowed for the owner, or for a recipient of a share with `revokedAt IS NULL` whose `share_categories` include `photos`. The record must be live and the file present. Every other case → 404 `PHOTO_NOT_FOUND`. Headers: `content-type: image/jpeg` and `cache-control: private, no-store`.
 - In `createApp`: `app.use('/api/photos', express.raw({ type: () => true, limit: env.PHOTO_MAX_BYTES }))`, mounted **before** the JSON parser and only on that path. `ErrorFilter` maps body-parser `entity.too.large` to 413 `PAYLOAD_TOO_LARGE` (check whether it already does for JSON, and reuse that).
 
-- [ ] **Step 1: Write the failing e2e tests** (follow the helpers in `delete-me.e2e.test.ts`: `login`, `push`, `share` with categories)
+- [x] **Step 1: Write the failing e2e tests** (follow the helpers in `delete-me.e2e.test.ts`: `login`, `push`, `share` with categories)
 
 ```ts
 const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(100, 7), Buffer.from([0xff, 0xd9])]);
@@ -194,21 +194,21 @@ Tests:
 
 In `env.test.ts`: `PHOTO_MAX_BYTES defaults to 10485760`.
 
-- [ ] **Step 2: Run them and confirm they fail**
+- [x] **Step 2: Run them and confirm they fail**
 
 Run: `pnpm --filter server test -- photos env`
 Expected: FAIL (404 route not found / undefined env key)
 
-- [ ] **Step 3: Implement `PhotoStore`, `PhotosService`, `PhotosController` and the wiring above**
+- [x] **Step 3: Implement `PhotoStore`, `PhotosService`, `PhotosController` and the wiring above**
 
 Also update `record-codec.test.ts` fixtures from `measuredAt` to `sessionId` so the server suite compiles.
 
-- [ ] **Step 4: Run the tests and confirm they pass**
+- [x] **Step 4: Run the tests and confirm they pass**
 
 Run: `pnpm --filter server test && pnpm --filter server typecheck`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/server && git commit -m "feat(server): photo upload and download endpoints"

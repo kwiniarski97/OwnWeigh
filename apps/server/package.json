@@ -19,6 +19,7 @@
     "@ow/shared": "workspace:*",
     "better-sqlite3": "^13.2.0",
     "drizzle-orm": "^0.45.4",
+    "express": "5.2.1",
     "jose": "^6.3.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",

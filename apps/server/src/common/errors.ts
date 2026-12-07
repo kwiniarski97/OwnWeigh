@@ -24,6 +24,8 @@ function codeForStatus(status: number): ErrorCode {
       return 'UNAUTHENTICATED';
     case 413:
       return 'PAYLOAD_TOO_LARGE';
+    case 415:
+      return 'UNSUPPORTED_MEDIA';
     case 429:
       return 'RATE_LIMITED';
     // There is no NOT_FOUND code (and none is added): unknown routes and other

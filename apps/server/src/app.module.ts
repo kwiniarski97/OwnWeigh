@@ -11,6 +11,8 @@ import { SyncController } from './sync/sync.controller';
 import { DbModule } from './db/db.module';
 import { InstanceService } from './db/instance';
 import type { Env } from './config/env';
+import { PhotosController } from './photos/photos.controller';
+import { PhotosService } from './photos/photos.service';
 import { PublicController } from './public/public.controller';
 import { LOOKUP_LIMIT, LOOKUP_THROTTLER, PUBLIC_LIMIT, PUBLIC_THROTTLER } from './common/throttle';
 
@@ -20,8 +22,8 @@ export class AppModule {
     return {
       module: AppModule,
       imports: [DbModule.register(env), AuthModule.register(env, overrides), ThrottlerModule.forRoot({ throttlers: [{ name: PUBLIC_THROTTLER, ...PUBLIC_LIMIT }, { name: LOOKUP_THROTTLER, ...LOOKUP_LIMIT }] })],
-      controllers: [PublicController, MeController, LookupController, SharesController, SyncController],
-      providers: [PushService, PullService, SharesService, InstanceService],
+      controllers: [PublicController, MeController, LookupController, SharesController, SyncController, PhotosController],
+      providers: [PhotosService, PushService, PullService, SharesService, InstanceService],
       exports: [SharesService],
     };
   }

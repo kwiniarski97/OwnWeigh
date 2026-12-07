@@ -13,6 +13,8 @@ const envSchema = z.object({
   DATA_DIR: z.string().min(1).default('/data'),
   MIN_APP_VERSION: semver.default('0.1.0'),
   BODY_LIMIT: z.string().min(1).default('2mb'),
+  /** Largest accepted photo upload, in bytes. */
+  PHOTO_MAX_BYTES: z.coerce.number().int().min(1).default(10485760),
   /** Express `trust proxy` setting: `true`/`false`, a hop count, or a preset such as `loopback`. Unset = trust nothing. */
   TRUST_PROXY: z.string().min(1).optional(),
 });

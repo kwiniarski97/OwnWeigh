@@ -1,6 +1,7 @@
 import type { LogLevel } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { raw } from 'express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import type { AuthOverrides } from './auth/auth.module';
 import { AppModule } from './app.module';
@@ -32,6 +33,8 @@ export async function createApp(
     bodyParser: false,
   });
   if (env.TRUST_PROXY !== undefined) app.set('trust proxy', parseTrustProxy(env.TRUST_PROXY));
+  // Photo bytes: raw parser on this path only, mounted before JSON so the JSON limit elsewhere is unchanged.
+  app.use('/api/photos', raw({ type: () => true, limit: env.PHOTO_MAX_BYTES }));
   app.useBodyParser('json', { limit: env.BODY_LIMIT });
   app.setGlobalPrefix('api');
   app.useGlobalFilters(new ErrorFilter());

@@ -1,5 +1,6 @@
 import { type DynamicModule, Global, Inject, Logger, Module, type OnApplicationShutdown } from '@nestjs/common';
 import type { Env } from '../config/env';
+import { PhotoStore } from '../photos/photo-store';
 import { type AppDb, closeDatabase, openDatabase, resolveMigrationsDir } from './database';
 
 export const DB = Symbol('DB');
@@ -21,8 +22,9 @@ export class DbModule implements OnApplicationShutdown {
             return openDatabase(env.DATA_DIR, migrationsFolder);
           },
         },
+        { provide: PhotoStore, useFactory: () => new PhotoStore(env.DATA_DIR) },
       ],
-      exports: [DB],
+      exports: [DB, PhotoStore],
     };
   }
 

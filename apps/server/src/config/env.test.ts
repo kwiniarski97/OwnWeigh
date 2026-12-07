@@ -21,6 +21,7 @@ describe('parseEnv', () => {
       DATA_DIR: '/data',
       MIN_APP_VERSION: '0.1.0',
       BODY_LIMIT: '2mb',
+      PHOTO_MAX_BYTES: 10485760,
     });
     expect(env.OIDC_AUDIENCE).toBeUndefined();
     expect(env.OIDC_REQUIRED_GROUP).toBeUndefined();
