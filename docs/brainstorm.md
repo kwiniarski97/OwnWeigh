@@ -217,3 +217,9 @@ If `./data` is ever root-owned again: `docker run --rm -v ./data:/data:Z node:24
   - Dose changes have no menu in the timeline; they are managed under You → medications.
   - Deleting a check-in also deletes its side effects. Deleting a measurement group deletes every value logged at that time.
   - The chart library victory-native is pinned to 42.0.1. Versions 43 and 44 depend on a renamed Skia package, which would put a second copy of Skia in the app. 42.0.1 declares support for the installed Reanimated 4, but that combination still has to be checked on the emulator.
+- **2026-12-07:** Measurement, side-effect and comparison charts (Task 32) are done. Claude's calls:
+  - One range picker at the top drives every chart section.
+  - Pomiary lists only the types of the viewed person that have values: built-in types first, then custom ones.
+  - "Skutki uboczne a dawka" shows weekly bars of the highest severity, with a dose step line on a second axis. The line follows one medicine: the one with the most recent shot. Each week shows the dose in effect at the end of that week, or today for the current week.
+  - Porównanie compares you with one person who shares their weight. If you're viewing that person, they're preselected; if several people share, you pick from a list. Both lines start at 0 on the later of the two start dates, and the baseline is each person's last weigh-in on or before that day. The axis reads "Zmiana od startu": higher means less weight, and a gain is plotted below 0 with no negative wording.
+  - When the viewed person has no weights, only the Waga card shows the empty message; the other sections still show.
