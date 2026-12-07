@@ -32,7 +32,11 @@ async function encode(
   uri: string,
   size: { width: number; height: number },
 ): Promise<{ uri: string; width: number; height: number }> {
-  const context = ImageManipulator.manipulate(uri).resize(size);
+  // Downsample while decoding (a 50+ MP photo would not fit in memory at full size). Both sides get the
+  // longest-side bound, so the ratio comes from the decoded, already-rotated pixels and never stretches
+  // even if the picker's width/height disagree with them. The manipulator never upscales.
+  const bound = Math.max(size.width, size.height);
+  const context = ImageManipulator.manipulate(uri, { maxWidth: bound, maxHeight: bound });
   try {
     const image = await context.renderAsync();
     try {

@@ -10,6 +10,9 @@ type Fake = {
   granted: boolean;
   result: FakeResult;
   launches: string[];
+  manipulateCalls: unknown[][];
+  resized: boolean;
+  released: string[];
 };
 
 const m = vi.hoisted((): Fake => ({
@@ -18,6 +21,9 @@ const m = vi.hoisted((): Fake => ({
   granted: true,
   result: { canceled: true, assets: null },
   launches: [],
+  manipulateCalls: [],
+  resized: false,
+  released: [],
 }));
 
 vi.mock('expo-file-system', () => ({
@@ -35,7 +41,31 @@ vi.mock('expo-file-system', () => ({
     }
   },
 }));
-vi.mock('expo-image-manipulator', () => ({ ImageManipulator: {}, SaveFormat: { JPEG: 'jpeg' } }));
+vi.mock('expo-image-manipulator', () => ({
+  SaveFormat: { JPEG: 'jpeg' },
+  ImageManipulator: {
+    manipulate: (...args: unknown[]) => {
+      m.manipulateCalls.push(args);
+      const image = {
+        saveAsync: async () => ({
+          uri: 'file:///data/app/cache/out.jpg',
+          width: 1500,
+          height: 2000,
+        }),
+        release: () => void m.released.push('image'),
+      };
+      const context = {
+        resize: () => {
+          m.resized = true;
+          return context;
+        },
+        renderAsync: async () => image,
+        release: () => void m.released.push('context'),
+      };
+      return context;
+    },
+  },
+}));
 vi.mock('expo-image-picker', () => ({
   requestCameraPermissionsAsync: async () => ({ granted: m.granted }),
   launchCameraAsync: async () => {
@@ -57,6 +87,9 @@ beforeEach(() => {
   m.granted = true;
   m.result = { canceled: true, assets: null };
   m.launches = [];
+  m.manipulateCalls = [];
+  m.resized = false;
+  m.released = [];
 });
 
 describe('capture-native', () => {
@@ -94,5 +127,19 @@ describe('capture-native', () => {
     await expect(nativeCaptureDeps.pick('camera')).resolves.toEqual([
       { uri: 'file:///data/app/cache/x.jpg', width: 3000, height: 4000 },
     ]);
+  });
+
+  it('encode downsamples while decoding, bounded by the longest side, without a stretching resize', async () => {
+    // Picker sizes can disagree with the decoded orientation; a bound on both sides never distorts.
+    const out = await nativeCaptureDeps.encode('file:///data/app/cache/in.jpg', {
+      width: 2000,
+      height: 1500,
+    });
+    expect(m.manipulateCalls).toEqual([
+      ['file:///data/app/cache/in.jpg', { maxWidth: 2000, maxHeight: 2000 }],
+    ]);
+    expect(m.resized).toBe(false);
+    expect(out).toEqual({ uri: 'file:///data/app/cache/out.jpg', width: 1500, height: 2000 });
+    expect(m.released.sort()).toEqual(['context', 'image']);
   });
 });
