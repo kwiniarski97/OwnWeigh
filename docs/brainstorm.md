@@ -260,3 +260,8 @@ If `./data` is ever root-owned again: `docker run --rm -v ./data:/data:Z node:24
   - The cookie badge morphs into a check only when a new shot shows up for the person on screen, whether logged here or synced from another device. A schedule edit, a missed slot moving on, opening the app and switching person don't trigger it.
   - The overdue badge is now peach (the shot colour) and still, instead of red, as the plan says. It differs from the countdown by its label and by not rotating.
   - The wave moves by sliding a pre-drawn longer wave inside a clip, so it isn't redrawn every frame.
+- **2026-12-07:** Milestone reactions (Task 38) are done. Claude's calls:
+  - Milestones: every 5 kg below the start weight, the goal reached (only when the goal is below the start), and 30 days since the first shot. They are worked out from your own data only and shown only while you're looking at yourself, never at someone who shares with you. A gain produces nothing.
+  - One line and a small scallop pop at the top of Today, gone after 2.5 s or on a tap. With reduced motion, the line shows without the pop.
+  - If several are new at once, the most notable is shown (goal, then the biggest kg step, then the first month) and the rest are counted as seen, so they don't pop up one after another. An existing install sees at most one after the update.
+  - Seen milestones are kept per account on the phone and go with the account's data at sign-out.
