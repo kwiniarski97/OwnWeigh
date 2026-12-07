@@ -2,6 +2,7 @@ import { act } from 'react';
 import { createRoot, type Root, type TestInstance } from 'test-renderer';
 import { PaperProvider } from 'react-native-paper';
 import { measurementEntries, measurementSessions, photos, type AppDb } from '../../db/schema';
+import { capturePhotos } from '../photos/capture';
 import { makeTestDb } from '../../../test/helpers/test-db';
 import { makeMemoryPhotoFs } from '../../../test/helpers/photo-fs';
 import { saveMeasurementSession } from '../measurements/sessions-repo';
@@ -75,6 +76,11 @@ function handler(node: TestInstance, prop: string): ((...a: unknown[]) => unknow
     fiber = fiber.return as typeof fiber;
   }
   return undefined;
+}
+
+function isDisabled(id: string): boolean {
+  const state = byTestId(id).props.accessibilityState as { disabled?: boolean } | undefined;
+  return state?.disabled === true;
 }
 
 function press(id: string) {
@@ -188,5 +194,51 @@ describe('MeasurementsSheet photos', () => {
     expect(mockFs.current.files.own.size).toBe(0);
     expect(mockDb.current.select().from(measurementSessions).all()).toHaveLength(0);
     expect(mockDb.current.select().from(photos).all()).toHaveLength(0);
+  });
+
+  it('save waits while a capture is still processing', async () => {
+    renderSheet();
+    changeText(`measurement-input-${typeId}`, '80,5');
+    expect(isDisabled('log-save')).toBe(false);
+    let finish: (v: unknown[]) => void = () => undefined;
+    (capturePhotos as jest.Mock).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const node = byTestId('photo-add-gallery');
+    act(() => {
+      handler(node, 'onPress')?.();
+      handler(node, 'onPress')?.();
+    });
+    expect(capturePhotos).toHaveBeenCalledTimes(1);
+    expect(isDisabled('log-save')).toBe(true);
+    await act(async () => {
+      finish([]);
+      await Promise.resolve();
+    });
+    expect(isDisabled('log-save')).toBe(false);
+    act(() => root.unmount());
+  });
+
+  it('a file removal error after a successful save still closes the sheet', () => {
+    const a = { id: '0190a1b2-c3d4-7e5f-8a6b-3000000000a1', pose: null, width: 10, height: 10 };
+    const sessionId = saveMeasurementSession(
+      mockDb.current,
+      mockMe,
+      [{ typeId, valueCm: 80 }],
+      5000,
+      [a],
+      2,
+    );
+    mockFs.current.remove = () => {
+      throw new Error('disk');
+    };
+    renderSheet(sessionId);
+    press(`photo-remove-${a.id}`);
+    press('log-save');
+    expect(mockBack).toHaveBeenCalled();
+    act(() => root.unmount());
   });
 });

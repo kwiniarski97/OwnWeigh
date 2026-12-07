@@ -31,15 +31,20 @@ export function PhotoPicker({
   fs,
   value,
   onChange,
+  onBusyChange,
 }: {
   fs: PhotoFs;
   value: PickerPhoto[];
   onChange: (next: PickerPhoto[]) => void;
+  /** True while a pick or re-encode runs; the form keeps Save disabled until it ends. */
+  onBusyChange?: (busy: boolean) => void;
 }) {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<'permissionDenied' | 'failed' | null>(null);
   const mounted = useRef(true);
+  // A ref, so a double tap before the next render can't start a second pick.
+  const busyRef = useRef(false);
   // The latest list, so a capture that resolves later appends to what is there then.
   const latest = useRef(value);
   latest.current = value;
@@ -51,8 +56,10 @@ export function PhotoPicker({
   }, []);
 
   async function add(source: PhotoSource) {
-    if (busy) return;
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(true);
+    onBusyChange?.(true);
     setError(null);
     try {
       const added = await capturePhotos(nativeCaptureDeps, fs, source);
@@ -69,7 +76,11 @@ export function PhotoPicker({
       if (mounted.current)
         setError(err instanceof CameraPermissionError ? 'permissionDenied' : 'failed');
     } finally {
-      if (mounted.current) setBusy(false);
+      busyRef.current = false;
+      if (mounted.current) {
+        setBusy(false);
+        onBusyChange?.(false);
+      }
     }
   }
 

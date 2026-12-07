@@ -162,6 +162,17 @@ export function commitWithWrite<T>(fs: PhotoFs, ids: string[], write: () => T): 
   }
 }
 
+/** After a save: deletes the files of photos it removed. Best effort; the sync sweep removes leftovers. */
+export function removeOwnFiles(fs: PhotoFs, ids: string[]): void {
+  for (const id of ids) {
+    try {
+      fs.remove('own', id);
+    } catch {
+      // the row is already deleted, so the next sweep deletes the file
+    }
+  }
+}
+
 /** Deletes captures that were never saved. A missing file is fine. */
 export function discardStagedPhotos(fs: PhotoFs, ids: string[]): void {
   for (const id of ids) {

@@ -14,7 +14,7 @@ import {
 import { addCustomType, validateCmInput } from '../measurements/types-repo';
 import { useActiveMeasurementTypes } from '../measurements/use-measurement-types';
 import type { PhotoFs } from '../photos/photo-files';
-import { commitWithWrite } from '../photos/photo-repo';
+import { commitWithWrite, removeOwnFiles } from '../photos/photo-repo';
 import { PhotoPicker, type PickerPhoto } from '../photos/PhotoPicker';
 import { useStagedCaptures } from '../photos/use-staged-captures';
 import { toEpoch, toTime } from './datetime';
@@ -70,12 +70,13 @@ function MeasurementsForm({
   const [adding, setAdding] = useState(false);
   const [newName, setNewName] = useState('');
   const [saveFailed, setSaveFailed] = useState(false);
+  const [capturing, setCapturing] = useState(false);
   const inFlight = useRef(false);
 
   const filled = types.filter((x) => (texts[x.id] ?? '').trim() !== '');
   const anyInvalid = filled.some((x) => validateCmInput(texts[x.id] ?? '') === null);
   const missing = sessionId !== undefined && group === null;
-  const saveDisabled = filled.length === 0 || anyInvalid || missing;
+  const saveDisabled = filled.length === 0 || anyInvalid || missing || capturing;
 
   function onSave() {
     if (inFlight.current || saveDisabled) return;
@@ -88,7 +89,7 @@ function MeasurementsForm({
       const addedIds = added.map((p) => p.id);
       const removed = commitWithWrite(fs, addedIds, () => write(measuredAt, added));
       staged.committed(addedIds);
-      for (const id of removed) fs.remove('own', id);
+      removeOwnFiles(fs, removed);
       router.back();
     } catch {
       setSaveFailed(true);
@@ -196,6 +197,7 @@ function MeasurementsForm({
       <PhotoPicker
         fs={fs}
         value={photoItems}
+        onBusyChange={setCapturing}
         onChange={(next) => {
           staged.track(next);
           setPhotoItems(next);

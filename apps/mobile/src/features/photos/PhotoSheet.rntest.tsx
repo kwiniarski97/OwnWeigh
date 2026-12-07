@@ -2,6 +2,7 @@ import { act } from 'react';
 import { createRoot, type Root, type TestInstance } from 'test-renderer';
 import { PaperProvider } from 'react-native-paper';
 import { photos, type AppDb } from '../../db/schema';
+import { capturePhotos } from './capture';
 import { makeTestDb } from '../../../test/helpers/test-db';
 import { makeMemoryPhotoFs } from '../../../test/helpers/photo-fs';
 import type { PhotoFs } from './photo-files';
@@ -20,6 +21,9 @@ jest.mock('../../auth/session', () => ({
   useSession: () => ({ account: { userId: mockMe }, db: mockDb.current, photoFs: mockFs.current }),
 }));
 jest.mock('./blur-setting', () => ({ useBlurSetting: () => [false, jest.fn()] }));
+jest.mock('./use-photo-file', () => ({
+  usePhotoFile: () => ({ state: 'ready', uri: 'file:///photo.jpg' }),
+}));
 jest.mock('./capture-native', () => ({ nativeCaptureDeps: {} }));
 jest.mock('./capture', () => {
   const actual = jest.requireActual<typeof import('./capture')>('./capture');
@@ -96,6 +100,8 @@ function renderSheet(editId?: string) {
   });
 }
 
+const savePhotosActual =
+  jest.requireActual<typeof import('./photo-repo')>('./photo-repo').savePhotos;
 const savedCall = () => (savePhotos as jest.Mock<unknown, unknown[]>).mock.calls[0];
 
 beforeEach(() => {
@@ -144,5 +150,45 @@ describe('PhotoSheet', () => {
     expect(mockFs.current.files.staging.size).toBe(0);
     expect(mockFs.current.files.own.size).toBe(0);
     expect(mockDb.current.select().from(photos).all()).toHaveLength(0);
+  });
+
+  it('save waits while a capture is still processing', async () => {
+    renderSheet();
+    await addFromCamera();
+    expect(isDisabled('log-save')).toBe(false);
+    let finish: (v: unknown[]) => void = () => undefined;
+    (capturePhotos as jest.Mock).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const node = byTestId('photo-add-gallery');
+    act(() => {
+      handler(node, 'onPress')?.();
+      handler(node, 'onPress')?.();
+    });
+    expect(capturePhotos).toHaveBeenCalledTimes(2);
+    expect(isDisabled('log-save')).toBe(true);
+    await act(async () => {
+      finish([]);
+      await Promise.resolve();
+    });
+    expect(isDisabled('log-save')).toBe(false);
+    act(() => root.unmount());
+  });
+
+  it('a file removal error after a successful save still closes the sheet', () => {
+    const a = { id: '0190a1b2-c3d4-7e5f-8a6b-3000000000a1', pose: null, width: 10, height: 10 };
+    const b = { id: '0190a1b2-c3d4-7e5f-8a6b-3000000000b1', pose: null, width: 10, height: 10 };
+    savePhotosActual(mockDb.current, mockMe, [a, b], 5000, 2);
+    mockFs.current.remove = () => {
+      throw new Error('disk');
+    };
+    renderSheet(a.id);
+    press(`photo-remove-${a.id}`);
+    press('log-save');
+    expect(mockBack).toHaveBeenCalled();
+    act(() => root.unmount());
   });
 });

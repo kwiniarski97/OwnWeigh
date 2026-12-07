@@ -9,7 +9,13 @@ import { DateField, TimeField, toLocalDate } from '../../ui/PickerField';
 import { toEpoch, toTime } from '../log/datetime';
 import { LogSheetFrame } from '../log/LogSheetFrame';
 import type { PhotoFs } from './photo-files';
-import { commitWithWrite, getOwnPhotoGroup, savePhotos, updatePhotoGroup } from './photo-repo';
+import {
+  commitWithWrite,
+  getOwnPhotoGroup,
+  removeOwnFiles,
+  savePhotos,
+  updatePhotoGroup,
+} from './photo-repo';
 import { PhotoPicker, type PickerPhoto } from './PhotoPicker';
 import { useStagedCaptures } from './use-staged-captures';
 
@@ -49,11 +55,12 @@ function PhotoForm({
     })),
   );
   const [saveFailed, setSaveFailed] = useState(false);
+  const [capturing, setCapturing] = useState(false);
   const inFlight = useRef(false);
   const staged = useStagedCaptures(fs);
 
   const missing = editId !== undefined && group === null;
-  const saveDisabled = items.length === 0 || missing;
+  const saveDisabled = items.length === 0 || missing || capturing;
 
   function onChange(next: PickerPhoto[]) {
     staged.track(next);
@@ -89,7 +96,7 @@ function PhotoForm({
         ).removedPhotoIds;
       });
       staged.committed(addedIds);
-      for (const id of removed) fs.remove('own', id);
+      removeOwnFiles(fs, removed);
       AccessibilityInfo.announceForAccessibility(t('photos.sheet.saved'));
       router.back();
     } catch {
@@ -104,7 +111,7 @@ function PhotoForm({
       onSave={onSave}
       saveDisabled={saveDisabled}
     >
-      <PhotoPicker fs={fs} value={items} onChange={onChange} />
+      <PhotoPicker fs={fs} value={items} onChange={onChange} onBusyChange={setCapturing} />
       <DateField label={t('log.date')} value={date} onChange={setDate} />
       <TimeField label={t('log.time')} value={time} onChange={setTime} />
       <HelperText type="error" visible={saveFailed || missing}>
