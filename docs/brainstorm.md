@@ -230,3 +230,8 @@ If `./data` is ever root-owned again: `docker run --rm -v ./data:/data:Z node:24
   - A medicine can be marked inactive and turned back on. Inactive medicines get no reminders and no shot prefill.
   - Editing the profile changes only the profile; the start weigh-in logged during onboarding stays as it was.
   - "Zmień serwer" signs out with the same unsynced-changes warning, then opens the server step. The Account screen shows the app version and application id in small text (via expo-application).
+- **2026-12-07:** Sharing (Task 34) is done. Claude's calls:
+  - You add someone by email. Spaces and capital letters are ignored, and the server says if no such user exists or if it's your own address.
+  - "Udostępniasz" lists only active shares. You can change the categories (at least one must stay ticked) or stop sharing, which asks for confirmation first. "Udostępniają Tobie" is read-only.
+  - Sharing needs a connection: offline, the screen says so and the buttons are disabled. Every change is followed by a sync.
+  - Development builds show the number of local rows per owner on the Account screen, so a revoke can be checked (counts only, no content).
