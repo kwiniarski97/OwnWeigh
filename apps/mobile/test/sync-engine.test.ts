@@ -339,6 +339,41 @@ describe('sync engine', () => {
     expect(fake.calls.push.length).toBe(pushes);
   });
 
+  it('pause: waits for the in-flight run, drops the queued follow-up, blocks new runs until resumed', async () => {
+    const { db, fake, engine } = setup();
+    insertOwn(db, 'weight_entries', weight(alice), 10);
+    let release!: () => void;
+    fake.state.onPush = () => new Promise<void>((r) => (release = r));
+    const run = engine.syncNow();
+    void engine.syncNow(); // queued follow-up
+    let paused = false;
+    const pausing = engine.pause().then((resume) => {
+      paused = true;
+      return resume;
+    });
+    await Promise.resolve();
+    expect(paused).toBe(false); // still waiting for the in-flight run
+    fake.state.onPush = null;
+    release();
+    await run;
+    const resume = await pausing;
+    const pushes = fake.calls.push.length;
+    expect(pushes).toBe(1); // no follow-up ran
+    insertOwn(db, 'weight_entries', { ...weight(alice), measuredAt: 2000 }, 11);
+    expect((await engine.syncNow()).ok).toBe(false);
+    expect(fake.calls.push.length).toBe(pushes);
+    resume();
+    expect(await engine.syncNow()).toEqual({ ok: true });
+    expect(fake.calls.push.length).toBe(pushes + 1);
+  });
+
+  it('pause without a run in flight resolves at once', async () => {
+    const { engine } = setup();
+    const resume = await engine.pause();
+    resume();
+    expect(await engine.syncNow()).toEqual({ ok: true });
+  });
+
   it('syncNow never rejects, even when the database throws', async () => {
     const { db, engine } = setup();
     (db as unknown as { $client: { close(): void } }).$client.close();

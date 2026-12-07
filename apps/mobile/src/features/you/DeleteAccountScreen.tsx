@@ -11,7 +11,7 @@ export function DeleteAccountScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const theme = useAppTheme();
-  const { account, api, signOut } = useSession();
+  const { account, api, engine, signOut } = useSession();
   const [typed, setTyped] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<'offline' | 'error' | null>(null);
@@ -21,10 +21,10 @@ export function DeleteAccountScreen() {
   const canConfirm = !busy && !!api && confirmWordMatches(typed, t('you.delete.confirmWord'));
 
   async function confirm() {
-    if (!api) return;
+    if (!api || !engine) return;
     setBusy(true);
     setProblem(null);
-    const result = await deleteAccount({ api, signOut });
+    const result = await deleteAccount({ api, signOut, pauseSync: () => engine.pause() });
     setBusy(false);
     if (result === 'done') router.replace('/onboarding/server');
     else setProblem(result);

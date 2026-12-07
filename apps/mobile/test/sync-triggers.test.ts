@@ -10,7 +10,12 @@ const w = { ownerId: alice, measuredAt: 1, weightKg: 90, note: null };
 
 function fakeEngine() {
   const syncNow = vi.fn(async () => ({ ok: true as const }));
-  const engine: SyncEngine = { syncNow, onSynced: () => () => undefined, dispose: () => undefined };
+  const engine: SyncEngine = {
+    syncNow,
+    onSynced: () => () => undefined,
+    pause: async () => () => undefined,
+    dispose: () => undefined,
+  };
   return { engine, syncNow };
 }
 

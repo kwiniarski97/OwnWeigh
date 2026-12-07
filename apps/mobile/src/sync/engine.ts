@@ -25,6 +25,11 @@ export type SyncOutcome = { ok: true } | { ok: false; reason: FailureReason };
 export type SyncEngine = {
   syncNow(): Promise<SyncOutcome>;
   onSynced(listener: () => void): () => void;
+  /**
+   * Holds syncing: drops a queued follow-up, waits for the run in flight, and refuses new runs (signed_out)
+   * until the returned resume function is called. Used before deleting the account on the server.
+   */
+  pause(): Promise<() => void>;
   /** Stops the engine: no more runs, no status writes, no listener calls (sign-out). */
   dispose(): void;
 };
@@ -214,6 +219,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
 
   let inflight: Promise<SyncOutcome> | null = null;
   let followUp = false;
+  let pauses = 0;
 
   function start(): Promise<SyncOutcome> {
     const p = run().finally(() => {
@@ -229,12 +235,24 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
 
   return {
     syncNow() {
-      if (stopped) return Promise.resolve({ ok: false, reason: 'signed_out' });
+      if (stopped || pauses > 0) return Promise.resolve({ ok: false, reason: 'signed_out' });
       if (inflight !== null) {
         followUp = true;
         return inflight;
       }
       return start();
+    },
+    async pause() {
+      pauses++;
+      followUp = false;
+      const running = inflight;
+      if (running !== null) await running.catch(() => undefined);
+      let resumed = false;
+      return () => {
+        if (resumed) return;
+        resumed = true;
+        pauses--;
+      };
     },
     dispose() {
       stopped = true;

@@ -4,7 +4,9 @@ import { confirmWordMatches, deleteAccount } from '../src/features/you/delete-ac
 
 function setup(deleteMe: () => Promise<void>, signOutImpl?: () => Promise<'done' | 'has_pending'>) {
   const signOut = vi.fn(signOutImpl ?? (async () => 'done' as const));
-  return { signOut, deps: { api: { deleteMe }, signOut } };
+  const resume = vi.fn();
+  const pauseSync = vi.fn(async () => resume);
+  return { signOut, resume, pauseSync, deps: { api: { deleteMe }, signOut, pauseSync } };
 }
 
 describe('deleteAccount', () => {
@@ -35,6 +37,70 @@ describe('deleteAccount', () => {
       },
     );
     expect(await deleteAccount(deps)).toBe('error');
+  });
+});
+
+describe('deleteAccount and sync', () => {
+  it('pauses sync (and waits for it) before deleteMe starts; no resume on success', async () => {
+    const order: string[] = [];
+    const { deps, resume } = setup(async () => {
+      order.push('deleteMe');
+    });
+    deps.pauseSync.mockImplementation(async () => {
+      order.push('pause-start');
+      await Promise.resolve();
+      order.push('pause-done');
+      return resume;
+    });
+    expect(await deleteAccount(deps)).toBe('done');
+    expect(order).toEqual(['pause-start', 'pause-done', 'deleteMe']);
+    expect(resume).not.toHaveBeenCalled();
+  });
+  it('no sync request starts after deleteMe begins (fake engine)', async () => {
+    let paused = false;
+    const requests: string[] = [];
+    const engine = {
+      syncNow: async () => {
+        if (!paused) requests.push('sync');
+      },
+      pause: async () => {
+        paused = true;
+        return () => {
+          paused = false;
+        };
+      },
+    };
+    const { signOut } = setup(async () => {});
+    const result = await deleteAccount({
+      api: {
+        deleteMe: async () => {
+          requests.push('deleteMe');
+          await engine.syncNow(); // a trigger firing mid-delete is swallowed
+        },
+      },
+      signOut,
+      pauseSync: () => engine.pause(),
+    });
+    expect(result).toBe('done');
+    expect(requests).toEqual(['deleteMe']);
+  });
+  it.each([
+    ['offline', new OfflineError()],
+    ['error', new ApiError('internal' as never, 500)],
+  ] as const)('%s: resumes sync', async (expected, err) => {
+    const { deps, resume, signOut } = setup(async () => {
+      throw err;
+    });
+    expect(await deleteAccount(deps)).toBe(expected);
+    expect(resume).toHaveBeenCalledTimes(1);
+    expect(signOut).not.toHaveBeenCalled();
+  });
+  it('a failing pause is an error and does not call deleteMe', async () => {
+    const deleteMe = vi.fn(async () => {});
+    const { deps } = setup(deleteMe);
+    deps.pauseSync.mockRejectedValue(new Error('x'));
+    expect(await deleteAccount(deps)).toBe('error');
+    expect(deleteMe).not.toHaveBeenCalled();
   });
 });
 
