@@ -3,13 +3,13 @@ import { RefreshControl, SectionList, View } from 'react-native';
 import {
   Button,
   Chip,
-  Dialog,
   Icon,
   List,
   Portal,
   Text,
   TouchableRipple,
 } from 'react-native-paper';
+import { Dialog } from '../../ui/Dialog';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '../../auth/session';

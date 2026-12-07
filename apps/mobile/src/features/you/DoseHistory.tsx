@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import {
   Button,
-  Dialog,
   HelperText,
   IconButton,
   List,
@@ -10,6 +9,7 @@ import {
   Text,
   TextInput,
 } from 'react-native-paper';
+import { Dialog } from '../../ui/Dialog';
 import { useTranslation } from 'react-i18next';
 import type { AppDb } from '../../db/schema';
 import { formatDate, formatMg } from '../../i18n/format';

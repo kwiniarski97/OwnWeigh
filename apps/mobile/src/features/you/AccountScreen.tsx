@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
-import { Button, Dialog, List, Portal, Text } from 'react-native-paper';
+import { Button, List, Portal, Text } from 'react-native-paper';
+import { Dialog } from '../../ui/Dialog';
 import * as Application from 'expo-application';
 import { Redirect, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';

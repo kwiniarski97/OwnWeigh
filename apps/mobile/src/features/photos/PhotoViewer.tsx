@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { Button, Dialog, IconButton, Portal, Text } from 'react-native-paper';
+import { Button, IconButton, Portal, Text } from 'react-native-paper';
+import { Dialog } from '../../ui/Dialog';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { eq } from 'drizzle-orm';
