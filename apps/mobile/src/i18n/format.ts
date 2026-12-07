@@ -34,6 +34,11 @@ export function formatDayMonth(d: Date, lng: string = DEFAULT_LANGUAGE): string 
   return new Intl.DateTimeFormat(lng, { day: 'numeric', month: 'long' }).format(d);
 }
 
+/** Short day and month for chart axes, where the long month name makes neighbouring labels collide. */
+export function formatDayMonthShort(d: Date, lng: string = DEFAULT_LANGUAGE): string {
+  return new Intl.DateTimeFormat(lng, { day: 'numeric', month: 'short' }).format(d);
+}
+
 export function formatDate(d: Date, lng: string = DEFAULT_LANGUAGE): string {
   return new Intl.DateTimeFormat(lng, { day: 'numeric', month: 'long', year: 'numeric' }).format(d);
 }

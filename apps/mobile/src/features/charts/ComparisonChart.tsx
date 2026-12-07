@@ -6,7 +6,7 @@ import { CartesianChart, Line } from 'victory-native';
 import type { Point } from '@ow/shared';
 import rubikRegular from '@expo-google-fonts/rubik/400Regular/Rubik_400Regular.ttf';
 import { useTranslation } from 'react-i18next';
-import { formatDayMonth, formatDecimal } from '../../i18n/format';
+import { formatDayMonthShort, formatDecimal } from '../../i18n/format';
 import { useMotion } from '../../theme/motion';
 import { useAppTheme } from '../../theme/theme';
 import { LegendDot } from './SideEffectsChart';
@@ -81,7 +81,7 @@ export function ComparisonChart({
             tickCount: { x: 4, y: 5 },
             labelColor: theme.colors.onSurfaceVariant,
             lineColor: theme.colors.outlineVariant,
-            formatXLabel: (v) => formatDayMonth(new Date(Number(v))),
+            formatXLabel: (v) => formatDayMonthShort(new Date(Number(v))),
             formatYLabel: (v) => formatDecimal(Number(v), model.hi - model.lo <= 6 ? 1 : 0),
           }}
         >

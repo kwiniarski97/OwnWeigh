@@ -6,7 +6,7 @@ import { CartesianChart, Line, Scatter } from 'victory-native';
 import type { Point } from '@ow/shared';
 import rubikRegular from '@expo-google-fonts/rubik/400Regular/Rubik_400Regular.ttf';
 import { useTranslation } from 'react-i18next';
-import { formatCm, formatDayMonth, formatDecimal } from '../../i18n/format';
+import { formatCm, formatDayMonthShort, formatDecimal } from '../../i18n/format';
 import { useMotion } from '../../theme/motion';
 import { useAppTheme } from '../../theme/theme';
 
@@ -76,7 +76,7 @@ export function MeasurementChart({
           tickCount: { x: 4, y: 5 },
           labelColor: theme.colors.onSurfaceVariant,
           lineColor: theme.colors.outlineVariant,
-          formatXLabel: (v) => formatDayMonth(new Date(Number(v))),
+          formatXLabel: (v) => formatDayMonthShort(new Date(Number(v))),
           formatYLabel: (v) => formatDecimal(Number(v), model.hi - model.lo <= 6 ? 1 : 0),
         }}
       >

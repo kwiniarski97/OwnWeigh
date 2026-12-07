@@ -5,7 +5,7 @@ import { useFont } from '@shopify/react-native-skia';
 import { Bar, CartesianChart, Line } from 'victory-native';
 import rubikRegular from '@expo-google-fonts/rubik/400Regular/Rubik_400Regular.ttf';
 import { useTranslation } from 'react-i18next';
-import { formatDayMonth, formatDecimal } from '../../i18n/format';
+import { formatDayMonthShort, formatDecimal } from '../../i18n/format';
 import { useMotion } from '../../theme/motion';
 import { useAppTheme } from '../../theme/theme';
 import type { WeekRow } from './chart-data';
@@ -45,7 +45,7 @@ export function SideEffectsChart({ rows, medName }: { rows: WeekRow[]; medName: 
             tickCount: 4,
             labelColor,
             lineColor: theme.colors.outlineVariant,
-            formatXLabel: (v) => formatDayMonth(new Date(Number(v))),
+            formatXLabel: (v) => formatDayMonthShort(new Date(Number(v))),
           }}
           yAxis={[
             {
