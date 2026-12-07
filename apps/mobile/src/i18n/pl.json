@@ -479,6 +479,8 @@
     "SHARE_EXISTS": "Te dane są już udostępnione tej osobie.",
     "RATE_LIMITED": "Zbyt wiele prób. Spróbuj za chwilę.",
     "PAYLOAD_TOO_LARGE": "Wysyłane dane są zbyt duże.",
+    "PHOTO_NOT_FOUND": "Nie znaleziono tego zdjęcia.",
+    "UNSUPPORTED_MEDIA": "Serwer nie przyjął tego zdjęcia.",
     "INTERNAL": "Coś poszło nie tak po stronie serwera. Spróbuj ponownie później."
   },
   "measurement": {
