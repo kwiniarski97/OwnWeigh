@@ -4,6 +4,7 @@
 # Tags:
 #   push to main       -> :main, :sha-<short>
 #   tag v1.2.3         -> :1.2.3, :1.2, :latest, :sha-<short>
+#                         (release.yml tags every push to main and starts this workflow on the tag)
 #   pull request       -> built only, never pushed
 #
 # On the home server:  image: ghcr.io/<owner>/ownweigh-server:latest  (or pin :1.2.3)

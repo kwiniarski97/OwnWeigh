@@ -1,0 +1,68 @@
+# Automatic versioning: every push to main gets the next vX.Y.Z tag (scripts/next-version.sh reads the
+# Conventional Commit types since the last tag: "feat!"/BREAKING CHANGE -> major, feat -> minor, else patch),
+# then starts the release builds for that tag:
+#   mobile-apk.yml    -> signed APK + GitHub Release (Obtainium)
+#   server-image.yml  -> ghcr.io/<owner>/ownweigh-server:X.Y.Z, :X.Y, :latest
+#
+# A tag pushed with GITHUB_TOKEN does not trigger `on: push: tags` workflows, so the builds are started
+# with workflow_dispatch on the tag ref instead (the one event GITHUB_TOKEN may trigger).
+# Nothing is committed back to main: the version lives only in the tag.
+#
+# To skip a release for a push, put [skip release] in the last commit message.
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+# One release at a time, in push order, so two quick pushes never compute the same tag.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  tag:
+    if: ${{ !contains(github.event.head_commit.message, '[skip release]') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Next version
+        id: version
+        run: |
+          v="$(scripts/next-version.sh "$GITHUB_SHA")"
+          if [ -z "$v" ]; then
+            echo "Commit $GITHUB_SHA is already released."
+          else
+            echo "Next version: $v"
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - name: Push tag
+        if: steps.version.outputs.version != ''
+        env:
+          TAG: v${{ steps.version.outputs.version }}
+        run: |
+          git tag "$TAG" "$GITHUB_SHA"
+          git push origin "refs/tags/$TAG"
+
+      - name: Start release builds
+        if: steps.version.outputs.version != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ steps.version.outputs.version }}
+        run: |
+          gh workflow run mobile-apk.yml --ref "$TAG"
+          gh workflow run server-image.yml --ref "$TAG"
+          {
+            echo "### Released $TAG"
+            echo "Started **Mobile APK** and **Server image** for \`$TAG\`."
+          } >> "$GITHUB_STEP_SUMMARY"

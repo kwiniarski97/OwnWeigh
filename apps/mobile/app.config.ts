@@ -35,7 +35,7 @@ export type Variant = 'development' | 'production';
 
 const DEFAULT_VERSION = '0.1.0';
 
-// CI sets OW_VERSION (from the git tag, e.g. 1.2.3) and OW_VERSION_CODE (see .github/workflows/mobile.yml).
+// CI sets OW_VERSION (from the git tag, e.g. 1.2.3) and OW_VERSION_CODE (see .github/workflows/mobile-apk.yml).
 // Android installs an update only if its versionCode is not lower, and Obtainium compares the release tag
 // with versionName, so both must follow the tag. Local builds keep the defaults.
 export function releaseVersion(env: Record<string, string | undefined> = process.env): {

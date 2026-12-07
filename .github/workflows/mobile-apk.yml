@@ -1,8 +1,10 @@
 # Builds the signed production APK, runs the privacy audit, and attaches the APK to a GitHub Release,
 # which is where Obtainium looks for updates (add the repository URL in Obtainium as a GitHub source).
 #
+#   push to main                                -> release.yml tags vX.Y.Z and starts this workflow on that tag
 #   git tag v1.2.3 && git push origin v1.2.3   -> release "v1.2.3" with ownweigh-1.2.3.apk
-#   manual run (workflow_dispatch)              -> APK as a workflow artifact only, no release
+#   manual run on a tag                         -> the same release
+#   manual run on a branch                      -> APK as a workflow artifact only, no release
 #
 # The version comes from the tag: versionName 1.2.3, versionCode 1002003 (major*1000000 + minor*1000 + patch),
 # so every newer tag installs as an update. Keep minor and patch below 1000.
