@@ -7,9 +7,7 @@ import { OfflineError } from '../src/api/errors';
 import type { ApiClient } from '../src/api/client';
 import { applyIncoming, insertOwn } from '../src/db/repo';
 import { photos } from '../src/db/schema';
-// The hook's session is not used here; importing it would load native modules.
-vi.mock('../src/auth/session', () => ({ useSession: vi.fn() }));
-import { ensurePhotoFile } from '../src/features/photos/ensure-file';
+import { cancelPhotoDownloads, ensurePhotoFile } from '../src/features/photos/ensure-file';
 
 const me = newId();
 const bob = newId();
@@ -115,5 +113,37 @@ describe('ensurePhotoFile', () => {
     release();
     expect(await pending).toEqual({ state: 'unavailable' });
     expect(fs.exists('shared', rec.id)).toBe(false);
+  });
+
+  it('a download that finishes after sign-out cancels writes nothing; the next call downloads anew', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const { fs, deps, downloadPhoto, incoming } = setup(async () => {
+      await gate;
+      return JPEG;
+    });
+    const rec = incoming(bob);
+    const pending = ensurePhotoFile(deps, rec);
+    cancelPhotoDownloads();
+    const fresh = ensurePhotoFile(deps, rec);
+    release();
+    expect(await pending).toEqual({ state: 'unavailable' });
+    expect(downloadPhoto).toHaveBeenCalledTimes(2);
+    expect(await fresh).toEqual({ state: 'ready', uri: fs.uri('shared', rec.id) });
+  });
+
+  it('file or database errors resolve to unavailable instead of rejecting', async () => {
+    const writes = setup();
+    const a = writes.incoming(bob);
+    writes.fs.write = () => {
+      throw new Error('disk full');
+    };
+    expect(await ensurePhotoFile(writes.deps, a)).toEqual({ state: 'unavailable' });
+    const reads = setup();
+    const b = reads.incoming(bob);
+    reads.fs.exists = () => {
+      throw new Error('io');
+    };
+    expect(await ensurePhotoFile(reads.deps, b)).toEqual({ state: 'unavailable' });
   });
 });

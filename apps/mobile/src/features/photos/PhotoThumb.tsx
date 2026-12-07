@@ -6,7 +6,8 @@ import type { PhotoPose } from '@ow/shared';
 import type { FileState } from '../../db/schema';
 import { useAppTheme } from '../../theme/theme';
 import { useBlurSetting } from './blur-setting';
-import { usePhotoFile, type PhotoFileStatus } from './ensure-file';
+import type { PhotoFileStatus } from './ensure-file';
+import { usePhotoFile } from './use-photo-file';
 
 export const BLUR_RADIUS = 20;
 

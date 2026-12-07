@@ -21,6 +21,7 @@ import { createSyncEngine, type SyncEngine } from '../sync/engine';
 import { createPhotoSync } from '../sync/photo-sync';
 import { createNativePhotoFs } from '../features/photos/photo-files-native';
 import type { PhotoFs } from '../features/photos/photo-files';
+import { cancelPhotoDownloads } from '../features/photos/ensure-file';
 import { isOnline, subscribeAppState, subscribeNetwork } from '../sync/native-sources';
 import { resetSyncStatus } from '../sync/status';
 import { startSyncTriggers } from '../sync/triggers';
@@ -190,7 +191,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           rejectedCount: () => rejectedCount(a.db),
           stopTriggers: () => a.stopTriggers(),
           disposeEngine: () => a.engine.dispose(),
-          purgeTraces: purgeDeviceTracesNative,
+          // In-flight photo downloads must not write after the photo folders are purged.
+          purgeTraces: () => {
+            cancelPhotoDownloads();
+            return purgeDeviceTracesNative();
+          },
           resetStatus: resetSyncStatus,
           deleteDb: () => deleteAccountDb(a.key),
           clearTokens: () => a.tokens.clear(),

@@ -11,7 +11,7 @@ import { formatDate, formatTime } from '../../i18n/format';
 import { useVisibility } from '../../sync/status';
 import { useAppTheme } from '../../theme/theme';
 import { useBlurSetting } from './blur-setting';
-import { usePhotoFile } from './ensure-file';
+import { usePhotoFile } from './use-photo-file';
 import { PhotoContent } from './PhotoThumb';
 import { deletePhoto } from './photo-repo';
 

@@ -5,7 +5,7 @@ import { PhotoThumb } from './PhotoThumb';
 
 const mockBlur = { on: true };
 jest.mock('./blur-setting', () => ({ useBlurSetting: () => [mockBlur.on, jest.fn()] }));
-jest.mock('./ensure-file', () => ({
+jest.mock('./use-photo-file', () => ({
   usePhotoFile: () => ({ state: 'ready', uri: 'file:///photo.jpg' }),
 }));
 jest.mock('react-i18next', () => ({
