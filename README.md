@@ -138,7 +138,7 @@ apps/mobile/scripts/audit-apk.sh apps/mobile/android/app/build/outputs/apk/relea
 adb install -r apps/mobile/android/app/build/outputs/apk/release/app-release.apk
 ```
 
-`build:apk` regenerates the gitignored `apps/mobile/android` from scratch (`expo prebuild --clean`) in the production variant. The audit prints `AUDIT OK` for the release APK. It fails if any class of Firebase, Sentry, expo-updates or the Google ads SDK is defined in a dex file (judged with `dexdump`, so dangling references do not count), if the string `clients3.google.com` appears, if cleartext traffic is allowed, or if the APK requests a permission outside the allow-list.
+`build:apk` regenerates the gitignored `apps/mobile/android` from scratch (`expo prebuild --clean`) in the production variant. The audit prints `AUDIT OK` for the release APK. It fails if any class of Firebase, Sentry, expo-updates or the Google ads SDK is defined in a dex file (judged with `dexdump`, so dangling references do not count), if the string `clients3.google.com` appears, if cleartext traffic is not explicitly off or a network security config is set, if the APK requests a permission outside the allow-list, if it is signed with the debug certificate, or if the embedded app config is not the production variant. Unparseable tool output fails the audit rather than passing it.
 
 The production build refuses `http://` server URLs, so point it at an HTTPS server (your real one, or a dev server behind Caddy with internal TLS).
 

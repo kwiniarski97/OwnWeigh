@@ -29,21 +29,43 @@ gradle.taskGraph.whenReady { graph ->
 
 function applyReleaseSigning(gradle) {
   if (gradle.includes(MARKER)) return gradle;
+  // Every step must change the text. A no-op means the template drifted, and the release would silently
+  // be signed with the debug key, which can never be updated by a correctly signed build.
+  const step = (before, after, what) => {
+    if (after === before) {
+      throw new Error(
+        `withReleaseSigning: could not apply to build.gradle, ${what} not found (template changed?)`,
+      );
+    }
+    return after;
+  };
   // Add the release config after the generated debug one.
-  let out = gradle.replace(
-    /(signingConfigs\s*\{\s*debug\s*\{[^}]*\}\n)/,
-    (m) => m + SIGNING_CONFIG,
+  let out = step(
+    gradle,
+    gradle.replace(/(signingConfigs\s*\{\s*debug\s*\{[^}]*\}\n)/, (m) => m + SIGNING_CONFIG),
+    'signingConfigs { debug { ... } }',
   );
   // Point only the release build type at it.
   const typesAt = out.indexOf('buildTypes {');
-  const head = out.slice(0, typesAt);
-  const tail = out.slice(typesAt).replace(
-    /(release\s*\{[\s\S]*?)signingConfig signingConfigs\.debug/,
-    '$1signingConfig signingConfigs.release',
-  );
-  out = head + tail;
+  if (typesAt === -1)
+    throw new Error('withReleaseSigning: buildTypes block not found (template changed?)');
+  const tail = out.slice(typesAt);
+  out =
+    out.slice(0, typesAt) +
+    step(
+      tail,
+      tail.replace(
+        /(release\s*\{[\s\S]*?)signingConfig signingConfigs\.debug/,
+        '$1signingConfig signingConfigs.release',
+      ),
+      'the release buildType with signingConfigs.debug',
+    );
   // The helper must be defined before the android block uses it.
-  return out.replace(/^android\s*\{/m, (m) => `${HELPERS}\n${m}`);
+  return step(
+    out,
+    out.replace(/^android\s*\{/m, (m) => `${HELPERS}\n${m}`),
+    'the top-level android block',
+  );
 }
 
 function withReleaseSigning(config) {

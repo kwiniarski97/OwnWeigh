@@ -78,4 +78,17 @@ describe('applyReleaseSigning', () => {
     expect(once).toContain('signingConfig signingConfigs.release');
     expect(applyReleaseSigning(once)).toBe(once);
   });
+
+  it('throws on a drifted template instead of silently keeping the debug key', () => {
+    expect(() => applyReleaseSigning(TEMPLATE.replace('signingConfigs {', 'signing {'))).toThrow(
+      /signingConfigs/,
+    );
+    expect(() => applyReleaseSigning(TEMPLATE.replace('buildTypes {', 'types {'))).toThrow(
+      /buildTypes/,
+    );
+    expect(() =>
+      applyReleaseSigning(TEMPLATE.replace('        release {', '        prod {')),
+    ).toThrow(/release/);
+    expect(() => applyReleaseSigning(TEMPLATE.replace('android {', 'droid {'))).toThrow(/android/);
+  });
 });

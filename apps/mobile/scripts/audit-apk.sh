@@ -50,14 +50,23 @@ done
 
 [ "$own_classes" -eq 1 ] || bad "no class under Lpl/ownweigh/ found in the dex files: the scan did not see the app"
 
-# 2. Cleartext traffic.
-manifest="$("$aapt2" dump xmltree --file AndroidManifest.xml "$apk")"
-if grep -i 'usesCleartextTraffic' <<<"$manifest" | grep -q -i 'true\|0xffffffff'; then
-  bad "manifest allows cleartext traffic (usesCleartextTraffic true)"
+# 2. Cleartext traffic. aapt2 output is checked for status and for a parsed manifest, so garbage never passes.
+manifest="$("$aapt2" dump xmltree --file AndroidManifest.xml "$apk")" || { echo "aapt2 xmltree failed" >&2; exit 2; }
+grep -q 'E: manifest' <<<"$manifest" || { echo "aapt2 xmltree output has no manifest element" >&2; exit 2; }
+# Must be explicitly false: absent, true or a resource reference all fail.
+if ! grep ':usesCleartextTraffic(' <<<"$manifest" | grep -q -E '\)=false$'; then
+  bad "manifest does not set usesCleartextTraffic explicitly to false"
+fi
+if grep -q ':networkSecurityConfig(' <<<"$manifest"; then
+  bad "manifest sets networkSecurityConfig, which can allow cleartext"
 fi
 
 # 3. Permissions.
-pkg="$("$aapt2" dump packagename "$apk")"
+pkg="$("$aapt2" dump packagename "$apk")" || { echo "aapt2 packagename failed" >&2; exit 2; }
+[ -n "$pkg" ] || { echo "aapt2 returned an empty package name" >&2; exit 2; }
+perms_raw="$("$aapt2" dump permissions "$apk")" || { echo "aapt2 permissions failed" >&2; exit 2; }
+perms="$(sed -n "s/^uses-permission[^:]*: name='\([^']*\)'.*/\1/p" <<<"$perms_raw")"
+grep -qx 'android.permission.INTERNET' <<<"$perms" || { echo "permission list does not contain INTERNET: aapt2 output not understood" >&2; exit 2; }
 allowed=" android.permission.INTERNET android.permission.POST_NOTIFICATIONS android.permission.RECEIVE_BOOT_COMPLETED android.permission.VIBRATE android.permission.USE_EXACT_ALARM android.permission.SCHEDULE_EXACT_ALARM android.permission.ACCESS_NETWORK_STATE $pkg.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION "
 while read -r perm; do
   [ -n "$perm" ] || continue
@@ -65,6 +74,21 @@ while read -r perm; do
     *" $perm "*) ;;
     *) bad "permission not in the allow-list: $perm" ;;
   esac
-done < <("$aapt2" dump permissions "$apk" | sed -n "s/^uses-permission[^:]*: name='\([^']*\)'.*/\1/p")
+done <<<"$perms"
+
+# 4. Signing: a debug-signed release can never be updated by the real key.
+apksigner="$bt/apksigner"
+[ -x "$apksigner" ] || { echo "apksigner not found in $bt: install Android SDK build-tools" >&2; exit 2; }
+certs="$("$apksigner" verify --print-certs "$apk")" || { echo "apksigner verify failed" >&2; exit 2; }
+grep -q 'certificate DN:' <<<"$certs" || { echo "apksigner printed no certificate" >&2; exit 2; }
+if grep -q 'CN=Android Debug' <<<"$certs"; then
+  bad "APK is signed with the Android debug certificate"
+fi
+
+# 5. The embedded app config must be the production variant (a bare ./gradlew run would embed development).
+config="$(unzip -p "$apk" assets/app.config)" || config=""
+if ! grep -q -F '"variant":"production"' <<<"$config"; then
+  bad "assets/app.config does not contain \"variant\":\"production\""
+fi
 
 if [ "$fail" -eq 0 ]; then echo "AUDIT OK"; else echo "AUDIT FAILED"; exit 1; fi
