@@ -134,6 +134,9 @@ function ChartsContent({ db, ownerId, isMe }: { db: AppDb; ownerId: string; isMe
             <Text variant="displaySmall">{formatDecimal(currentBmi, 1)}</Text>
           ) : null}
           <BmiChart bmi={bmi} goalBmi={goalBmi} from={from} now={now} />
+          <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+            {t('charts.bmiWhoNote')}
+          </Text>
         </ChartCard>
       ) : null}
       <MeasurementsSection db={db} ownerId={ownerId} from={from} now={now} />

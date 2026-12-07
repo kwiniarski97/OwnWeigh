@@ -291,6 +291,12 @@
     "goal": "Cel",
     "bmiTitle": "BMI",
     "bmiSummary": "Wykres BMI: {{count}} pomiarów, obecnie {{current}}.",
+    "bmiWho": {
+      "18.5": "norma",
+      "25": "nadwaga",
+      "30": "otyłość"
+    },
+    "bmiWhoNote": "Linie to progi WHO dla dorosłych: poniżej 18,5 niedowaga, 18,5–24,9 prawidłowa masa ciała, 25–29,9 nadwaga, od 30 otyłość. BMI nie odróżnia mięśni od tłuszczu i nie dotyczy dzieci.",
     "bmiGoal": "BMI przy wadze docelowej",
     "noWeightsInRange": "Brak pomiarów wagi w tym zakresie.",
     "seed": "Dodaj przykładowe dane (dev)",
