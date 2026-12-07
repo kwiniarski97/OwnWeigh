@@ -43,7 +43,7 @@ async function flush() {
 describe('PhotosSettingsScreen', () => {
   it('toggling the switch saves the setting', async () => {
     root = createRoot();
-    await act(async () => {
+    act(() => {
       root.render(
         <PaperProvider>
           <PhotosSettingsScreen />
@@ -52,13 +52,13 @@ describe('PhotosSettingsScreen', () => {
     });
     await flush();
     expect(prop(byTestId('photos-blur'), 'value')).toBe(true);
-    await act(async () => {
+    act(() => {
       (prop(byTestId('photos-blur'), 'onValueChange') as (v: boolean) => void)(false);
     });
     await flush();
     expect(mockStore.get('ow.photoBlur')).toBe('0');
     expect(prop(byTestId('photos-blur'), 'value')).toBe(false);
-    await act(async () => {
+    act(() => {
       (prop(byTestId('photos-blur'), 'onValueChange') as (v: boolean) => void)(true);
     });
     await flush();
