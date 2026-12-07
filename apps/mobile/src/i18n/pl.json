@@ -322,6 +322,7 @@
       "measurementTypes": "Rodzaje pomiarów",
       "measurementTypesHint": "Ukryj lub dodaj miejsca pomiaru",
       "sharing": "Udostępnianie",
+      "photos": "Zdjęcia",
       "export": "Eksport",
       "account": "Serwer i konto",
       "language": "Język"
@@ -573,5 +574,11 @@
   "viewing": {
     "me": "Ja",
     "switcher": "Czyje dane pokazać"
+  },
+  "photos": {
+    "settings": {
+      "blur": "Rozmywaj zdjęcia",
+      "blurHint": "Zdjęcia są rozmyte, dopóki ich nie dotkniesz. Dotyczy też zdjęć udostępnionych Ci przez innych."
+    }
   }
 }

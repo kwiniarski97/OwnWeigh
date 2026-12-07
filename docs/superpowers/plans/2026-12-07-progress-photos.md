@@ -643,24 +643,24 @@ git add apps/mobile pnpm-lock.yaml && git commit -m "feat(mobile): photo capture
 - Stored in `secureStorage`, which is per phone and outside the account DB. Sign-out doesn't delete it (the purge only removes token keys; check this).
 - Strings: `you.list.photos` "Zdjęcia", `photos.settings.blur` "Rozmywaj zdjęcia", `photos.settings.blurHint` "Zdjęcia są rozmyte, dopóki ich nie dotkniesz. Dotyczy też zdjęć udostępnionych Ci przez innych."
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 - `blur defaults to on; '0' turns it off; anything unreadable is on`
 - rntest: `toggling the switch saves the setting` (mock `secureStorage`)
 
-- [ ] **Step 2: Run them and confirm they fail**
+- [x] **Step 2: Run them and confirm they fail**
 
 Run: `cd apps/mobile && pnpm vitest run test/blur-setting.test.ts && pnpm jest PhotosSettingsScreen`
 Expected: FAIL
 
-- [ ] **Step 3: Implement the setting, the screen and the You row**
+- [x] **Step 3: Implement the setting, the screen and the You row**
 
-- [ ] **Step 4: Run the tests and confirm they pass**
+- [x] **Step 4: Run the tests and confirm they pass**
 
 Run: the same commands as Step 2
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/mobile && git commit -m "feat(mobile): per-phone photo blur setting"
