@@ -1,0 +1,59 @@
+import { Directory, File, Paths } from 'expo-file-system';
+import type { PhotoFolder, PhotoFs } from './photo-files';
+
+const EXT = '.jpg';
+
+/**
+ * PhotoFs on app-private storage. Only the synchronous File API is used, so a
+ * move followed by a DB transaction runs in one JS tick and a sweep can't interleave.
+ */
+export function createNativePhotoFs(accountKey: string): PhotoFs {
+  const dirs: Record<PhotoFolder, () => Directory> = {
+    own: () => new Directory(Paths.document, 'photos', accountKey),
+    shared: () => new Directory(Paths.cache, 'photos', accountKey),
+    staging: () => new Directory(Paths.cache, 'photo-staging', accountKey),
+  };
+
+  function dir(folder: PhotoFolder, create: boolean): Directory {
+    const d = dirs[folder]();
+    if (create && !d.exists) d.create({ intermediates: true, idempotent: true });
+    return d;
+  }
+
+  const file = (folder: PhotoFolder, id: string, create = false): File =>
+    new File(dir(folder, create), `${id}${EXT}`);
+
+  return {
+    exists: (folder, id) => file(folder, id).exists,
+    uri: (folder, id) => file(folder, id).uri,
+    write: (folder, id, bytes) => {
+      const f = file(folder, id, true);
+      if (!f.exists) f.create();
+      f.writeSync(bytes);
+    },
+    read: (folder, id) => file(folder, id).bytesSync(),
+    move: (from, to, id) => {
+      const target = file(to, id, true);
+      if (target.exists) target.delete();
+      file(from, id).moveSync(target);
+    },
+    remove: (folder, id) => {
+      const f = file(folder, id);
+      if (f.exists) f.delete();
+    },
+    list: (folder) => {
+      const d = dir(folder, false);
+      if (!d.exists) return [];
+      return d
+        .list()
+        .filter((i): i is File => i instanceof File && i.name.endsWith(EXT))
+        .map((f) => f.name.slice(0, -EXT.length));
+    },
+    removeAll: () => {
+      for (const folder of Object.keys(dirs) as PhotoFolder[]) {
+        const d = dir(folder, false);
+        if (d.exists) d.delete();
+      }
+    },
+  };
+}

@@ -399,25 +399,25 @@ git add apps/mobile && git commit -m "feat(mobile): measurement sessions replace
   - Files are named `<id>.jpg`. Folders are created lazily. Only the sync, non-async File API is used, so that `move` followed by a DB transaction runs in one JS tick (sweep cannot interleave).
 - `sweepPhotoFiles` deletes `own` files not in `liveOwnIds`, and `shared` files not in `liveSharedIds`. It **never** touches `staging`.
 
-- [ ] **Step 1: Write the failing tests** (using an in-memory `PhotoFs` fake defined in `test/helpers/photo-fs.ts`, which later tasks reuse)
+- [x] **Step 1: Write the failing tests** (using an in-memory `PhotoFs` fake defined in `test/helpers/photo-fs.ts`, which later tasks reuse)
 
 - `sweep deletes own files without a live row and keeps the rest`
 - `sweep deletes cached files of photos no longer visible`
 - `sweep ignores the staging folder` (Review Focus 3)
 
-- [ ] **Step 2: Run them and confirm they fail**
+- [x] **Step 2: Run them and confirm they fail**
 
 Run: `cd apps/mobile && pnpm vitest run test/photo-files.test.ts`
 Expected: FAIL
 
-- [ ] **Step 3: Implement `sweepPhotoFiles`, the fake and `createNativePhotoFs`**
+- [x] **Step 3: Implement `sweepPhotoFiles`, the fake and `createNativePhotoFs`**
 
-- [ ] **Step 4: Run the tests and confirm they pass**
+- [x] **Step 4: Run the tests and confirm they pass**
 
 Run: the same command as Step 2
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/mobile && git commit -m "feat(mobile): photo file storage and sweep"
