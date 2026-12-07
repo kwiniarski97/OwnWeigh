@@ -979,12 +979,12 @@ git add apps/mobile && git commit -m "feat(mobile): export measurement sessions 
 git commit -am "docs: progress photos in spec, README and product notes"
 ```
 
-- [ ] **Step 2: Run the full checks**
+- [x] **Step 2: Run the full checks**
 
 Run: `pnpm lint && pnpm typecheck && pnpm test && node scripts/check-privacy.mjs`
 Expected: all PASS
 
-- [ ] **Step 3: Build the release APK and audit it**
+- [x] **Step 3: Build the release APK and audit it**
 
 Run: `cd apps/mobile && pnpm build:apk && ./scripts/audit-apk.sh android/app/build/outputs/apk/release/app-release.apk` (use whatever argument form the script expects)
 Expected: the audit passes (allow-list as changed in Task 10: `CAMERA` added), and `aapt dump permissions` shows `CAMERA` but no `READ_MEDIA_*` or `RECORD_AUDIO`. **If the build needs any other new permission, stop and ask the owner.**
