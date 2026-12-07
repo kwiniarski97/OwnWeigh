@@ -133,7 +133,6 @@ export function PhotoPicker({
                   key={key}
                   testID={`photo-pose-${photo.id}-${key}`}
                   selected={photo.pose === pose}
-                  showSelectedCheck={false}
                   compact
                   onPress={() => setPose(photo.id, pose)}
                 >
