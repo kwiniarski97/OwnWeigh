@@ -115,10 +115,10 @@ Items marked **(builder's call)** are left to whoever implements. Everything els
 3. **Verify on a device** that the EXIF rotation is applied to the pixels before the metadata is lost, so portrait photos aren't saved sideways. If the manipulator doesn't do it, rotate explicitly using the orientation the picker reports.
 4. Write the result to the photo's private file (§5.2) and delete the picker's and manipulator's temporary files right away.
 
-**Permissions:** the app must not gain the `CAMERA`, `READ_MEDIA_*` or storage permissions.
-- Configure the picker plugin with no camera or media-library permissions, and list those permissions in `blockedPermissions`.
-- The audit allow-list in `scripts/audit-apk.sh` stays unchanged, and the release APK audit must pass.
-- **Risk:** if `launchCameraAsync` refuses to open the system camera without the `CAMERA` permission, stop and ask the owner before adding it.
+**Permissions:** the app must not gain the `READ_MEDIA_*` or storage permissions.
+- **Changed 2026-12-07 (owner decision):** `expo-image-picker`'s `launchCameraAsync` refuses to open the system camera unless `CAMERA` is granted, so the app declares `CAMERA` and asks for it the first time the user picks the camera. The app never uses the camera itself; the photo is still taken by the system camera app. `android.permission.CAMERA` is in the audit allow-list.
+- Configure the picker plugin with no microphone or media-library permissions, and list `RECORD_AUDIO` and `READ_MEDIA_*` in `blockedPermissions`.
+- The release APK audit must pass.
 
 ### 5.2 Files
 

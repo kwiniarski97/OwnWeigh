@@ -46,6 +46,7 @@ describe('app config', () => {
       const { config } = buildProps(v);
       expect([...(config.android?.permissions ?? [])].sort()).toEqual(
         [
+          'CAMERA',
           'INTERNET',
           'POST_NOTIFICATIONS',
           'RECEIVE_BOOT_COMPLETED',
@@ -99,6 +100,31 @@ describe('app config', () => {
       'me.everything.badger.permission.BADGE_COUNT_WRITE',
     ];
     expect(blocked).toEqual(expect.arrayContaining(expected));
+  });
+
+  // Owner decision 2026-12-07: expo-image-picker's launchCameraAsync requires CAMERA to be granted, so the app asks for it.
+  it('blocks microphone and media permissions, not the camera', () => {
+    for (const v of ['development', 'production'] as const) {
+      const blocked = buildConfig(v).android?.blockedPermissions;
+      expect(blocked).not.toContain('android.permission.CAMERA');
+      expect(blocked).toEqual(
+        expect.arrayContaining([
+          'android.permission.RECORD_AUDIO',
+          'android.permission.READ_MEDIA_IMAGES',
+          'android.permission.READ_MEDIA_VIDEO',
+          'android.permission.READ_MEDIA_VISUAL_USER_SELECTED',
+        ]),
+      );
+    }
+  });
+
+  it('registers expo-image-picker with microphone and photos permissions disabled', () => {
+    for (const v of ['development', 'production'] as const) {
+      expect(buildConfig(v).plugins).toContainEqual([
+        'expo-image-picker',
+        { microphonePermission: false, photosPermission: false },
+      ]);
+    }
   });
 
   it('version: defaults locally, follows OW_VERSION and OW_VERSION_CODE in CI', () => {

@@ -75,6 +75,9 @@ export function buildConfig(
       package: dev ? `${APP_ID}.dev` : APP_ID,
       ...(versionCode ? { versionCode } : {}),
       permissions: [
+        // Progress photos: expo-image-picker's launchCameraAsync refuses to open the system camera unless CAMERA is granted
+        // (owner decision 2026-12-07). The app never uses the camera itself.
+        'CAMERA',
         'INTERNET',
         'POST_NOTIFICATIONS',
         'RECEIVE_BOOT_COMPLETED',
@@ -85,6 +88,11 @@ export function buildConfig(
         'com.google.android.gms.permission.AD_ID',
         'android.permission.READ_EXTERNAL_STORAGE',
         'android.permission.WRITE_EXTERNAL_STORAGE',
+        // Photos come from the system camera app or the Android photo picker; neither needs media access or the microphone.
+        'android.permission.RECORD_AUDIO',
+        'android.permission.READ_MEDIA_IMAGES',
+        'android.permission.READ_MEDIA_VIDEO',
+        'android.permission.READ_MEDIA_VISUAL_USER_SELECTED',
         // The overlay permission is only useful for the dev menu.
         ...(dev ? [] : ['android.permission.SYSTEM_ALERT_WINDOW']),
         // Production only: permissions merged in from libraries whose features the app does not use.
@@ -99,6 +107,7 @@ export function buildConfig(
       // Local notifications only: no push token, no Firebase file, no icon or sound assets needed.
       'expo-notifications',
       '@react-native-community/datetimepicker',
+      ['expo-image-picker', { microphonePermission: false, photosPermission: false }],
       ['expo-build-properties', { android: { usesCleartextTraffic: dev } }],
       './plugins/withExactAlarmLegacy.js',
       './plugins/withNoBackup.js',

@@ -67,7 +67,7 @@ pkg="$("$aapt2" dump packagename "$apk")" || { echo "aapt2 packagename failed" >
 perms_raw="$("$aapt2" dump permissions "$apk")" || { echo "aapt2 permissions failed" >&2; exit 2; }
 perms="$(sed -n "s/^uses-permission[^:]*: name='\([^']*\)'.*/\1/p" <<<"$perms_raw")"
 grep -qx 'android.permission.INTERNET' <<<"$perms" || { echo "permission list does not contain INTERNET: aapt2 output not understood" >&2; exit 2; }
-allowed=" android.permission.INTERNET android.permission.POST_NOTIFICATIONS android.permission.RECEIVE_BOOT_COMPLETED android.permission.VIBRATE android.permission.USE_EXACT_ALARM android.permission.SCHEDULE_EXACT_ALARM android.permission.ACCESS_NETWORK_STATE $pkg.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION "
+allowed=" android.permission.CAMERA android.permission.INTERNET android.permission.POST_NOTIFICATIONS android.permission.RECEIVE_BOOT_COMPLETED android.permission.VIBRATE android.permission.USE_EXACT_ALARM android.permission.SCHEDULE_EXACT_ALARM android.permission.ACCESS_NETWORK_STATE $pkg.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION "
 while read -r perm; do
   [ -n "$perm" ] || continue
   case "$allowed" in

@@ -15,7 +15,7 @@
 - All global constraints of `docs/superpowers/plans/2026-12-06-weight-record-mvp.md` still apply (no telemetry, strict TS, camelCase wire / snake_case columns, epoch ms, UUIDv7, deletes win, logs never carry health data, tokens or **image bytes**).
 - All UI text goes through i18n (Polish first): every new string goes in `apps/mobile/src/i18n/pl.json`. ESLint `i18next/no-literal-string` must pass.
 - No new third-party services or SDKs. Only `expo-image-picker` and `expo-image-manipulator` are added. `scripts/check-privacy.mjs` must still pass.
-- The app must not gain `CAMERA`, `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`, `READ_MEDIA_VISUAL_USER_SELECTED` or storage permissions. The allow-list in `apps/mobile/scripts/audit-apk.sh` stays unchanged. **If the system camera won't open without `CAMERA`, stop and ask the owner.**
+- The app must not gain `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`, `READ_MEDIA_VISUAL_USER_SELECTED` or storage permissions. **Changed in Task 10 (owner decision 2026-12-07):** `expo-image-picker`'s `launchCameraAsync` requires `CAMERA` to be granted, so the app declares `CAMERA` and `android.permission.CAMERA` is in the allow-list in `apps/mobile/scripts/audit-apk.sh`. Any other allow-list change: stop and ask the owner.
 - Photo files on the phone: only in app-private `Paths.document` / `Paths.cache`. Never the gallery, MediaStore or external storage.
 - Re-encode: longest side ≤ 2000 px (never upscale), JPEG quality 0.85, no EXIF.
 - Server: `PHOTO_MAX_BYTES` default `10485760` (10 MiB). JPEG check: first bytes `FF D8 FF`, last bytes `FF D9`.
@@ -586,10 +586,10 @@ git commit -am "feat(mobile): sign-out purges photo files"
   - **Encode:** `ImageManipulator.manipulate(uri).resize(size).renderAsync()`, then `saveAsync({ format: SaveFormat.JPEG, compress: JPEG_QUALITY })`.
   - Temp files are deleted in a `finally`, even on failure.
 - `app.config.ts`:
-  - Plugin `['expo-image-picker', { cameraPermission: false, microphonePermission: false, photosPermission: false }]`.
-  - `blockedPermissions` gains `android.permission.CAMERA`, `android.permission.RECORD_AUDIO`, `android.permission.READ_MEDIA_IMAGES`, `android.permission.READ_MEDIA_VIDEO` and `android.permission.READ_MEDIA_VISUAL_USER_SELECTED`.
+  - Plugin `['expo-image-picker', { microphonePermission: false, photosPermission: false }]`. (Owner decision 2026-12-07: `CAMERA` is declared in `permissions` and allowed in `audit-apk.sh`, because `launchCameraAsync` refuses to open without it.)
+  - `blockedPermissions` gains `android.permission.RECORD_AUDIO`, `android.permission.READ_MEDIA_IMAGES`, `android.permission.READ_MEDIA_VIDEO` and `android.permission.READ_MEDIA_VISUAL_USER_SELECTED`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 it('fitWithin keeps ratio, never upscales, never returns 0', () => {
@@ -603,26 +603,26 @@ it('fitWithin keeps ratio, never upscales, never returns 0', () => {
 - `capturePhotos writes each encoded image to staging and deletes temp files`
 - `capturePhotos returns [] when the picker is cancelled`
 - `capturePhotos deletes temp files when encoding fails, and rethrows`
-- `app-config`: `blocks camera, microphone and media permissions` and `registers expo-image-picker with permissions disabled`
+- `app-config`: `blocks microphone and media permissions, not the camera` and `registers expo-image-picker with microphone and photos permissions disabled`
 
-- [ ] **Step 2: Run them and confirm they fail**
+- [x] **Step 2: Run them and confirm they fail**
 
 Run: `cd apps/mobile && pnpm vitest run test/capture.test.ts test/app-config.test.ts`
 Expected: FAIL
 
-- [ ] **Step 3: Install the modules and implement**
+- [x] **Step 3: Install the modules and implement**
 
 Then run `node scripts/check-privacy.mjs` from the repo root and expect it to pass.
 
-- [ ] **Step 4: Run the tests and confirm they pass**
+- [x] **Step 4: Run the tests and confirm they pass**
 
 Run: the same command as Step 2
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
-git add apps/mobile pnpm-lock.yaml && git commit -m "feat(mobile): photo capture and re-encode without camera or media permissions"
+git add apps/mobile pnpm-lock.yaml && git commit -m "feat(mobile): photo capture and re-encode; camera permission, no media permissions"
 ```
 
 ---
@@ -987,7 +987,7 @@ Expected: all PASS
 - [ ] **Step 3: Build the release APK and audit it**
 
 Run: `cd apps/mobile && pnpm build:apk && ./scripts/audit-apk.sh android/app/build/outputs/apk/release/app-release.apk` (use whatever argument form the script expects)
-Expected: the audit passes with the allow-list unchanged, and `aapt dump permissions` shows no `CAMERA` / `READ_MEDIA_*`. **If the build needs `CAMERA` for the camera to open, stop and ask the owner.**
+Expected: the audit passes (allow-list as changed in Task 10: `CAMERA` added), and `aapt dump permissions` shows `CAMERA` but no `READ_MEDIA_*` or `RECORD_AUDIO`. **If the build needs any other new permission, stop and ask the owner.**
 
 - [ ] **Step 4: Manual device check** (dev server from `docker-compose.dev.yml`, two accounts)
 
