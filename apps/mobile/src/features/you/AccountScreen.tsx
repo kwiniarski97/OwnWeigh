@@ -90,6 +90,14 @@ export function AccountScreen() {
         <Button mode="text" onPress={() => void trySignOut(false)} disabled={busy}>
           {t('you.account.changeServer')}
         </Button>
+        <Button
+          mode="text"
+          onPress={() => router.push('/you/delete-account')}
+          disabled={busy}
+          textColor={theme.colors.error}
+        >
+          {t('you.account.delete')}
+        </Button>
         {devCounts ? (
           <View style={{ gap: 2 }}>
             <Text variant="labelLarge">{t('you.account.devCounts')}</Text>

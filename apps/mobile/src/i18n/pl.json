@@ -382,7 +382,18 @@
       "version": "Wersja {{version}}",
       "appId": "Identyfikator aplikacji: {{id}}",
       "devCounts": "Lokalne wiersze według właściciela (dev)",
-      "devCountsRow": "{{owner}}: {{count}}"
+      "devCountsRow": "{{owner}}: {{count}}",
+      "delete": "Usuń konto i wszystkie dane"
+    },
+    "delete": {
+      "title": "Usuń konto i wszystkie dane",
+      "explain": "Usunięte zostaną: wszystkie Twoje wpisy na tym serwerze, całe udostępnianie w obu kierunkach, Twoje konto na tym serwerze oraz dane zapisane na tym telefonie. Tego nie można cofnąć. Konto u dostawcy logowania (SSO) pozostaje nietknięte. Po ponownym zalogowaniu zaczniesz z pustym kontem.",
+      "exportFirst": "Najpierw wyeksportuj dane",
+      "confirmWord": "USUŃ",
+      "typeLabel": "Aby potwierdzić, wpisz: {{word}}",
+      "confirm": "Usuń konto i dane",
+      "offline": "Brak połączenia z serwerem. Nic nie zostało usunięte. Połącz się i spróbuj ponownie.",
+      "failed": "Nie udało się usunąć konta. Spróbuj ponownie."
     },
     "language": {
       "title": "Język",
