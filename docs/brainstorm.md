@@ -240,3 +240,8 @@ If `./data` is ever root-owned again: `docker run --rm -v ./data:/data:Z node:24
   - Every timestamp keeps its epoch milliseconds and gets an ISO twin column (`createdAtIso` etc.). Internal sync columns are left out.
   - CSVs are UTF-8 with a BOM, CRLF line endings and RFC 4180 quoting. Text that starts with `=`, `+`, `-`, `@`, a tab or a CR gets a leading `'`, so a spreadsheet won't run it as a formula; numbers are left as they are.
   - The file goes to the app's cache and opens the Android share sheet. Earlier export files are deleted at the next export, not right after sharing, because the receiving app may still be reading.
+- **2026-12-07:** Delete account (Task 36) is done. Claude's calls:
+  - Ty → Serwer i konto has a red "Usuń konto i wszystkie dane" entry. The next screen lists what goes (your records and sharing on this server, your account there, this phone's data), says the SSO account stays, and links to Eksport first.
+  - The button works only after typing "USUŃ" (spaces and letter case ignored).
+  - The server is asked first; the phone is wiped only after it confirms. Offline, nothing is deleted and the screen says so.
+- **2026-12-07:** Phase 5 (Tasks 22–36) is done, ahead of the whole-branch review.
