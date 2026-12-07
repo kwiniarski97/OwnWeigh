@@ -7,7 +7,7 @@ import { SyncStatusChip } from '../../ui/SyncStatusChip';
 
 type Row = { key: string; icon: string; href: string | null; hint?: string };
 
-/** The "Ty" tab: a list of places. Sharing and export are shown but not available yet. */
+/** The "Ty" tab: a list of places. Export is shown but not available yet. */
 export function YouScreen() {
   const { t } = useTranslation();
   const theme = useAppTheme();
@@ -22,7 +22,7 @@ export function YouScreen() {
       hint: 'measurementTypesHint',
     },
     { key: 'reminders', icon: 'bell-outline', href: '/you/reminders' },
-    { key: 'sharing', icon: 'account-multiple-outline', href: null },
+    { key: 'sharing', icon: 'account-multiple-outline', href: '/you/sharing' },
     { key: 'export', icon: 'export-variant', href: null },
     { key: 'account', icon: 'server', href: '/you/account' },
     { key: 'language', icon: 'translate', href: '/you/language' },

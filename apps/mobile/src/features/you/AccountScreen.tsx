@@ -5,6 +5,8 @@ import * as Application from 'expo-application';
 import { Redirect, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '../../auth/session';
+import { isDevBuild } from '../../config';
+import { countLiveRowsByOwner } from '../sharing/share-flow';
 import { pendingCount, rejectedCount } from '../../db/repo';
 import { useAppTheme } from '../../theme/theme';
 import { SyncStatusChip } from '../../ui/SyncStatusChip';
@@ -86,6 +88,16 @@ export function AccountScreen() {
         <Button mode="text" onPress={() => void trySignOut(false)} disabled={busy}>
           {t('you.account.changeServer')}
         </Button>
+        {isDevBuild() && db ? (
+          <View style={{ gap: 2 }}>
+            <Text variant="labelLarge">{t('you.account.devCounts')}</Text>
+            {countLiveRowsByOwner(db).map((r) => (
+              <Text key={r.ownerId} variant="bodySmall">
+                {t('you.account.devCountsRow', { owner: r.ownerId, count: r.rows })}
+              </Text>
+            ))}
+          </View>
+        ) : null}
         <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
           {t('you.account.version', { version: Application.nativeApplicationVersion ?? '?' })}
         </Text>

@@ -1,0 +1,208 @@
+import { useCallback, useEffect, useState } from 'react';
+import { ScrollView, View } from 'react-native';
+import { Button, Dialog, Divider, List, Portal, Text } from 'react-native-paper';
+import { Redirect } from 'expo-router';
+import type { ShareDto } from '@wr/shared';
+import { useTranslation } from 'react-i18next';
+import { useSession } from '../../auth/session';
+import { useSyncStatus } from '../../sync/status';
+import { useAppTheme } from '../../theme/theme';
+import { AddShareDialog } from './AddShareDialog';
+import { EditShareDialog } from './EditShareDialog';
+import { toFailure } from './share-flow';
+
+export function SharingScreen() {
+  const { t } = useTranslation();
+  const theme = useAppTheme();
+  const { account, api, engine, appTooOld } = useSession();
+  const status = useSyncStatus();
+  const [outgoing, setOutgoing] = useState<ShareDto[] | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<ShareDto | null>(null);
+  const [revoking, setRevoking] = useState<ShareDto | null>(null);
+  const [revokeError, setRevokeError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const offline = !api || !engine || appTooOld || status.state === 'offline';
+
+  const load = useCallback(async () => {
+    if (!api) return;
+    setLoadFailed(false);
+    try {
+      const r = await api.listShares();
+      setOutgoing(r.outgoing);
+    } catch {
+      setLoadFailed(true);
+    }
+  }, [api]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  if (!account) return <Redirect href="/onboarding/server" />;
+
+  /** After any successful change: refresh the list and push the new visibility through a sync. */
+  async function changed() {
+    setAdding(false);
+    setEditing(null);
+    setRevoking(null);
+    await load();
+    if (engine && !appTooOld) await engine.syncNow();
+  }
+
+  async function revoke() {
+    if (!api || !revoking) return;
+    setBusy(true);
+    setRevokeError(null);
+    try {
+      await api.revokeShare(revoking.id);
+      await changed();
+    } catch (e) {
+      try {
+        const f = toFailure(e);
+        setRevokeError(f.code === 'offline' ? t('sharing.needsConnection') : t(`errors.${f.code}`));
+      } catch {
+        setRevokeError(t('errors.INTERNAL'));
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const muted = { color: theme.colors.onSurfaceVariant };
+  const catLine = (cats: readonly string[]) =>
+    cats.map((c) => t(`sharing.categories.${c}`)).join(', ');
+
+  return (
+    <>
+      <ScrollView
+        style={{ backgroundColor: theme.colors.background }}
+        contentContainerStyle={{ paddingTop: 64, paddingBottom: 32 }}
+      >
+        <View style={{ paddingHorizontal: 24, gap: 8, marginBottom: 12 }}>
+          <Text variant="headlineSmall">{t('sharing.title')}</Text>
+          <Text variant="bodyMedium" style={muted}>
+            {t('sharing.intro')}
+          </Text>
+          {offline ? (
+            <Text variant="bodyMedium" style={{ color: theme.colors.error }}>
+              {t('sharing.needsConnection')}
+            </Text>
+          ) : null}
+        </View>
+
+        <List.Subheader>{t('sharing.outgoing')}</List.Subheader>
+        {loadFailed ? (
+          <View style={{ paddingHorizontal: 24, alignItems: 'flex-start' }}>
+            <Text variant="bodyMedium" style={muted}>
+              {t('sharing.loadFailed')}
+            </Text>
+            <Button onPress={() => void load()}>{t('sharing.retry')}</Button>
+          </View>
+        ) : outgoing && outgoing.length === 0 ? (
+          <Text variant="bodyMedium" style={[muted, { paddingHorizontal: 24 }]}>
+            {t('sharing.outgoingEmpty')}
+          </Text>
+        ) : (
+          (outgoing ?? []).map((s, i) => (
+            <View key={s.id}>
+              {i > 0 ? <Divider /> : null}
+              <List.Item
+                title={s.recipientDisplayName}
+                description={catLine(s.categories)}
+                descriptionNumberOfLines={3}
+                right={() => (
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <Button compact disabled={offline} onPress={() => setEditing(s)}>
+                      {t('sharing.edit')}
+                    </Button>
+                    <Button
+                      compact
+                      disabled={offline}
+                      textColor={theme.colors.error}
+                      onPress={() => {
+                        setRevokeError(null);
+                        setRevoking(s);
+                      }}
+                    >
+                      {t('sharing.revoke')}
+                    </Button>
+                  </View>
+                )}
+              />
+            </View>
+          ))
+        )}
+        <View style={{ paddingHorizontal: 24, paddingTop: 8, alignItems: 'flex-start' }}>
+          <Button
+            mode="contained-tonal"
+            icon="plus"
+            disabled={offline}
+            onPress={() => setAdding(true)}
+          >
+            {t('sharing.add')}
+          </Button>
+        </View>
+
+        <List.Subheader style={{ marginTop: 16 }}>{t('sharing.incoming')}</List.Subheader>
+        {status.visibility.length === 0 ? (
+          <Text variant="bodyMedium" style={[muted, { paddingHorizontal: 24 }]}>
+            {t('sharing.incomingEmpty')}
+          </Text>
+        ) : (
+          status.visibility.map((v, i) => (
+            <View key={v.ownerId}>
+              {i > 0 ? <Divider /> : null}
+              <List.Item
+                title={v.displayName}
+                description={catLine(v.categories)}
+                descriptionNumberOfLines={3}
+              />
+            </View>
+          ))
+        )}
+      </ScrollView>
+      <Portal>
+        <AddShareDialog
+          visible={adding}
+          api={api}
+          disabled={offline}
+          onDismiss={() => setAdding(false)}
+          onAdded={() => void changed()}
+        />
+        <EditShareDialog
+          share={editing}
+          api={api}
+          disabled={offline}
+          onDismiss={() => setEditing(null)}
+          onSaved={() => void changed()}
+        />
+        <Dialog visible={revoking !== null} onDismiss={() => setRevoking(null)}>
+          <Dialog.Title>{t('sharing.revokeTitle')}</Dialog.Title>
+          <Dialog.Content>
+            <Text variant="bodyMedium">
+              {t('sharing.revokeBody', { name: revoking?.recipientDisplayName ?? '' })}
+            </Text>
+            {revokeError ? (
+              <Text variant="bodyMedium" style={{ color: theme.colors.error, marginTop: 8 }}>
+                {revokeError}
+              </Text>
+            ) : null}
+          </Dialog.Content>
+          <Dialog.Actions>
+            <Button onPress={() => setRevoking(null)}>{t('common.cancel')}</Button>
+            <Button
+              onPress={() => void revoke()}
+              disabled={busy || offline}
+              textColor={theme.colors.error}
+            >
+              {t('sharing.revoke')}
+            </Button>
+          </Dialog.Actions>
+        </Dialog>
+      </Portal>
+    </>
+  );
+}

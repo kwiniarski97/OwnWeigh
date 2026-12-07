@@ -373,14 +373,43 @@
       "sync": "Synchronizacja",
       "changeServer": "Zmień serwer",
       "version": "Wersja {{version}}",
-      "appId": "Identyfikator aplikacji: {{id}}"
+      "appId": "Identyfikator aplikacji: {{id}}",
+      "devCounts": "Lokalne wiersze według właściciela (dev)",
+      "devCountsRow": "{{owner}}: {{count}}"
     },
     "language": {
       "title": "Język",
       "polish": "Polski"
     }
   },
-  "sharing": {},
+  "sharing": {
+    "title": "Udostępnianie",
+    "intro": "Udostępniasz dane tylko do podglądu. Osoba, której je pokażesz, niczego nie zmieni i nie dostanie od Ciebie przypomnień.",
+    "needsConnection": "Udostępnianie wymaga połączenia z serwerem. Połącz się i spróbuj ponownie.",
+    "outgoing": "Udostępniasz",
+    "outgoingEmpty": "Nikomu nic nie udostępniasz.",
+    "incoming": "Udostępniają Tobie",
+    "incomingEmpty": "Nikt jeszcze nic Ci nie udostępnia.",
+    "add": "Udostępnij osobie",
+    "edit": "Zmień zakres",
+    "revoke": "Przestań udostępniać",
+    "categories": {
+      "weight": "Waga i profil",
+      "measurements": "Pomiary",
+      "medication": "Leki i zastrzyki",
+      "notes": "Notatki, samopoczucie i skutki uboczne"
+    },
+    "categoriesHint": "Wybierz, co ma być widoczne. Waga obejmuje cały profil: wzrost, wagę startową i cel.",
+    "categoriesRequired": "Wybierz co najmniej jeden zakres. Aby wycofać dostęp, użyj „Przestań udostępniać”.",
+    "emailLabel": "Adres e-mail osoby",
+    "addTitle": "Udostępnij dane",
+    "addConfirm": "Udostępnij",
+    "editTitle": "Zakres dla: {{name}}",
+    "revokeTitle": "Przestać udostępniać?",
+    "revokeBody": "{{name}} straci dostęp, a Twoje dane znikną z jej telefonu przy następnej synchronizacji.",
+    "loadFailed": "Nie udało się wczytać udostępnień.",
+    "retry": "Spróbuj ponownie"
+  },
   "sync": {
     "syncedAgo": "Zsynchronizowano {{when}}",
     "never": "Jeszcze nie zsynchronizowano",
