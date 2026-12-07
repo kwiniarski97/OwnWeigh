@@ -193,3 +193,31 @@ export function buildComparison(
   if (meSeries.length === 0 || otherSeries.length === 0) return null;
   return { startT, me: meSeries, other: otherSeries };
 }
+
+/** Neutral BMI reference lines drawn on the BMI chart. */
+export const BMI_REFERENCE_LINES = [18.5, 25, 30] as const;
+
+/** BMI = kg / m². Null when the height is not a positive finite number. */
+export function bmiOf(kg: number, heightCm: number): number | null {
+  if (!Number.isFinite(heightCm) || heightCm <= 0) return null;
+  const m = heightCm / 100;
+  return kg / (m * m);
+}
+
+/** Each weight as a BMI point, input order kept; empty for an invalid height. */
+export function bmiPoints(weights: Point[], heightCm: number): Point[] {
+  const out: Point[] = [];
+  for (const w of weights) {
+    const v = bmiOf(w.v, heightCm);
+    if (v === null) return [];
+    out.push({ t: w.t, v });
+  }
+  return out;
+}
+
+/** BMI of the newest weight with t <= now, or null. */
+export function latestBmi(weights: Point[], heightCm: number, now: number): number | null {
+  let newest: Point | null = null;
+  for (const w of weights) if (w.t <= now && (newest === null || w.t > newest.t)) newest = w;
+  return newest === null ? null : bmiOf(newest.v, heightCm);
+}

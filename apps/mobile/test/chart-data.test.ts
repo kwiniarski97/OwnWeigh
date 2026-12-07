@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BMI_REFERENCE_LINES,
+  bmiOf,
+  bmiPoints,
+  latestBmi,
   chooseMedication,
   comparisonPartner,
   buildComparison,
@@ -255,5 +259,58 @@ describe('buildComparison', () => {
     ).toBeNull();
     // start date in the future
     expect(buildComparison({ ...me, startDate: '2026-03-01' }, other, null, now, 'kg')).toBeNull();
+  });
+});
+
+describe('bmiOf', () => {
+  it('computes kg / m²', () => {
+    expect(bmiOf(80, 180)).toBeCloseTo(24.69, 2);
+    expect(bmiOf(70, 175)).toBeCloseTo(22.86, 2);
+  });
+  it('is null for an invalid height', () => {
+    expect(bmiOf(80, 0)).toBeNull();
+    expect(bmiOf(80, -1)).toBeNull();
+    expect(bmiOf(80, NaN)).toBeNull();
+  });
+});
+
+describe('bmiPoints', () => {
+  it('maps every weight and keeps the input order', () => {
+    const r = bmiPoints(
+      [
+        { t: 2, v: 90 },
+        { t: 1, v: 81 },
+      ],
+      180,
+    );
+    expect(r.map((p) => p.t)).toEqual([2, 1]);
+    expect(r[0].v).toBeCloseTo(27.78, 2);
+    expect(r[1].v).toBeCloseTo(25, 2);
+  });
+  it('is empty for no weights or an invalid height', () => {
+    expect(bmiPoints([], 180)).toEqual([]);
+    expect(bmiPoints([{ t: 1, v: 80 }], 0)).toEqual([]);
+  });
+});
+
+describe('latestBmi', () => {
+  const w = [
+    { t: 1, v: 90 },
+    { t: 3, v: 81 },
+    { t: 5, v: 70 },
+  ];
+  it('uses the newest weight not after now', () => {
+    expect(latestBmi(w, 180, 4)).toBeCloseTo(25, 2);
+  });
+  it('is null when nothing qualifies', () => {
+    expect(latestBmi(w, 180, 0)).toBeNull();
+    expect(latestBmi([], 180, 4)).toBeNull();
+    expect(latestBmi(w, 0, 4)).toBeNull();
+  });
+});
+
+describe('BMI_REFERENCE_LINES', () => {
+  it('are 18.5, 25 and 30', () => {
+    expect([...BMI_REFERENCE_LINES]).toEqual([18.5, 25, 30]);
   });
 });
