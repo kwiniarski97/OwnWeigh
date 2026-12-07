@@ -17,20 +17,31 @@ command -v unzip >/dev/null || { echo "unzip is required" >&2; exit 2; }
 fail=0
 bad() { echo "FAIL: $*"; fail=1; }
 
-# 1. Banned classes. The dex string table stores class names as Lcom/google/firebase/...;, so look for both forms.
-banned=(com.google.firebase io.sentry Lexpo/modules/updates/ com.google.android.gms.ads clients3.google.com)
+# 1. Banned SDKs: fail on classes DEFINED in any classes*.dex (dexdump "Class descriptor" lines), not on mere
+# references, because expo-notifications keeps dangling type references to the Firebase classes it was built against.
+dexdump="$bt/dexdump"
+[ -x "$dexdump" ] || { echo "dexdump not found in $bt: install Android SDK build-tools" >&2; exit 2; }
+banned_classes=(Lcom/google/firebase/ Lio/sentry/ Lexpo/modules/updates/ Lcom/google/android/gms/ads/)
+banned_strings=(clients3.google.com)
 dexes="$(unzip -Z1 "$apk" | grep -E '^classes[0-9]*\.dex$')"
 [ -n "$dexes" ] || bad "no classes*.dex found in the APK"
-tmp="$(mktemp)"; trap 'rm -f "$tmp"' EXIT
+tmp="$(mktemp)"; descriptors="$(mktemp)"; trap 'rm -f "$tmp" "$descriptors"' EXIT
 for dex in $dexes; do
   # Extract first: piping into grep -q makes unzip die of SIGPIPE, which pipefail turns into a false "not found".
   unzip -p "$apk" "$dex" > "$tmp"
-  for name in "${banned[@]}"; do
-    slash="${name//./\/}"
-    if grep -a -q -F -e "$name" -e "$slash" "$tmp"; then
-      bad "$dex contains $name"
+  "$dexdump" "$tmp" > "$descriptors" 2>/dev/null || { echo "dexdump failed on $dex" >&2; exit 2; }
+  grep "Class descriptor" "$descriptors" > "$descriptors.cls" || true
+  for name in "${banned_classes[@]}"; do
+    if grep -q -F "'$name" "$descriptors.cls"; then
+      bad "$dex defines classes under ${name%/}"
     fi
   done
+  for name in "${banned_strings[@]}"; do
+    if grep -a -q -F "$name" "$tmp"; then
+      bad "$dex contains the string $name"
+    fi
+  done
+  rm -f "$descriptors.cls"
 done
 
 # 2. Cleartext traffic.
