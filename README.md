@@ -101,3 +101,43 @@ Checks: `pnpm typecheck && pnpm lint && pnpm test`.
 > ⚠️ **The app id** (`pl.ownweigh.app`, set in `apps/mobile/app.config.ts`) must not change once a release APK with real data is installed. Android treats a new id as a new app, and local data and reminders stay with the old one.
 
 The development variant (`APP_VARIANT=development`, the default) uses the id `<appId>.dev` and allows plain HTTP. The production variant (`APP_VARIANT=production`) requires HTTPS.
+
+## Building and installing
+
+Needs the Android SDK (`ANDROID_HOME`, with build-tools and `apksigner`), a JDK and `adb`.
+
+### 1. Make a keystore (once, outside the repo)
+
+```sh
+keytool -genkeypair -v -storetype PKCS12 -keystore ~/ownweigh-release.keystore \
+  -alias ownweigh -keyalg RSA -keysize 4096 -validity 36500
+```
+
+Keep it somewhere that is not a git checkout. `*.keystore` and `*.jks` are gitignored as a safety net only.
+
+> **Back up the keystore file and its password** (for example in a password manager). Android only accepts an update signed with the same key. If you lose it, the only way forward is to uninstall the app, which **wipes the local data** on the phone.
+
+### 2. Tell Gradle where it is
+
+Add four keys to `~/.gradle/gradle.properties` (not to the repo), then `chmod 600 ~/.gradle/gradle.properties`:
+
+```properties
+OW_KEYSTORE_PATH=/absolute/path/to/ownweigh-release.keystore
+OW_KEYSTORE_PASSWORD=...
+OW_KEY_ALIAS=ownweigh
+OW_KEY_PASSWORD=...
+```
+
+Environment variables with the same names work too. Debug builds and the development variant need none of them. A release build with a missing key fails with a message listing the missing names.
+
+### 3. Build, audit, install
+
+```sh
+pnpm --filter mobile build:apk
+apps/mobile/scripts/audit-apk.sh apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+adb install -r apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+```
+
+`build:apk` regenerates the gitignored `apps/mobile/android` from scratch (`expo prebuild --clean`) in the production variant. The audit must print `AUDIT OK`: it fails on Firebase, Sentry, Expo Updates or ad classes, cleartext traffic, or any permission outside the allow-list.
+
+The production build refuses `http://` server URLs, so point it at an HTTPS server (your real one, or a dev server behind Caddy with internal TLS).

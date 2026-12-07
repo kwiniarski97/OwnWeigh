@@ -44,6 +44,8 @@ export function buildConfig(variant: Variant): ExpoConfig {
       ['expo-build-properties', { android: { usesCleartextTraffic: dev } }],
       './plugins/withExactAlarmLegacy.js',
       './plugins/withNoBackup.js',
+      // Release signing keys come from ~/.gradle/gradle.properties or the environment; only the production variant needs them.
+      ...(dev ? [] : ['./plugins/withReleaseSigning.js']),
       // Rubik is embedded at build time (copied to android assets/fonts); never fetched at runtime.
       [
         'expo-font',
