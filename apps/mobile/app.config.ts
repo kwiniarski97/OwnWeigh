@@ -69,7 +69,14 @@ export function buildConfig(
     orientation: 'portrait',
     scheme: dev ? 'ownweigh-dev' : 'ownweigh',
     userInterfaceStyle: 'automatic',
+    icon: './assets/icons/icon.png',
     android: {
+      adaptiveIcon: {
+        foregroundImage: './assets/icons/adaptive-foreground.png',
+        monochromeImage: './assets/icons/adaptive-monochrome.png',
+        // The dev build gets a darker green so both installs are easy to tell apart on the home screen.
+        backgroundColor: dev ? '#14402B' : '#1F6B45',
+      },
       // Health data must never leave the phone: no Auto Backup to Google Drive (see plugins/withNoBackup.js).
       allowBackup: false,
       package: dev ? `${APP_ID}.dev` : APP_ID,
