@@ -33,9 +33,8 @@ export function createNativePhotoFs(accountKey: string): PhotoFs {
     },
     read: (folder, id) => file(folder, id).bytesSync(),
     move: (from, to, id) => {
-      const target = file(to, id, true);
-      if (target.exists) target.delete();
-      file(from, id).moveSync(target);
+      // overwrite instead of delete-first: a missing source must not cost the existing target.
+      file(from, id).moveSync(file(to, id, true), { overwrite: true });
     },
     remove: (folder, id) => {
       const f = file(folder, id);
