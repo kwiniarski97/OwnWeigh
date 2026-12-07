@@ -89,6 +89,23 @@ describe('PhotoThumb', () => {
     expect(onPress).not.toHaveBeenCalled();
   });
 
+  it('keeps onLongPress attached after re-blurring so releasing the finger does not fire onPress', () => {
+    mockBlur.on = true;
+    render(jest.fn());
+    press('photo-thumb-p1');
+    act(() => {
+      handler(byTestId('photo-thumb-p1'), 'onLongPress')?.();
+    });
+    expect(blurRadius()).toBe(20);
+    // Pressability only suppresses onPress on release when onLongPress is still set.
+    const again = handler(byTestId('photo-thumb-p1'), 'onLongPress');
+    expect(again).toBeDefined();
+    act(() => {
+      again?.();
+    });
+    expect(blurRadius()).toBe(20);
+  });
+
   it('shows plain image when blur is off', () => {
     mockBlur.on = false;
     const onPress = jest.fn();

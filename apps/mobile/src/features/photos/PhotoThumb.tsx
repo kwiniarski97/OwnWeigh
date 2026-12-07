@@ -60,8 +60,10 @@ export function PhotoThumb({
         if (blurred) setRevealed(true);
         else onPress?.();
       }}
-      // Long press hides a revealed photo again (only while blur is on).
-      onLongPress={blur && revealed ? () => setRevealed(false) : undefined}
+      // Long press hides a revealed photo again (only while blur is on). The handler must stay attached
+      // after it fires: Pressability only suppresses onPress on release if onLongPress is still set,
+      // otherwise the release counts as a tap and reveals the photo again.
+      onLongPress={blur ? () => setRevealed(false) : undefined}
       style={{
         ...box,
         borderRadius: 8,
