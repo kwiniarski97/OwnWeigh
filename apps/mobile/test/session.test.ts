@@ -12,7 +12,7 @@ const alice = newId();
 function makeDeps(db = makeTestDb()) {
   const calls: string[] = [];
   const deps: SignOutDeps = {
-    pendingCount: () => pendingCount(db),
+    pendingCount: () => pendingCount(db, alice),
     rejectedCount: () => rejectedCount(db),
     stopTriggers: () => void calls.push('stop'),
     disposeEngine: () => void calls.push('dispose'),
@@ -29,6 +29,19 @@ describe('signOut', () => {
   it('signOut refuses silently losing dirty rows', async () => {
     const { db, calls, deps } = makeDeps();
     insertOwn(db, 'weight_entries', { ownerId: alice, measuredAt: 1, weightKg: 90, note: null }, 1);
+    expect(await performSignOut(deps, { force: false })).toBe('has_pending');
+    expect(calls).toEqual([]);
+  });
+
+  it('signOut refuses while a photo file still waits to upload', async () => {
+    const { db, calls, deps } = makeDeps();
+    const rec = insertOwn(
+      db,
+      'photos',
+      { ownerId: alice, takenAt: 1, pose: null, sessionId: null, width: 10, height: 10 },
+      1,
+    );
+    markPushed(db, [{ id: rec.id, status: 'accepted', rev: 1 }], [rec]);
     expect(await performSignOut(deps, { force: false })).toBe('has_pending');
     expect(calls).toEqual([]);
   });
@@ -79,7 +92,7 @@ describe('signOut', () => {
       1,
     );
     markPushed(db, [{ id: rec.id, status: 'rejected', code: 'VALIDATION_FAILED' } as never], [rec]);
-    expect(pendingCount(db)).toBe(0);
+    expect(pendingCount(db, alice)).toBe(0);
     expect(await performSignOut(deps, { force: false })).toBe('has_pending');
     expect(calls).toEqual([]);
     expect(await performSignOut(deps, { force: true })).toBe('done');

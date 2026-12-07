@@ -80,7 +80,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
   const refresh = (state?: SyncState): void =>
     setStatus({
       ...(state === undefined ? {} : { state }),
-      pending: pendingCount(db),
+      pending: pendingCount(db, me),
       rejected: rejectedCount(db),
       lastSyncedAt: lastSynced(),
     });
@@ -88,7 +88,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
   setSyncStatus({
     state: 'idle',
     visibility: loadVisibility(db),
-    pending: pendingCount(db),
+    pending: pendingCount(db, me),
     rejected: rejectedCount(db),
     lastSyncedAt: lastSynced(),
   });

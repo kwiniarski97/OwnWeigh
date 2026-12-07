@@ -278,7 +278,7 @@ git add apps/server && git commit -m "feat(server): delete photo files with tomb
   - `rejectedCount` already covers `photos` through `ENTITIES`
   - `markAllOwnDirty(db, me)` additionally sets `fileState = 'pending'` on my live photos with `fileState = 'synced'`
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 - `photos round-trip without file_state` → `toSyncRecord('photos', row)` has no `fileState` key; `fromSyncRecord` of a photo has none either
 - `own photo insert is pending; incoming photo is remote; incoming update keeps file_state` (insertOwn, then `applyIncoming` of a newer version of a `synced` row → still `synced`)
@@ -286,21 +286,21 @@ git add apps/server && git commit -m "feat(server): delete photo files with tomb
 - `markAllOwnDirty re-queues my synced photos, not remote ones`
 - `db-migrate`: the migrations apply on an empty DB, and the tables `measurement_sessions` and `photos` exist
 
-- [ ] **Step 2: Run them and confirm they fail**
+- [x] **Step 2: Run them and confirm they fail**
 
 Run: `cd apps/mobile && pnpm vitest run test/db.test.ts test/db-roundtrip.test.ts test/db-migrate.test.ts`
 Expected: FAIL
 
-- [ ] **Step 3: Implement the schema, generate the migration, then update mapping and repo**
+- [x] **Step 3: Implement the schema, generate the migration, then update mapping and repo**
 
 Type errors from `measuredAt` on entries are expected in feature code at this point. Fix them in Task 5; leave `pnpm typecheck` red only until then.
 
-- [ ] **Step 4: Run the tests and confirm they pass**
+- [x] **Step 4: Run the tests and confirm they pass**
 
 Run: the same command as Step 2
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/mobile/src/db apps/mobile/test && git commit -m "feat(mobile): measurement_sessions and photos tables"

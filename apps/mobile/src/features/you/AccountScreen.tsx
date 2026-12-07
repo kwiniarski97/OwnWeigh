@@ -25,6 +25,7 @@ export function AccountScreen() {
   const devCounts = useMemo(() => (isDevBuild() && db ? countLiveRowsByOwner(db) : null), [db]);
 
   if (!account) return <Redirect href="/onboarding/server" />;
+  const me = account.userId;
 
   async function onRefresh() {
     if (!engine || appTooOld) return;
@@ -43,7 +44,7 @@ export function AccountScreen() {
     try {
       const result = await signOut({ force });
       if (result === 'has_pending') {
-        if (db) setUnsynced({ pending: pendingCount(db), rejected: rejectedCount(db) });
+        if (db) setUnsynced({ pending: pendingCount(db, me), rejected: rejectedCount(db) });
         setDialog(true);
       } else {
         setDialog(false);

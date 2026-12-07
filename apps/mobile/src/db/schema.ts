@@ -56,17 +56,29 @@ export const measurementTypes = sqliteTable(
   (t) => [index('measurement_types_owner_idx').on(t.ownerId)],
 );
 
+export const measurementSessions = sqliteTable(
+  'measurement_sessions',
+  {
+    ...base(),
+    measuredAt: integer().notNull(),
+  },
+  (t) => [
+    index('measurement_sessions_owner_idx').on(t.ownerId),
+    index('measurement_sessions_owner_measured_idx').on(t.ownerId, t.measuredAt),
+  ],
+);
+
 export const measurementEntries = sqliteTable(
   'measurement_entries',
   {
     ...base(),
+    sessionId: text().notNull(),
     typeId: text().notNull(),
-    measuredAt: integer().notNull(),
     valueCm: real().notNull(),
   },
   (t) => [
     index('measurement_entries_owner_idx').on(t.ownerId),
-    index('measurement_entries_owner_measured_idx').on(t.ownerId, t.measuredAt),
+    index('measurement_entries_session_idx').on(t.sessionId),
   ],
 );
 
@@ -135,6 +147,30 @@ export const sideEffects = sqliteTable(
   (t) => [index('side_effects_owner_idx').on(t.ownerId)],
 );
 
+/**
+ * Local-only state of a photo's JPEG (never synced): `pending` = mine, waiting to upload;
+ * `synced` = the file is here and on the server; `remote` = the file is only on the server.
+ */
+export type FileState = 'pending' | 'synced' | 'remote';
+
+export const photos = sqliteTable(
+  'photos',
+  {
+    ...base(),
+    takenAt: integer().notNull(),
+    pose: text(),
+    sessionId: text(),
+    width: integer().notNull(),
+    height: integer().notNull(),
+    fileState: text().$type<FileState>().notNull().default('remote'),
+  },
+  (t) => [
+    index('photos_owner_idx').on(t.ownerId),
+    index('photos_owner_taken_idx').on(t.ownerId, t.takenAt),
+    index('photos_session_idx').on(t.sessionId),
+  ],
+);
+
 export const reminderRules = sqliteTable(
   'reminder_rules',
   {
@@ -156,12 +192,14 @@ export const TABLES = {
   profile,
   weight_entries: weightEntries,
   measurement_types: measurementTypes,
+  measurement_sessions: measurementSessions,
   measurement_entries: measurementEntries,
   medications,
   dose_changes: doseChanges,
   shots,
   checkins,
   side_effects: sideEffects,
+  photos,
   reminder_rules: reminderRules,
 } as const;
 
@@ -169,12 +207,14 @@ export const schema = {
   profile,
   weightEntries,
   measurementTypes,
+  measurementSessions,
   measurementEntries,
   medications,
   doseChanges,
   shots,
   checkins,
   sideEffects,
+  photos,
   reminderRules,
   kv,
 };

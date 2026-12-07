@@ -164,7 +164,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       }
       return performSignOut(
         {
-          pendingCount: () => pendingCount(a.db),
+          pendingCount: () => pendingCount(a.db, a.account.userId),
           rejectedCount: () => rejectedCount(a.db),
           stopTriggers: () => a.stopTriggers(),
           disposeEngine: () => a.engine.dispose(),

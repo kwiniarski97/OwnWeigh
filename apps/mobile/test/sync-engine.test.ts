@@ -97,7 +97,7 @@ describe('sync engine', () => {
     const { db, fake, engine } = setup();
     insertOwn(db, 'weight_entries', weight(alice), 10);
     expect(await engine.syncNow()).toEqual({ ok: true });
-    expect(pendingCount(db)).toBe(0);
+    expect(pendingCount(db, alice)).toBe(0);
     expect(getKv(db, 'cursor')).toBe('1');
     expect(getKv(db, 'lastSyncedAt')).toBe('5000');
     // second device of the same account
@@ -123,7 +123,7 @@ describe('sync engine', () => {
     await a;
     await vi.waitFor(() => expect(fake.api.push).toHaveBeenCalledTimes(2));
     await vi.waitFor(() => expect(getSyncStatus().state).toBe('idle'));
-    expect(pendingCount(db)).toBe(0);
+    expect(pendingCount(db, alice)).toBe(0);
     expect(fake.api.push).toHaveBeenCalledTimes(2);
   });
 
@@ -250,7 +250,7 @@ describe('sync engine', () => {
     expect(fake.store.size).toBe(1); // own row re-pushed, bob's is not
     expect([...fake.store.values()][0].rec.ownerId).toBe(alice);
     expect(getKv(db, 'instanceId')).toBe('inst-2');
-    expect(pendingCount(db)).toBe(0);
+    expect(pendingCount(db, alice)).toBe(0);
     const rows = db.select().from(weightEntries).all();
     expect(rows).toHaveLength(2);
     expect(rows.find((r) => r.ownerId === bob)?.dirty).toBe(0);
@@ -272,7 +272,7 @@ describe('sync engine', () => {
       insertOwn(db, 'weight_entries', { ...weight(alice), measuredAt: i + 1 }, 10);
     await engine.syncNow();
     expect(fake.calls.push).toEqual([PUSH_MAX_RECORDS, 3]);
-    expect(pendingCount(db)).toBe(0);
+    expect(pendingCount(db, alice)).toBe(0);
   });
 
   it('413 splits the batch in half; a single 413 record is quarantined', async () => {
@@ -282,13 +282,13 @@ describe('sync engine', () => {
     fake.state.maxBatch = 2;
     await engine.syncNow();
     expect(fake.calls.push).toEqual([4, 2, 2]);
-    expect(pendingCount(db)).toBe(0);
+    expect(pendingCount(db, alice)).toBe(0);
 
     const t = setup();
     const rec = insertOwn(t.db, 'weight_entries', weight(alice), 10);
     t.fake.state.maxBatch = 0;
     expect(await t.engine.syncNow()).toEqual({ ok: true });
-    expect(pendingCount(t.db)).toBe(0);
+    expect(pendingCount(t.db, alice)).toBe(0);
     const row = t.db.select().from(weightEntries).all()[0];
     expect(row.id).toBe(rec.id);
     expect(row.syncError).toBe('PAYLOAD_TOO_LARGE');
@@ -405,7 +405,7 @@ describe('sync engine', () => {
     fake.state.onPush = null;
     expect(listDirty(db)).toHaveLength(1);
     await engine.syncNow();
-    expect(pendingCount(db)).toBe(0);
+    expect(pendingCount(db, alice)).toBe(0);
     const stored = [...fake.store.values()][0].rec as unknown as { weightKg: number };
     expect(stored.weightKg).toBe(85);
   });

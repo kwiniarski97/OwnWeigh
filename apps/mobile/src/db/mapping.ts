@@ -2,8 +2,10 @@ import {
   checkinFields,
   doseChangeFields,
   measurementEntryFields,
+  measurementSessionFields,
   measurementTypeFields,
   medicationFields,
+  photoFields,
   profileFields,
   reminderRuleFields,
   shotFields,
@@ -17,12 +19,15 @@ export const FIELD_KEYS: Record<EntityName, readonly string[]> = {
   profile: Object.keys(profileFields),
   weight_entries: Object.keys(weightEntryFields),
   measurement_types: Object.keys(measurementTypeFields),
+  measurement_sessions: Object.keys(measurementSessionFields),
   measurement_entries: Object.keys(measurementEntryFields),
   medications: Object.keys(medicationFields),
   dose_changes: Object.keys(doseChangeFields),
   shots: Object.keys(shotFields),
   checkins: Object.keys(checkinFields),
   side_effects: Object.keys(sideEffectFields),
+  // fileState is local-only and deliberately absent, so it never goes on the wire.
+  photos: Object.keys(photoFields),
   reminder_rules: Object.keys(reminderRuleFields),
 };
 

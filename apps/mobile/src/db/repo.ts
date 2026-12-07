@@ -1,4 +1,4 @@
-import { and, count, eq, isNotNull, isNull, ne } from 'drizzle-orm';
+import { and, count, eq, inArray, isNotNull, isNull, ne } from 'drizzle-orm';
 import {
   ENTITIES,
   builtinMeasurementTypeId,
@@ -10,7 +10,7 @@ import {
 } from '@ow/shared';
 import type { EntityName, LiveRecordOf, PushResult, SyncRecord, VisibilityEntry } from '@ow/shared';
 import { FIELD_KEYS, fromSyncRecord, toSyncRecord, type Row } from './mapping';
-import { TABLES, kv, weightEntries, type AppDb } from './schema';
+import { TABLES, kv, photos, weightEntries, type AppDb } from './schema';
 
 // Every table has the same base columns; weight_entries stands in for them all at the type level.
 type AnyTable = typeof weightEntries;
@@ -80,8 +80,10 @@ export function insertOwn<E extends EntityName>(
     deletedAt: null,
   });
   const { row } = fromSyncRecord(parsed);
+  // My new photo's file exists only on this phone until the photo step uploads it.
+  const local = entity === 'photos' ? { fileState: 'pending' } : {};
   db.insert(table(entity))
-    .values({ ...row, dirty: 1 } as never)
+    .values({ ...row, ...local, dirty: 1 } as never)
     .run();
   emitLocalWrite();
   return parsed;
@@ -224,12 +226,25 @@ export function purgeInvisible(db: AppDb, me: string, visibility: VisibilityEntr
   });
 }
 
-export function pendingCount(db: AppDb): number {
+/** Unsynced work: dirty rows, plus my live photos whose file still has to upload (pending) or download (remote). */
+export function pendingCount(db: AppDb, me: string): number {
   let total = 0;
   for (const entity of ENTITIES) {
     const t = table(entity);
     total += db.select({ n: count() }).from(t).where(eq(t.dirty, 1)).get()?.n ?? 0;
   }
+  total +=
+    db
+      .select({ n: count() })
+      .from(photos)
+      .where(
+        and(
+          eq(photos.ownerId, me),
+          isNull(photos.deletedAt),
+          inArray(photos.fileState, ['pending', 'remote']),
+        ),
+      )
+      .get()?.n ?? 0;
   return total;
 }
 
@@ -273,6 +288,11 @@ export function markAllOwnDirty(db: AppDb, me: string): void {
     const t = table(entity);
     db.update(t).set({ dirty: 1, syncError: null }).where(eq(t.ownerId, me)).run();
   }
+  // The restored server may lack the files too: upload every photo file this phone holds again.
+  db.update(photos)
+    .set({ fileState: 'pending' })
+    .where(and(eq(photos.ownerId, me), isNull(photos.deletedAt), eq(photos.fileState, 'synced')))
+    .run();
 }
 
 /** Whether the profile row for this user exists locally (a returning user has it after the first sync). */

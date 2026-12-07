@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { ZodError } from 'zod';
 import { builtinMeasurementTypeId, newId, syncRecordSchema } from '@ow/shared';
@@ -42,7 +43,7 @@ describe('local db repo', () => {
     const db = makeTestDb();
     insertOwn(db, 'weight_entries', weight(bob), 10);
     expect(listDirty(db)).toHaveLength(1);
-    expect(pendingCount(db)).toBe(1);
+    expect(pendingCount(db, bob)).toBe(1);
     expect(() => insertOwn(db, 'weight_entries', weight(bob, 5), 11)).toThrow(ZodError);
     expect(listDirty(db)).toHaveLength(1);
   });
@@ -114,7 +115,7 @@ describe('local db repo', () => {
     const db = makeTestDb();
     const w = insertOwn(db, 'weight_entries', weight(bob), 10);
     markPushed(db, [{ id: w.id, status: 'accepted', rev: 1 }], [w]);
-    expect(pendingCount(db)).toBe(0);
+    expect(pendingCount(db, bob)).toBe(0);
     updateOwn(db, 'weight_entries', w.id, { weightKg: 89 }, 20);
     const [r] = listDirty(db);
     expect(r).toMatchObject({ weightKg: 89, updatedAt: 20, createdAt: 10 });
@@ -127,7 +128,7 @@ describe('local db repo', () => {
     const sent = listDirty(db);
     updateOwn(db, 'weight_entries', w.id, { weightKg: 88 }, 20);
     markPushed(db, [{ id: w.id, status: 'accepted', rev: 1 }], sent);
-    expect(pendingCount(db)).toBe(1);
+    expect(pendingCount(db, bob)).toBe(1);
     expect(listDirty(db)[0]).toMatchObject({ weightKg: 88 });
   });
 
@@ -194,11 +195,11 @@ describe('local db repo', () => {
     const db = makeTestDb();
     const w = insertOwn(db, 'weight_entries', weight(bob), 10);
     markPushed(db, [{ id: w.id, status: 'rejected', code: 'VALIDATION_FAILED' }], [w]);
-    expect(pendingCount(db)).toBe(0);
+    expect(pendingCount(db, bob)).toBe(0);
     const [row] = db.select().from(weightEntries).all();
     expect(row).toMatchObject({ dirty: 0, syncError: 'VALIDATION_FAILED' });
     updateOwn(db, 'weight_entries', w.id, { weightKg: 91 }, 20);
-    expect(pendingCount(db)).toBe(1);
+    expect(pendingCount(db, bob)).toBe(1);
     expect(db.select().from(weightEntries).all()[0].syncError).toBeNull();
   });
 
@@ -208,7 +209,7 @@ describe('local db repo', () => {
     const sent = listDirty(db);
     updateOwn(db, 'weight_entries', w.id, { weightKg: 88 }, 20);
     markPushed(db, [{ id: w.id, status: 'rejected', code: 'VALIDATION_FAILED' }], sent);
-    expect(pendingCount(db)).toBe(1);
+    expect(pendingCount(db, bob)).toBe(1);
     expect(db.select().from(weightEntries).all()[0].syncError).toBeNull();
   });
 
@@ -274,7 +275,7 @@ describe('local db repo', () => {
       note: null,
     } as SyncRecord;
     applyIncoming(db, [rec]);
-    expect(pendingCount(db)).toBe(0);
+    expect(pendingCount(db, bob)).toBe(0);
     applyIncoming(db, [{ ...rec, weightKg: 79, updatedAt: 3 } as SyncRecord]);
     const rows = db.select().from(weightEntries).all();
     expect(rows).toHaveLength(1);
@@ -345,7 +346,7 @@ describe('local db repo', () => {
       ],
       [mine, other],
     );
-    expect(pendingCount(db)).toBe(0);
+    expect(pendingCount(db, bob)).toBe(0);
     expect(rejectedCount(db)).toBe(2);
     markAllOwnDirty(db, alice);
     expect(listDirty(db).map((r) => r.id)).toEqual([mine.id]);
@@ -356,3 +357,74 @@ describe('local db repo', () => {
 function listAll(db: ReturnType<typeof makeTestDb>, e: 'weight_entries' | 'shots') {
   return db.select().from(TABLES[e]).all();
 }
+
+const photo = (ownerId: string) => ({
+  ownerId,
+  takenAt: 1000,
+  pose: null,
+  sessionId: null,
+  width: 1500,
+  height: 2000,
+});
+const fileStateOf = (db: ReturnType<typeof makeTestDb>, id: string) =>
+  db.select().from(TABLES.photos).where(eq(TABLES.photos.id, id)).get()?.fileState;
+
+describe('photo file state', () => {
+  it('own photo insert is pending; incoming photo is remote; incoming update keeps file_state', () => {
+    const db = makeTestDb();
+    const mine = insertOwn(db, 'photos', photo(alice), 10);
+    expect(fileStateOf(db, mine.id)).toBe('pending');
+
+    const src = makeTestDb();
+    const theirs = insertOwn(src, 'photos', photo(bob), 10);
+    applyIncoming(db, [theirs]);
+    expect(fileStateOf(db, theirs.id)).toBe('remote');
+
+    db.update(TABLES.photos)
+      .set({ fileState: 'synced' })
+      .where(eq(TABLES.photos.id, theirs.id))
+      .run();
+    applyIncoming(db, [{ ...theirs, updatedAt: 20, pose: 'side' } as SyncRecord]);
+    expect(fileStateOf(db, theirs.id)).toBe('synced');
+  });
+
+  it("pendingCount counts my pending and remote photos, not other people's", () => {
+    const db = makeTestDb();
+    const src = makeTestDb();
+    const mine = insertOwn(db, 'photos', photo(alice), 10);
+    markPushed(db, [{ id: mine.id, status: 'accepted', rev: 1 }], [mine]);
+    expect(pendingCount(db, alice)).toBe(1); // record pushed, file still pending
+
+    applyIncoming(db, [insertOwn(src, 'photos', photo(bob), 10)]);
+    expect(pendingCount(db, alice)).toBe(1); // bob's remote photo is not mine to send
+
+    applyIncoming(db, [insertOwn(src, 'photos', photo(alice), 10)]);
+    expect(pendingCount(db, alice)).toBe(2); // my photo from another phone, not downloaded yet
+
+    db.update(TABLES.photos).set({ fileState: 'synced' }).run();
+    expect(pendingCount(db, alice)).toBe(0);
+  });
+
+  it('markAllOwnDirty re-queues my synced photos, not remote ones', () => {
+    const db = makeTestDb();
+    const src = makeTestDb();
+    const synced = insertOwn(db, 'photos', photo(alice), 10);
+    db.update(TABLES.photos)
+      .set({ fileState: 'synced' })
+      .where(eq(TABLES.photos.id, synced.id))
+      .run();
+    const remote = insertOwn(src, 'photos', photo(alice), 10);
+    applyIncoming(db, [remote]);
+    const theirs = insertOwn(src, 'photos', photo(bob), 10);
+    applyIncoming(db, [theirs]);
+    db.update(TABLES.photos)
+      .set({ fileState: 'synced' })
+      .where(eq(TABLES.photos.id, theirs.id))
+      .run();
+
+    markAllOwnDirty(db, alice);
+    expect(fileStateOf(db, synced.id)).toBe('pending');
+    expect(fileStateOf(db, remote.id)).toBe('remote');
+    expect(fileStateOf(db, theirs.id)).toBe('synced');
+  });
+});

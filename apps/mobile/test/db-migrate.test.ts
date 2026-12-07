@@ -31,13 +31,39 @@ describe('migrateSync (the open.ts migration path)', () => {
           name: string;
         }[]
       ).map((r) => r.name);
-    for (const t of ['profile', 'weight_entries', 'shots', 'kv', 'reminder_rules'])
+    for (const t of [
+      'profile',
+      'weight_entries',
+      'shots',
+      'kv',
+      'reminder_rules',
+      'measurement_sessions',
+      'photos',
+    ])
       expect(tables()).toContain(t);
     const applied = sqlite.prepare('select count(*) as n from __drizzle_migrations').get() as {
       n: number;
     };
     migrateSync(db, bundle);
     expect(sqlite.prepare('select count(*) as n from __drizzle_migrations').get()).toEqual(applied);
+  });
+
+  it('upgrades a 0000 database that already holds measurement entries', () => {
+    const sqlite = new Database(':memory:');
+    const db = drizzle(sqlite, { schema, casing: 'snake_case' });
+    const first = { entries: journal.entries.filter((e) => e.idx === 0) };
+    migrateSync(db, { journal: first, migrations: bundle.migrations });
+    sqlite
+      .prepare(
+        'insert into measurement_entries (id, owner_id, created_at, updated_at, type_id, measured_at, value_cm) values (?, ?, 1, 1, ?, 1, 50)',
+      )
+      .run('e', 'o', 't');
+    expect(() => migrateSync(db, bundle)).not.toThrow();
+    const cols = (
+      sqlite.prepare('pragma table_info(measurement_entries)').all() as { name: string }[]
+    ).map((c) => c.name);
+    expect(cols).toContain('session_id');
+    expect(cols).not.toContain('measured_at');
   });
 
   it('fails loudly on a missing migration', () => {
