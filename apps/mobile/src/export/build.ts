@@ -1,10 +1,9 @@
 import { and, eq, isNull } from 'drizzle-orm';
-import { strToU8, zipSync } from 'fflate';
-import { TABLES, type AppDb } from '../db/schema';
+import { strToU8, Zip, ZipDeflate, ZipPassThrough } from 'fflate';
+import { photos, TABLES, type AppDb } from '../db/schema';
 import { toCsv } from './csv';
 
-// Sessions and photos join the export in its schema version 2 (photos plan, Task 17).
-type Entity = Exclude<keyof typeof TABLES, 'measurement_sessions' | 'photos'>;
+type Entity = keyof typeof TABLES;
 type Row = Record<string, unknown>;
 
 /** Per entity: the exported columns in CSV order, and which of them are epoch-ms timestamps. */
@@ -17,6 +16,14 @@ const SPEC: Record<Entity, { columns: string[]; timestamps: string[] }> = {
   measurement_types: {
     columns: ['id', 'key', 'customName', 'sortOrder', 'archived'],
     timestamps: [],
+  },
+  measurement_sessions: {
+    columns: ['id', 'measuredAt'],
+    timestamps: ['measuredAt'],
+  },
+  photos: {
+    columns: ['id', 'takenAt', 'pose', 'sessionId', 'width', 'height'],
+    timestamps: ['takenAt'],
   },
   measurement_entries: {
     columns: ['id', 'sessionId', 'typeId', 'valueCm'],
@@ -42,11 +49,15 @@ const SPEC: Record<Entity, { columns: string[]; timestamps: string[] }> = {
   reminder_rules: { columns: ['id', 'kind', 'schedule', 'enabled'], timestamps: [] },
 };
 
-/** CSV column order for an entity: own fields with each timestamp followed by its Iso twin, then createdAt / updatedAt. */
+/** The exported image of a photo, relative to the zip root. */
+export const photoFileName = (id: string) => `photos/${id}.jpg`;
+
+/** CSV column order for an entity: own fields with each timestamp followed by its Iso twin, then createdAt / updatedAt. The photos CSV also lists the image `file` after `height`. */
 export const CSV_COLUMNS: Record<Entity, string[]> = Object.fromEntries(
   (Object.keys(SPEC) as Entity[]).map((e) => {
     const { columns, timestamps } = SPEC[e];
-    const cols = columns.flatMap((c) => (timestamps.includes(c) ? [c, `${c}Iso`] : [c]));
+    const own = e === 'photos' ? [...columns, 'file'] : columns;
+    const cols = own.flatMap((c) => (timestamps.includes(c) ? [c, `${c}Iso`] : [c]));
     return [e, [...cols, 'createdAt', 'createdAtIso', 'updatedAt', 'updatedAtIso']];
   }),
 ) as Record<Entity, string[]>;
@@ -78,12 +89,14 @@ function ownRows(db: AppDb, entity: Entity, me: string): Row[] {
 
 export type ExportDocument = {
   app: 'ownweigh';
-  schemaVersion: 1;
+  schemaVersion: 2;
   exportedAt: string;
   profile: Row | null;
   weightEntries: Row[];
   measurementTypes: Row[];
+  measurementSessions: Row[];
   measurementEntries: Row[];
+  photos: Row[];
   medications: Row[];
   doseChanges: Row[];
   shots: Row[];
@@ -97,12 +110,14 @@ export function buildExportJson(db: AppDb, me: string, now: number): ExportDocum
   const rows = (e: Entity) => ownRows(db, e, me);
   return {
     app: 'ownweigh',
-    schemaVersion: 1,
+    schemaVersion: 2,
     exportedAt: iso(now),
     profile: rows('profile')[0] ?? null,
     weightEntries: rows('weight_entries'),
     measurementTypes: rows('measurement_types'),
+    measurementSessions: rows('measurement_sessions'),
     measurementEntries: rows('measurement_entries'),
+    photos: rows('photos'),
     medications: rows('medications'),
     doseChanges: rows('dose_changes'),
     shots: rows('shots'),
@@ -116,7 +131,9 @@ const DOC_KEY: Record<Entity, keyof ExportDocument> = {
   profile: 'profile',
   weight_entries: 'weightEntries',
   measurement_types: 'measurementTypes',
+  measurement_sessions: 'measurementSessions',
   measurement_entries: 'measurementEntries',
+  photos: 'photos',
   medications: 'medications',
   dose_changes: 'doseChanges',
   shots: 'shots',
@@ -125,13 +142,51 @@ const DOC_KEY: Record<Entity, keyof ExportDocument> = {
   reminder_rules: 'reminderRules',
 };
 
-export function buildExportZip(doc: ExportDocument): Uint8Array {
-  const files: Record<string, Uint8Array> = {};
+/** My live photos whose image is still only on the server (so this phone can't export it yet). */
+export function missingOwnPhotoCount(db: AppDb, me: string): number {
+  return db
+    .select({ id: photos.id })
+    .from(photos)
+    .where(and(eq(photos.ownerId, me), isNull(photos.deletedAt), eq(photos.fileState, 'remote')))
+    .all().length;
+}
+
+/**
+ * Streams the export ZIP to `sink`: JSON and CSVs deflated, then each image stored uncompressed, one at
+ * a time (`read` is called when its turn comes), so memory stays flat with many photos. An image that
+ * isn't listed gets an empty `file` in photos.csv and no entry.
+ */
+export function writeExportZip(
+  doc: ExportDocument,
+  images: { id: string; read: () => Uint8Array }[],
+  sink: (chunk: Uint8Array, final: boolean) => void,
+): void {
+  const zip = new Zip((err, chunk, final) => {
+    if (err) throw err;
+    sink(chunk, final);
+  });
+  const addDeflated = (name: string, data: Uint8Array) => {
+    const f = new ZipDeflate(name);
+    zip.add(f);
+    f.push(data, true);
+  };
+  const have = new Set(images.map((i) => i.id));
   for (const e of Object.keys(SPEC) as Entity[]) {
     const v = doc[DOC_KEY[e]] as Row | Row[] | null;
-    const rows = Array.isArray(v) ? v : v ? [v] : [];
-    files[`${e}.csv`] = strToU8(toCsv(rows, CSV_COLUMNS[e]));
+    let rows = Array.isArray(v) ? v : v ? [v] : [];
+    if (e === 'photos') {
+      rows = rows.map((r) => ({
+        ...r,
+        file: have.has(r.id as string) ? photoFileName(r.id as string) : '',
+      }));
+    }
+    addDeflated(`${e}.csv`, strToU8(toCsv(rows, CSV_COLUMNS[e])));
   }
-  files['export.json'] = strToU8(JSON.stringify(doc, null, 2));
-  return zipSync(files);
+  addDeflated('export.json', strToU8(JSON.stringify(doc, null, 2)));
+  for (const img of images) {
+    const f = new ZipPassThrough(photoFileName(img.id));
+    zip.add(f);
+    f.push(img.read(), true);
+  }
+  zip.end();
 }

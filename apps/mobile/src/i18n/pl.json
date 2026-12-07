@@ -345,11 +345,16 @@
     },
     "export": {
       "title": "Eksport",
-      "body": "Eksport obejmuje tylko Twoje dane. Dane udostępnione przez inne osoby nie są w nim zawarte. JSON zawiera wszystko w jednym pliku, a ZIP dodatkowo arkusze CSV do otwarcia w Excelu lub Arkuszach.",
+      "body": "Eksport obejmuje tylko Twoje dane. Dane udostępnione przez inne osoby nie są w nim zawarte. JSON zawiera wszystko w jednym pliku, a ZIP dodatkowo arkusze CSV do otwarcia w Excelu lub Arkuszach oraz Twoje zdjęcia.",
       "json": "Eksportuj jako JSON",
       "zip": "Eksportuj jako ZIP z plikami CSV",
       "busy": "Przygotowuję plik…",
-      "failed": "Nie udało się przygotować eksportu. Spróbuj ponownie."
+      "failed": "Nie udało się przygotować eksportu. Spróbuj ponownie.",
+      "photosMissing_one": "{{count}} zdjęcie nie jest jeszcze na tym telefonie.",
+      "photosMissing_few": "{{count}} zdjęcia nie są jeszcze na tym telefonie.",
+      "photosMissing_many": "{{count}} zdjęć nie ma jeszcze na tym telefonie.",
+      "photosMissing_other": "{{count}} zdjęcia nie ma jeszcze na tym telefonie.",
+      "withoutMissing": "Eksportuj bez nich"
     },
     "profile": {
       "title": "Profil i cel",

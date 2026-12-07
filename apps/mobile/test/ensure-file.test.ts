@@ -7,7 +7,11 @@ import { OfflineError } from '../src/api/errors';
 import type { ApiClient } from '../src/api/client';
 import { applyIncoming, insertOwn } from '../src/db/repo';
 import { photos } from '../src/db/schema';
-import { cancelPhotoDownloads, ensurePhotoFile } from '../src/features/photos/ensure-file';
+import {
+  cancelPhotoDownloads,
+  ensureOwnPhotoFiles,
+  ensurePhotoFile,
+} from '../src/features/photos/ensure-file';
 
 const me = newId();
 const bob = newId();
@@ -145,5 +149,26 @@ describe('ensurePhotoFile', () => {
       throw new Error('io');
     };
     expect(await ensurePhotoFile(reads.deps, b)).toEqual({ state: 'unavailable' });
+  });
+});
+
+describe('ensureOwnPhotoFiles', () => {
+  it('downloads every own photo that is remote and leaves the rest alone', async () => {
+    const { db, fs, deps, downloadPhoto, incoming } = setup();
+    const r1 = incoming(me);
+    const r2 = incoming(me);
+    const shared = incoming(bob);
+    const local = insertOwn(db, 'photos', fields(me), 10);
+    await ensureOwnPhotoFiles(deps);
+    expect(fs.exists('own', r1.id) && fs.exists('own', r2.id)).toBe(true);
+    expect(downloadPhoto).toHaveBeenCalledTimes(2);
+    expect(fs.exists('shared', shared.id)).toBe(false);
+    expect(fs.exists('own', local.id)).toBe(false);
+  });
+
+  it('never rejects when offline', async () => {
+    const { deps, incoming } = setup(() => Promise.reject(new OfflineError()));
+    incoming(me);
+    await expect(ensureOwnPhotoFiles(deps)).resolves.toBeUndefined();
   });
 });

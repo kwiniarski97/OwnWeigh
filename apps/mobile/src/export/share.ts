@@ -2,7 +2,8 @@ import { File, Paths } from 'expo-file-system';
 import { shareAsync } from 'expo-sharing';
 import type { AppDb } from '../db/schema';
 import { EXPORT_PREFIX } from '../privacy/purge';
-import { buildExportJson, buildExportZip } from './build';
+import type { PhotoFs } from '../features/photos/photo-files';
+import { buildExportJson, writeExportZip } from './build';
 
 export type ExportKind = 'json' | 'zip';
 
@@ -15,8 +16,20 @@ function localDate(now: number): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-/** Writes the signed-in user's export to the cache directory and opens the system share sheet. */
-export async function shareExport(db: AppDb, me: string, kind: ExportKind): Promise<void> {
+export type ExportDeps = {
+  fs: PhotoFs;
+  /** Best-effort download of my photos still on the server only; runs before a ZIP is written. */
+  ensureOwn: () => Promise<void>;
+};
+
+/** Writes the signed-in user's export to the cache directory and opens the system share sheet. JSON has metadata only. */
+export async function shareExport(
+  db: AppDb,
+  me: string,
+  kind: ExportKind,
+  deps: ExportDeps,
+): Promise<void> {
+  if (kind === 'zip') await deps.ensureOwn();
   const now = Date.now();
   const doc = buildExportJson(db, me, now);
   // Earlier exports are removed before writing, never right after sharing: the receiving app may still be reading.
@@ -25,6 +38,20 @@ export async function shareExport(db: AppDb, me: string, kind: ExportKind): Prom
   }
   const file = new File(Paths.cache, `${EXPORT_PREFIX}${localDate(now)}.${kind}`);
   file.create({ overwrite: true });
-  await file.write(kind === 'json' ? JSON.stringify(doc, null, 2) : buildExportZip(doc));
+  if (kind === 'json') {
+    await file.write(JSON.stringify(doc, null, 2));
+  } else {
+    const { fs } = deps;
+    const images = doc.photos
+      .map((p) => p.id as string)
+      .filter((id) => fs.exists('own', id))
+      .map((id) => ({ id, read: () => fs.read('own', id) }));
+    const handle = file.open();
+    try {
+      writeExportZip(doc, images, (chunk) => handle.writeBytesSync(chunk));
+    } finally {
+      handle.close();
+    }
+  }
   await shareAsync(file.uri, { mimeType: MIME[kind] });
 }

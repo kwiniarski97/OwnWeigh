@@ -935,7 +935,7 @@ git commit -am "feat(mobile): photos sharing category"
     - **JSON:** carries metadata only, with no images.
 - `ExportScreen`: before a ZIP export, if `missingOwnPhotoCount > 0` after `ensureOwn`, show a dialog `export.photosMissing` (plural: "{{count}} zdjęcie nie jest jeszcze na tym telefonie" / "zdjęcia nie są…" / "zdjęć nie ma…") with the actions `export.withoutMissing` "Eksportuj bez nich" and Cancel.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 - `json export has schemaVersion 2, measurementSessions and photos metadata`
 - `zip contains measurement_sessions.csv, photos.csv and each image under photos/` → collect the chunks, `unzipSync`, compare the image bytes
@@ -943,19 +943,19 @@ git commit -am "feat(mobile): photos sharing category"
 - `missing image: photos.csv file column empty and no zip entry`
 - `only my own photos are exported`
 
-- [ ] **Step 2: Run them and confirm they fail**
+- [x] **Step 2: Run them and confirm they fail**
 
 Run: `cd apps/mobile && pnpm vitest run test/export.test.ts`
 Expected: FAIL
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
-- [ ] **Step 4: Run the tests and confirm they pass**
+- [x] **Step 4: Run the tests and confirm they pass**
 
 Run: the same command as Step 2
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/mobile && git commit -m "feat(mobile): export measurement sessions and photo images"

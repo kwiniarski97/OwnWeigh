@@ -62,6 +62,22 @@ export function ensurePhotoFile(deps: EnsureDeps, photo: PhotoRef): Promise<Phot
   }
 }
 
+/** Downloads every one of my photos whose file is still only on the server (export). Best effort, never rejects. */
+export async function ensureOwnPhotoFiles(deps: EnsureDeps): Promise<void> {
+  try {
+    const rows = deps.db
+      .select({ id: photos.id, ownerId: photos.ownerId, fileState: photos.fileState })
+      .from(photos)
+      .where(
+        and(eq(photos.ownerId, deps.me), isNull(photos.deletedAt), eq(photos.fileState, 'remote')),
+      )
+      .all();
+    for (const r of rows) await ensurePhotoFile(deps, r);
+  } catch {
+    // best effort: the export screen counts what is still missing
+  }
+}
+
 async function download(
   deps: EnsureDeps,
   id: string,
