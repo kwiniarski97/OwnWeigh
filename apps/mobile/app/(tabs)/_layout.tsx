@@ -2,6 +2,7 @@ import { Redirect } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 import { BottomNavigation, Icon } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
+import { useAppTheme } from '../../src/theme/theme';
 import { useSession } from '../../src/auth/session';
 import { ViewingPersonProvider } from '../../src/features/viewing/ViewingPersonContext';
 
@@ -15,6 +16,7 @@ const ICONS: Record<string, { on: string; off: string }> = {
 function TabsLayout() {
   const { t } = useTranslation();
   const { loaded, account } = useSession();
+  const theme = useAppTheme();
   if (loaded && !account) return <Redirect href="/onboarding/server" />;
   const titles: Record<string, string> = {
     index: t('nav.today'),
@@ -25,7 +27,10 @@ function TabsLayout() {
   return (
     <ViewingPersonProvider>
       <Tabs
-        screenOptions={{ headerShown: false }}
+        screenOptions={{
+          headerShown: false,
+          sceneStyle: { backgroundColor: theme.colors.background },
+        }}
         tabBar={({ state, descriptors, emitter, navigateToTab, insets }) => (
           <BottomNavigation.Bar
             navigationState={state}
