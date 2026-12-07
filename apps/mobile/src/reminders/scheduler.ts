@@ -3,13 +3,17 @@ import i18n from '../i18n';
 import { formatMg } from '../i18n/format';
 import type { PlannedNotification } from './plan';
 
-export const CHANNEL_ID = 'reminders';
+/** v2: lock-screen visibility is PRIVATE. Android never changes an existing channel, so it needs a new id. */
+export const CHANNEL_ID = 'reminders-v2';
+const LEGACY_CHANNEL_ID = 'reminders';
 
-/** Creates the Android channel; safe to call on every start. */
+/** Creates the Android channel (medication name and dose stay hidden on the lock screen); safe on every start. */
 export async function ensureChannel(): Promise<void> {
+  await Notifications.deleteNotificationChannelAsync(LEGACY_CHANNEL_ID).catch(() => undefined);
   await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
     name: i18n.t('notification.channel'),
     importance: Notifications.AndroidImportance.HIGH,
+    lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE,
   });
 }
 

@@ -219,7 +219,7 @@ describe('same-day dose correction', () => {
   it('one ordering for current dose, history and the protected earliest row', () => {
     const db = makeTestDb();
     const medId = createMedication(db, me, input, 1000);
-    const original = db.select().from(doseChanges).all()[0]!;
+    const original = db.select().from(doseChanges).all()[0];
     const correctionId = changeDose(db, me, medId, 0.5, startMs, 2000);
     const rows = db.select().from(doseChanges).all();
     // the later-created (higher id) row wins the current dose, whatever the row order
@@ -228,7 +228,7 @@ describe('same-day dose correction', () => {
     // the history screen's order is the repo's order, so both agree on the earliest row
     const ui = sortDoseHistory([...rows].reverse());
     expect(ui.map((d) => d.id)).toEqual(listDoseChanges(db, medId).map((d) => d.id));
-    const earliestId = ui[ui.length - 1]!.id;
+    const earliestId = ui[ui.length - 1].id;
     expect(earliestId).toBe(original.id);
     // that is the row the repo refuses to delete, and the correction can be deleted
     expect(() => deleteDoseChange(db, me, earliestId, 3000)).toThrow();

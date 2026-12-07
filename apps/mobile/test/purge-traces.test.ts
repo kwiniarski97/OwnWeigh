@@ -30,9 +30,9 @@ describe('purgeDeviceTraces', () => {
     const { files, calls, deps } = setup();
     await purgeDeviceTraces(deps);
     expect(calls).toEqual(['stop', 'cancel', 'dismiss']);
-    expect(files[0]!.delete).toHaveBeenCalled();
-    expect(files[1]!.delete).toHaveBeenCalled();
-    expect(files[2]!.delete).not.toHaveBeenCalled();
+    expect(files[0].delete).toHaveBeenCalled();
+    expect(files[1].delete).toHaveBeenCalled();
+    expect(files[2].delete).not.toHaveBeenCalled();
   });
 
   it('runs every step even when one fails, then reports the first failure', async () => {
@@ -43,16 +43,16 @@ describe('purgeDeviceTraces', () => {
     };
     await expect(purgeDeviceTraces(deps)).rejects.toThrow('cancel failed');
     expect(deps.dismissNotifications).toHaveBeenCalled();
-    expect(files[0]!.delete).not.toHaveBeenCalled();
+    expect(files[0].delete).not.toHaveBeenCalled();
   });
 
   it('a file that cannot be deleted does not stop the others', async () => {
     const { files, deps } = setup();
-    files[0]!.delete.mockImplementation(() => {
+    files[0].delete.mockImplementation(() => {
       throw new Error('locked');
     });
     await expect(purgeDeviceTraces(deps)).rejects.toThrow('locked');
-    expect(files[1]!.delete).toHaveBeenCalled();
+    expect(files[1].delete).toHaveBeenCalled();
   });
 });
 

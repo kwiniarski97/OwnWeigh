@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MEASUREMENT_KEYS, builtinMeasurementTypeId, newId } from '@wr/shared';
 import { makeTestDb } from './helpers/test-db';
-import { hasOwnProfile, listDirty } from '../src/db/repo';
+import { hasOwnProfile, insertOwn, listDirty } from '../src/db/repo';
 import { measurementTypes, profile, weightEntries } from '../src/db/schema';
 import {
   saveProfile,
@@ -73,6 +73,23 @@ describe('saveProfile', () => {
     const weights = db.select().from(weightEntries).all();
     expect(weights).toHaveLength(1);
     expect(weights[0]).toMatchObject({ weightKg: 92.4, updatedAt: 1000 });
+  });
+
+  it('first save keeps a built-in type that already arrived by sync (no conflict, no un-archiving)', () => {
+    const db = makeTestDb();
+    const existing = insertOwn(
+      db,
+      'measurement_types',
+      { ownerId: me, key: 'hips', customName: null, sortOrder: 9, archived: true },
+      500,
+    );
+    expect(() => saveProfile(db, me, input, 1000)).not.toThrow();
+    const rows = db.select().from(measurementTypes).all();
+    expect(rows).toHaveLength(MEASUREMENT_KEYS.length);
+    const hips = rows.find((r) => r.id === existing.id)!;
+    expect(hips).toMatchObject({ archived: true, sortOrder: 9, updatedAt: 500 });
+    expect(rows.filter((r) => r.id !== existing.id).every((r) => !r.archived)).toBe(true);
+    expect(hasOwnProfile(db, me)).toBe(true);
   });
 
   it('marks everything dirty for sync', () => {

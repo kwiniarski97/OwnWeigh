@@ -1,6 +1,6 @@
-import { MEASUREMENT_KEYS, profileFields } from '@wr/shared';
+import { MEASUREMENT_KEYS, builtinMeasurementTypeId, profileFields } from '@wr/shared';
 import { hasOwnProfile, insertOwn, updateOwn } from '../../db/repo';
-import type { AppDb } from '../../db/schema';
+import { measurementTypes, type AppDb } from '../../db/schema';
 import { parseDecimal } from '../../i18n/format';
 
 export type ProfileInput = {
@@ -50,7 +50,17 @@ export function saveProfile(db: AppDb, me: string, input: ProfileInput, now: num
       return;
     }
     insertOwn(tx, 'profile', { ownerId: me, ...fields }, now);
+    // A built-in type that synced in before the profile is left alone: no UNIQUE conflict, and a type the
+    // user archived on another device stays archived.
+    const present = new Set(
+      tx
+        .select({ id: measurementTypes.id })
+        .from(measurementTypes)
+        .all()
+        .map((r) => r.id),
+    );
     MEASUREMENT_KEYS.forEach((key, i) => {
+      if (present.has(builtinMeasurementTypeId(me, key))) return;
       insertOwn(
         tx,
         'measurement_types',

@@ -185,7 +185,7 @@ function TodayContent() {
                 : t('today.shot.next')}
             </Text>
             <Text variant="titleMedium">{formatWeekdayTime(shot.status.slot)}</Text>
-            {shot.status.state === 'overdue' ? (
+            {shot.status.state === 'overdue' && isMe ? (
               <Text variant="bodySmall" style={muted}>
                 {t('today.shot.overdueHint')}
               </Text>

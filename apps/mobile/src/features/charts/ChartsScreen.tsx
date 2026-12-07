@@ -21,6 +21,7 @@ import {
   MeasurementsSection,
   SideEffectsSection,
 } from './ChartSections';
+import { PersonSwitcher } from '../../ui/PersonSwitcher';
 import { useVisibility } from '../../sync/status';
 import { comparisonPartner } from './chart-data';
 
@@ -86,8 +87,9 @@ function ChartsContent({ db, ownerId, isMe }: { db: AppDb; ownerId: string; isMe
   return (
     <ScrollView
       style={{ backgroundColor: theme.colors.background }}
-      contentContainerStyle={{ padding: 16, gap: 16 }}
+      contentContainerStyle={{ padding: 24, paddingTop: 56, gap: 16 }}
     >
+      <PersonSwitcher />
       <ChartCard title={t('charts.weightTitle')}>
         {weightsQ.data.length === 0 ? (
           <EmptyState

@@ -116,7 +116,7 @@
     },
     "shot": {
       "next": "Następny zastrzyk",
-      "overdueHint": "Zapisz go, gdy będziesz gotowy.",
+      "overdueHint": "Zapisz go, kiedy zechcesz.",
       "nextSite": "Następne miejsce: {{site}}",
       "doseUnknown": "Dawka nieustalona",
       "overdueBadge": "Czeka",
@@ -285,7 +285,7 @@
     "comparisonEmpty": "Brakuje wag, żeby porównać od wspólnego startu.",
     "comparisonSince": "Od wspólnego startu: {{date}}",
     "comparisonAxis": "Zmiana od startu ({{unit}}; wyżej to mniej wagi)",
-    "comparisonSummary": "Porównanie spadku wagi. {{me}}. {{other}}.",
+    "comparisonSummary": "Porównanie zmiany wagi. {{me}}. {{other}}.",
     "modeKg": "kg",
     "modePct": "%",
     "unitKg": "kg",
