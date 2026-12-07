@@ -1,8 +1,8 @@
-import type { EntityName } from '@ow/shared';
+import type { EntityName, PhotoPose } from '@ow/shared';
 
 export type TimelineItem = {
   key: string;
-  kind: 'weight' | 'measurement' | 'shot' | 'checkin' | 'dose_change';
+  kind: 'weight' | 'measurement' | 'shot' | 'checkin' | 'dose_change' | 'photo';
   at: number;
   ownerId: string;
   entity: EntityName;
@@ -10,11 +10,26 @@ export type TimelineItem = {
   summary: Record<string, unknown>;
 };
 
+export type PhotoSummary = {
+  id: string;
+  ownerId: string;
+  pose: PhotoPose | null;
+  width: number;
+  height: number;
+};
+
 type Row = { id: string; ownerId: string; deletedAt: number | null };
 
 export type ItemRows = {
   weights: (Row & { measuredAt: number; weightKg: number; note: string | null })[];
   sessions: (Row & { measuredAt: number })[];
+  photos: (Row & {
+    takenAt: number;
+    pose: string | null;
+    sessionId: string | null;
+    width: number;
+    height: number;
+  })[];
   measurements: (Row & { sessionId: string; typeId: string; valueCm: number })[];
   shots: (Row & {
     medicationId: string;
@@ -27,10 +42,23 @@ export type ItemRows = {
   doseChanges: (Row & { medicationId: string; doseMg: number; effectiveFrom: number })[];
 };
 
+const POSE_ORDER = ['front', 'side', 'back'];
+
+function toPose(pose: string | null): PhotoPose | null {
+  return pose !== null && POSE_ORDER.includes(pose) ? (pose as PhotoPose) : null;
+}
+
+function byPose(a: PhotoSummary, b: PhotoSummary): number {
+  const ra = a.pose === null ? POSE_ORDER.length : POSE_ORDER.indexOf(a.pose);
+  const rb = b.pose === null ? POSE_ORDER.length : POSE_ORDER.indexOf(b.pose);
+  return ra - rb || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+}
+
 /**
  * Maps rows to feed items, oldest first. Deleted rows are skipped. A measurement item is one session at the
  * session's time, holding its live entries; a session without live entries, or an entry whose session is not
- * here and live, gives nothing.
+ * here and live, gives nothing. A session's photos (same owner) ride on its item; photos without a standalone
+ * place (no session, or a session that gives no item) are grouped by owner and takenAt into photo items.
  */
 export function buildItems(rows: ItemRows): TimelineItem[] {
   const items: TimelineItem[] = [];
@@ -64,10 +92,40 @@ export function buildItems(rows: ItemRows): TimelineItem[] {
         ownerId: session.ownerId,
         entity: 'measurement_sessions',
         id: session.id,
-        summary: { values: [value] },
+        summary: { values: [value], photos: [] as PhotoSummary[] },
       });
   }
-  items.push(...groups.values());
+  const standalone = new Map<string, TimelineItem>();
+  for (const p of rows.photos) {
+    if (p.deletedAt !== null) continue;
+    const summary: PhotoSummary = {
+      id: p.id,
+      ownerId: p.ownerId,
+      pose: toPose(p.pose),
+      width: p.width,
+      height: p.height,
+    };
+    const card = p.sessionId === null ? undefined : groups.get(p.sessionId);
+    if (card && card.ownerId === p.ownerId) {
+      (card.summary.photos as PhotoSummary[]).push(summary);
+      continue;
+    }
+    const key = `photo:${p.ownerId}:${p.takenAt}`;
+    const existing = standalone.get(key);
+    if (existing) (existing.summary.photos as PhotoSummary[]).push(summary);
+    else
+      standalone.set(key, {
+        key,
+        kind: 'photo',
+        at: p.takenAt,
+        ownerId: p.ownerId,
+        entity: 'photos',
+        id: p.id,
+        summary: { photos: [summary] },
+      });
+  }
+  for (const g of groups.values()) (g.summary.photos as PhotoSummary[]).sort(byPose);
+  items.push(...groups.values(), ...standalone.values());
   for (const s of rows.shots) {
     if (s.deletedAt !== null) continue;
     items.push({

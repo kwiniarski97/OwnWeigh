@@ -8,6 +8,7 @@ const row = { ownerId: o, deletedAt: null as number | null };
 const empty: ItemRows = {
   weights: [],
   sessions: [],
+  photos: [],
   measurements: [],
   shots: [],
   checkins: [],
@@ -21,6 +22,7 @@ describe('buildItems', () => {
         { ...row, id: 'w1', measuredAt: 10, weightKg: 90, note: null },
         { ...row, id: 'w2', measuredAt: 11, weightKg: 91, note: null, deletedAt: 1 },
       ],
+      photos: [],
       sessions: [
         { ...row, id: 's20', measuredAt: 20 },
         { ...row, id: 's30', measuredAt: 30 },
@@ -110,7 +112,7 @@ describe('buildItems', () => {
 });
 
 const local = (d: number, h: number, min = 0) => new Date(2026, 11, d, h, min).getTime();
-const ALL = new Set(['weight', 'measurement', 'shot', 'checkin', 'dose_change'] as const);
+const ALL = new Set(['weight', 'measurement', 'shot', 'checkin', 'dose_change', 'photo'] as const);
 const shot = (id: string, takenAt: number) => ({
   ...row,
   id,
@@ -175,5 +177,119 @@ describe('buildTimeline', () => {
 
   it('is empty when nothing matches', () => {
     expect(buildTimeline(empty, ALL)).toEqual([]);
+  });
+});
+
+describe('photos in the timeline', () => {
+  const photo = (
+    id: string,
+    takenAt: number,
+    extra: Partial<{
+      ownerId: string;
+      pose: 'front' | 'side' | 'back' | null;
+      sessionId: string | null;
+      deletedAt: number | null;
+    }> = {},
+  ) => ({ ...row, id, takenAt, pose: null, sessionId: null, width: 30, height: 40, ...extra });
+  const session = (id: string, measuredAt: number) => ({ ...row, id, measuredAt });
+  const entry = (id: string, sessionId: string) => ({
+    ...row,
+    id,
+    sessionId,
+    typeId: 't1',
+    valueCm: 80,
+  });
+
+  it('standalone photos with same owner and takenAt form one item', () => {
+    const items = buildItems({
+      ...empty,
+      photos: [
+        photo('p1', 100),
+        photo('p2', 100, { pose: 'side' }),
+        photo('p3', 200),
+        photo('p4', 100, { ownerId: 'someone' }),
+      ],
+    });
+    expect(items.map((i) => [i.key, i.id])).toEqual([
+      ['photo:owner:100', 'p1'],
+      ['photo:someone:100', 'p4'],
+      ['photo:owner:200', 'p3'],
+    ]);
+    expect(items[0]).toMatchObject({ kind: 'photo', entity: 'photos', at: 100 });
+    expect((items[0].summary.photos as { id: string }[]).map((p) => p.id)).toEqual(['p1', 'p2']);
+  });
+
+  it('attached photos appear in their session card, sorted by pose', () => {
+    const items = buildItems({
+      ...empty,
+      sessions: [session('s1', 50)],
+      measurements: [entry('m1', 's1')],
+      photos: [
+        photo('pz', 900, { sessionId: 's1' }),
+        photo('pb', 900, { sessionId: 's1', pose: 'back' }),
+        photo('pa', 900, { sessionId: 's1', pose: 'front' }),
+        photo('pc', 900, { sessionId: 's1', pose: 'side' }),
+        photo('pd', 900, { sessionId: 's1' }),
+      ],
+    });
+    expect(items).toHaveLength(1);
+    expect((items[0].summary.photos as { id: string }[]).map((p) => p.id)).toEqual([
+      'pa',
+      'pc',
+      'pb',
+      'pd',
+      'pz',
+    ]);
+  });
+
+  it('photo whose session is not visible falls back to a standalone item at takenAt', () => {
+    const items = buildItems({
+      ...empty,
+      sessions: [session('gone', 50)],
+      measurements: [],
+      photos: [photo('p1', 700, { sessionId: 'gone' }), photo('p2', 800, { sessionId: 'unknown' })],
+    });
+    expect(items.map((i) => [i.kind, i.at, i.id])).toEqual([
+      ['photo', 700, 'p1'],
+      ['photo', 800, 'p2'],
+    ]);
+  });
+
+  it('deleted photos are skipped', () => {
+    const items = buildItems({
+      ...empty,
+      sessions: [session('s1', 50)],
+      measurements: [entry('m1', 's1')],
+      photos: [
+        photo('p1', 100, { deletedAt: 3 }),
+        photo('p2', 60, { sessionId: 's1', deletedAt: 3 }),
+      ],
+    });
+    expect(items.map((i) => i.kind)).toEqual(['measurement']);
+    expect(items[0].summary.photos).toEqual([]);
+  });
+
+  it('filter: photo off hides standalone photo items but keeps photos in measurement cards', () => {
+    const rows: ItemRows = {
+      ...empty,
+      sessions: [session('s1', 50)],
+      measurements: [entry('m1', 's1')],
+      photos: [photo('p1', 100), photo('p2', 60, { sessionId: 's1' })],
+    };
+    const days = buildTimeline(rows, new Set(['measurement'] as const));
+    const items = days.flatMap((d) => d.items);
+    expect(items.map((i) => i.kind)).toEqual(['measurement']);
+    expect(items[0].summary.photos).toHaveLength(1);
+  });
+
+  it('filter: only photo on hides measurement cards', () => {
+    const rows: ItemRows = {
+      ...empty,
+      sessions: [session('s1', 50)],
+      measurements: [entry('m1', 's1')],
+      photos: [photo('p1', 100), photo('p2', 60, { sessionId: 's1' })],
+    };
+    const items = buildTimeline(rows, new Set(['photo'] as const)).flatMap((d) => d.items);
+    expect(items.map((i) => i.kind)).toEqual(['photo']);
   });
 });

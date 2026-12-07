@@ -146,6 +146,7 @@ describe('buildTodayModel latest measurement', () => {
     const row = { ownerId: 'o', deletedAt: null };
     const entries = buildItems({
       weights: [{ ...row, id: 'w', measuredAt: 400, weightKg: 90, note: null }],
+      photos: [],
       sessions: [{ ...row, id: 's', measuredAt: 500 }],
       measurements: [{ ...row, id: 'm', sessionId: 's', typeId: 't', valueCm: 80 }],
       shots: [],

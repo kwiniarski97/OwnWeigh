@@ -19,11 +19,14 @@ import { useAppTheme } from '../../theme/theme';
 import { EmptyState } from '../../ui/EmptyState';
 import { PersonSwitcher } from '../../ui/PersonSwitcher';
 import { useViewingPerson } from '../viewing/ViewingPersonContext';
+import { countSessionPhotos } from '../measurements/sessions-repo';
+import { PhotoThumb } from '../photos/PhotoThumb';
+import { removeOwnFiles } from '../photos/photo-repo';
 import { deleteOwnItem } from './delete-item';
-import { buildTimeline, type TimelineItem, type TimelineKind } from './items';
+import { buildTimeline, type PhotoSummary, type TimelineItem, type TimelineKind } from './items';
 import { useTimelineRows } from './use-timeline';
 
-const KINDS: TimelineKind[] = ['weight', 'measurement', 'shot', 'checkin', 'dose_change'];
+const KINDS: TimelineKind[] = ['weight', 'measurement', 'shot', 'checkin', 'dose_change', 'photo'];
 
 const KIND_ICON: Record<TimelineKind, string> = {
   weight: 'scale-bathroom',
@@ -31,6 +34,7 @@ const KIND_ICON: Record<TimelineKind, string> = {
   shot: 'needle',
   checkin: 'emoticon-happy-outline',
   dose_change: 'arrow-up-bold-circle-outline',
+  photo: 'camera-outline',
 };
 
 type TypeNames = Map<string, string>;
@@ -55,6 +59,8 @@ function useSummary(names: TypeNames) {
         });
       case 'checkin':
         return t('timeline.item.checkin', { mood: s.mood as number });
+      case 'photo':
+        return t('timeline.item.photo', { count: (s.photos as unknown[]).length });
       case 'dose_change':
         return t('timeline.item.doseChange', { dose: formatMg(s.doseMg as number) });
       default: {
@@ -73,13 +79,13 @@ function useSummary(names: TypeNames) {
   };
 }
 
-type Pending = { item: TimelineItem; step: 'menu' | 'confirm' };
+type Pending = { item: TimelineItem; step: 'menu' | 'confirm'; photoCount?: number };
 
 function TimelineContent() {
   const { t } = useTranslation();
   const theme = useAppTheme();
   const router = useRouter();
-  const { db, engine, appTooOld, account } = useSession();
+  const { db, engine, appTooOld, account, photoFs } = useSession();
   const visibility = useVisibility();
   const { ownerId, isMe } = useViewingPerson();
   const me = account?.userId ?? '';
@@ -142,12 +148,17 @@ function TimelineContent() {
       case 'measurement':
         router.push({ pathname: '/log/measurements', params });
         break;
+      case 'photo':
+        router.push({ pathname: '/log/photo', params });
+        break;
     }
   }
 
   function onDelete(item: TimelineItem) {
     try {
-      deleteOwnItem(db!, me, item, Date.now());
+      const { removedPhotoIds } = deleteOwnItem(db!, me, item, Date.now());
+      // Best effort and after the rows are gone: a file left behind is never shown again.
+      if (photoFs) removeOwnFiles(photoFs, removedPhotoIds);
       setPending(null);
     } catch {
       setDeleteFailed(true);
@@ -207,6 +218,7 @@ function TimelineContent() {
         renderItem={({ item }) => {
           const summary = summarize(item);
           const time = formatTime(new Date(item.at));
+          const photoList = (item.summary.photos as PhotoSummary[] | undefined) ?? [];
           const row = (
             <View
               style={{
@@ -238,6 +250,23 @@ function TimelineContent() {
                 <Text variant="bodySmall" style={muted}>
                   {time}
                 </Text>
+                {photoList.length > 0 ? (
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+                    {photoList.map((p) => (
+                      <PhotoThumb
+                        key={p.id}
+                        photo={p}
+                        size={72}
+                        onPress={() =>
+                          router.push({
+                            pathname: '/photo/[id]',
+                            params: { id: p.id, revealed: '1' },
+                          })
+                        }
+                      />
+                    ))}
+                  </View>
+                ) : null}
               </View>
             </View>
           );
@@ -295,7 +324,16 @@ function TimelineContent() {
                   testID="menu-delete"
                   title={t('timeline.menu.delete')}
                   left={(p) => <List.Icon {...p} icon="trash-can-outline" />}
-                  onPress={() => setPending({ item: pending.item, step: 'confirm' })}
+                  onPress={() =>
+                    setPending({
+                      item: pending.item,
+                      step: 'confirm',
+                      photoCount:
+                        pending.item.kind === 'measurement'
+                          ? countSessionPhotos(db!, me, pending.item.id)
+                          : 0,
+                    })
+                  }
                 />
               </View>
             ) : null}
@@ -305,6 +343,11 @@ function TimelineContent() {
           <Dialog.Title>{t('timeline.confirm.title')}</Dialog.Title>
           <Dialog.Content>
             <Text variant="bodyMedium">{t('timeline.confirm.body')}</Text>
+            {pending?.photoCount ? (
+              <Text variant="bodyMedium" style={{ marginTop: 8 }}>
+                {t('timeline.delete.withPhotos', { count: pending.photoCount })}
+              </Text>
+            ) : null}
             {deleteFailed ? (
               <Text variant="bodyMedium" style={{ color: theme.colors.error, marginTop: 8 }}>
                 {t('timeline.deleteFailed')}

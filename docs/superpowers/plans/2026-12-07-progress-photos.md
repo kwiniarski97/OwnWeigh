@@ -844,7 +844,7 @@ git add apps/mobile && git commit -m "feat(mobile): attach photos to measurement
   - Measurement delete confirm: when `countSessionPhotos > 0`, append `timeline.delete.withPhotos` with i18next plural keys `_one` / `_few` / `_many` ("Usuniesz też {{count}} zdjęcie." / "… zdjęcia." / "… zdjęć.").
 - `use-timeline.ts` queries sessions and photos with the same visibility rules as the other entities. Today's latest-entries view, if it uses `buildItems`, gets photos automatically. Check, and pass the new rows.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 `timeline-items.test.ts`:
 - `standalone photos with same owner and takenAt form one item`
@@ -857,21 +857,21 @@ git add apps/mobile && git commit -m "feat(mobile): attach photos to measurement
 `timeline-delete.test.ts`:
 - `deleting a photo item deletes the whole group and returns ids`
 
-- [ ] **Step 2: Run them and confirm they fail**
+- [x] **Step 2: Run them and confirm they fail**
 
 Run: `cd apps/mobile && pnpm vitest run test/timeline-items.test.ts test/timeline-delete.test.ts`
 Expected: FAIL
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 `deleteOwnItem` returns `{ removedPhotoIds: string[] }` (empty for other kinds). `TimelineScreen` removes the files after it returns.
 
-- [ ] **Step 4: Run the tests and confirm they pass**
+- [x] **Step 4: Run the tests and confirm they pass**
 
 Run: `cd apps/mobile && pnpm vitest run && pnpm typecheck`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/mobile && git commit -m "feat(mobile): photos on the Timeline with filter, edit and delete"

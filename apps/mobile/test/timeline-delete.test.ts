@@ -12,6 +12,7 @@ import {
   sideEffects,
   weightEntries,
 } from '../src/db/schema';
+import { savePhotos } from '../src/features/photos/photo-repo';
 import { saveMeasurementSession } from '../src/features/measurements/sessions-repo';
 import { deleteOwnItem } from '../src/features/timeline/delete-item';
 import type { TimelineItem } from '../src/features/timeline/items';
@@ -74,7 +75,8 @@ describe('deleteOwnItem', () => {
     const photo = { id: newId(), pose: null, width: 10, height: 10 };
     const id = saveMeasurementSession(db, me, [{ typeId, valueCm: 80 }], 100, [photo], 1);
     const later = saveMeasurementSession(db, me, [{ typeId, valueCm: 79 }], 200, [], 1);
-    deleteOwnItem(db, me, item('measurement', 'measurement_sessions', id, me, 100), 5);
+    const res = deleteOwnItem(db, me, item('measurement', 'measurement_sessions', id, me, 100), 5);
+    expect(res.removedPhotoIds).toEqual([photo.id]);
     expect(
       db.select().from(measurementSessions).where(eq(measurementSessions.id, id)).get(),
     ).toMatchObject({ deletedAt: 5 });
@@ -82,6 +84,39 @@ describe('deleteOwnItem', () => {
     expect(entries.find((e) => e.sessionId === id)?.deletedAt).toBe(5);
     expect(entries.find((e) => e.sessionId === later)?.deletedAt).toBeNull();
     expect(db.select().from(photos).get()?.deletedAt).toBe(5);
+  });
+
+  it('deleting a photo item deletes the whole group and returns ids', () => {
+    const db = makeTestDb();
+    const a = { id: newId(), pose: null, width: 30, height: 40 };
+    const b = { id: newId(), pose: null, width: 30, height: 40 };
+    const c = { id: newId(), pose: null, width: 30, height: 40 };
+    savePhotos(db, me, [a, b], 100, 1);
+    savePhotos(db, me, [c], 200, 1);
+    const res = deleteOwnItem(db, me, item('photo', 'photos', a.id, me, 100), 5);
+    expect([...res.removedPhotoIds].sort()).toEqual([a.id, b.id].sort());
+    const rows = db.select().from(photos).all();
+    expect(rows.find((r) => r.id === a.id)?.deletedAt).toBe(5);
+    expect(rows.find((r) => r.id === b.id)?.deletedAt).toBe(5);
+    expect(rows.find((r) => r.id === c.id)?.deletedAt).toBeNull();
+    expect(
+      deleteOwnItem(
+        db,
+        me,
+        item(
+          'weight',
+          'weight_entries',
+          insertOwn(
+            db,
+            'weight_entries',
+            { ownerId: me, weightKg: 80, measuredAt: 1, note: null },
+            1,
+          ).id,
+          me,
+        ),
+        5,
+      ),
+    ).toEqual({ removedPhotoIds: [] });
   });
 
   it('refuses rows that are not mine, changing nothing', () => {

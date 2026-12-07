@@ -138,6 +138,10 @@
       "shot": "Zastrzyk: {{dose}}, {{site}}",
       "checkin": "Samopoczucie: {{mood}} z 5",
       "measurement": "Pomiary ciała",
+      "photo_one": "{{count}} zdjęcie",
+      "photo_few": "{{count}} zdjęcia",
+      "photo_many": "{{count}} zdjęć",
+      "photo_other": "{{count}} zdjęcia",
       "doseChange": "Nowa dawka: {{dose}}",
       "unknownSite": "nieznane miejsce"
     },
@@ -234,9 +238,15 @@
       "measurement": "Pomiary",
       "shot": "Zastrzyki",
       "checkin": "Samopoczucie",
-      "dose_change": "Zmiany dawki"
+      "dose_change": "Zmiany dawki",
+      "photo": "Zdjęcia"
     },
     "item": {
+      "photo_one": "{{count}} zdjęcie",
+      "photo_few": "{{count}} zdjęcia",
+      "photo_many": "{{count}} zdjęć",
+      "photo_other": "{{count}} zdjęcia",
+      "measurementPhotos": "Zdjęcia",
       "weight": "Waga: {{value}}",
       "measurement": "Pomiary: {{list}}",
       "measurementValue": "{{name}} {{value}}",
@@ -255,6 +265,12 @@
     "confirm": {
       "title": "Usunąć ten wpis?",
       "body": "Zniknie też z urządzeń osób, którym udostępniasz dane. Tego nie można cofnąć."
+    },
+    "delete": {
+      "withPhotos_one": "Usuniesz też {{count}} zdjęcie.",
+      "withPhotos_few": "Usuniesz też {{count}} zdjęcia.",
+      "withPhotos_many": "Usuniesz też {{count}} zdjęć.",
+      "withPhotos_other": "Usuniesz też {{count}} zdjęcia."
     },
     "deleteFailed": "Nie udało się usunąć. Spróbuj ponownie.",
     "otherEmpty": "{{name}} nie ma jeszcze wpisów do pokazania."

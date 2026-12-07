@@ -8,6 +8,7 @@ import {
   measurementEntries,
   measurementSessions,
   medications,
+  photos,
   profile,
   shots,
   weightEntries,
@@ -81,6 +82,15 @@ export function useToday(
       .limit(RECENT),
     [ownerId],
   );
+  const photosQ = useLiveQuery(
+    db
+      .select()
+      .from(photos)
+      .where(and(eq(photos.ownerId, ownerId), isNull(photos.sessionId), isNull(photos.deletedAt)))
+      .orderBy(desc(photos.takenAt))
+      .limit(RECENT),
+    [ownerId],
+  );
   const sessionIds = sessionsQ.data.map((x) => x.id);
   const measQ = useLiveQuery(
     db
@@ -96,7 +106,7 @@ export function useToday(
     [ownerId, sessionIds.join(',')],
   );
 
-  const all = [profileQ, weightsQ, medsQ, shotsQ, doseQ, checkinsQ, sessionsQ, measQ];
+  const all = [profileQ, weightsQ, medsQ, shotsQ, doseQ, checkinsQ, sessionsQ, measQ, photosQ];
   const loaded = all.every((q) => !q.error && q.updatedAt !== undefined);
 
   const model = useMemo(() => {
@@ -113,6 +123,7 @@ export function useToday(
       entries: buildItems({
         weights: weightsQ.data,
         sessions: sessionsQ.data,
+        photos: photosQ.data,
         measurements: measQ.data,
         shots: shotsQ.data.slice(0, RECENT),
         checkins: checkinsQ.data,
@@ -129,6 +140,7 @@ export function useToday(
     checkinsQ.data,
     sessionsQ.data,
     measQ.data,
+    photosQ.data,
     now,
   ]);
 

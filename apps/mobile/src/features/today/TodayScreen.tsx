@@ -38,6 +38,7 @@ const KIND_ICON: Record<TimelineItem['kind'], string> = {
   shot: 'needle',
   checkin: 'emoticon-happy-outline',
   dose_change: 'arrow-up-bold-circle-outline',
+  photo: 'camera-outline',
 };
 
 function LatestRow({ item, now }: { item: TimelineItem; now: number }) {
@@ -60,6 +61,9 @@ function LatestRow({ item, now }: { item: TimelineItem; now: number }) {
       break;
     case 'dose_change':
       text = t('today.latest.doseChange', { dose: formatMg(s.doseMg as number) });
+      break;
+    case 'photo':
+      text = t('today.latest.photo', { count: (s.photos as unknown[]).length });
       break;
     default:
       text = t('today.latest.measurement');
