@@ -1,11 +1,12 @@
 import { useMemo } from 'react';
-import { and, desc, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import type { AppDb } from '../../db/schema';
 import {
   checkins,
   doseChanges,
   measurementEntries,
+  measurementSessions,
   medications,
   profile,
   shots,
@@ -14,9 +15,8 @@ import {
 import { buildItems } from '../timeline/items';
 import { buildTodayModel, TODAY_LATEST_COUNT, type TodayModel } from './today-model';
 
-/** Rows read per kind for "latest"; measurements get extra since several rows merge into one item. */
+/** Rows read per kind for "latest" (a measurement session is one item). */
 const RECENT = TODAY_LATEST_COUNT;
-const RECENT_MEASUREMENTS = TODAY_LATEST_COUNT * 12;
 
 /** Live Today model for one owner (me or someone who shares with me), from the local database. */
 export function useToday(
@@ -72,17 +72,30 @@ export function useToday(
       .limit(RECENT),
     [ownerId],
   );
+  const sessionsQ = useLiveQuery(
+    db
+      .select()
+      .from(measurementSessions)
+      .where(and(eq(measurementSessions.ownerId, ownerId), isNull(measurementSessions.deletedAt)))
+      .orderBy(desc(measurementSessions.measuredAt))
+      .limit(RECENT),
+    [ownerId],
+  );
+  const sessionIds = sessionsQ.data.map((x) => x.id);
   const measQ = useLiveQuery(
     db
       .select()
       .from(measurementEntries)
-      .where(and(eq(measurementEntries.ownerId, ownerId), isNull(measurementEntries.deletedAt)))
-      .orderBy(desc(measurementEntries.measuredAt))
-      .limit(RECENT_MEASUREMENTS),
-    [ownerId],
+      .where(
+        and(
+          inArray(measurementEntries.sessionId, sessionIds),
+          isNull(measurementEntries.deletedAt),
+        ),
+      ),
+    [ownerId, sessionIds.join(',')],
   );
 
-  const all = [profileQ, weightsQ, medsQ, shotsQ, doseQ, checkinsQ, measQ];
+  const all = [profileQ, weightsQ, medsQ, shotsQ, doseQ, checkinsQ, sessionsQ, measQ];
   const loaded = all.every((q) => !q.error && q.updatedAt !== undefined);
 
   const model = useMemo(() => {
@@ -98,6 +111,7 @@ export function useToday(
       doseChanges: doseQ.data,
       entries: buildItems({
         weights: weightsQ.data,
+        sessions: sessionsQ.data,
         measurements: measQ.data,
         shots: shotsQ.data.slice(0, RECENT),
         checkins: checkinsQ.data,
@@ -112,6 +126,7 @@ export function useToday(
     shotsQ.data,
     doseQ.data,
     checkinsQ.data,
+    sessionsQ.data,
     measQ.data,
     now,
   ]);

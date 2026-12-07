@@ -330,7 +330,7 @@ git add apps/mobile/src/db apps/mobile/test && git commit -m "feat(mobile): meas
 - `TimelineItem` for a measurement: `key: 'measurement:<sessionId>'`, `entity: 'measurement_sessions'`, `id: sessionId`, `at: session.measuredAt`, `summary.values` as before. A session with no live entries, or an entry whose session is missing, produces no item.
 - Charts, Today and dev-seed join entries to sessions for the time (`innerJoin(measurementSessions, eq(measurementEntries.sessionId, measurementSessions.id))`, live on both sides). `chart-data.ts` input keeps the shape `{ typeId, measuredAt, valueCm }`, built from the join.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 `sessions-repo.test.ts`:
 - `save creates one session, one entry per value and attached photos at measuredAt` (photos are `pending`, `sessionId` set, `takenAt === measuredAt`)
@@ -345,21 +345,21 @@ git add apps/mobile/src/db apps/mobile/test && git commit -m "feat(mobile): meas
 `timeline-delete.test.ts`: `deleting a measurement item deletes the session, entries and photos`.
 `chart-data` / `today-model` / `dev-seed`: update fixtures to sessions. Add `today reads the latest measurement time from its session`.
 
-- [ ] **Step 2: Run them and confirm they fail**
+- [x] **Step 2: Run them and confirm they fail**
 
 Run: `cd apps/mobile && pnpm vitest run`
 Expected: FAIL in the files above
 
-- [ ] **Step 3: Implement sessions-repo and update the readers and the sheet to the interfaces above**
+- [x] **Step 3: Implement sessions-repo and update the readers and the sheet to the interfaces above**
 
 `MeasurementsSheet` in edit mode receives a `sessionId` (route param rename from the entry id). It passes `addPhotos: []` and `removePhotoIds: []` until Task 14.
 
-- [ ] **Step 4: Run all mobile checks and confirm they pass**
+- [x] **Step 4: Run all mobile checks and confirm they pass**
 
 Run: `cd apps/mobile && pnpm vitest run && pnpm typecheck`
 Expected: PASS (typecheck is green again)
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/mobile && git commit -m "feat(mobile): measurement sessions replace measuredAt grouping"

@@ -32,6 +32,21 @@ export function pickMeasurementTypes<T extends TypeRow>(
 }
 
 /** One type's values in [from, to], oldest first. */
+/** Each live entry with the time of its live session; entries without one are dropped. */
+export function entriesWithTime(
+  entries: { sessionId: string; typeId: string; valueCm: number; deletedAt: number | null }[],
+  sessions: { id: string; measuredAt: number; deletedAt: number | null }[],
+): { typeId: string; measuredAt: number; valueCm: number }[] {
+  const at = new Map(sessions.filter((x) => x.deletedAt === null).map((x) => [x.id, x.measuredAt]));
+  const out: { typeId: string; measuredAt: number; valueCm: number }[] = [];
+  for (const e of entries) {
+    const measuredAt = at.get(e.sessionId);
+    if (e.deletedAt === null && measuredAt !== undefined)
+      out.push({ typeId: e.typeId, measuredAt, valueCm: e.valueCm });
+  }
+  return out;
+}
+
 export function buildMeasurementSeries(
   entries: { typeId: string; measuredAt: number; valueCm: number }[],
   typeId: string,

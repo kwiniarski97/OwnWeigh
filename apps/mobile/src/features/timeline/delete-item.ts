@@ -3,12 +3,13 @@ import { type AppDb } from '../../db/schema';
 import { getOwnCheckin } from '../log/checkin-repo';
 import { getOwnShot } from '../log/shot-defaults';
 import { getOwnWeight } from '../log/weight-repo';
-import { deleteMeasurementGroup } from '../measurements/types-repo';
+import { deleteMeasurementSession } from '../measurements/sessions-repo';
 import type { TimelineItem } from './items';
 
 /**
  * Soft-deletes one of my timeline items. The row itself is checked for ownership (the local db also holds
- * other people's shared rows). A check-in takes its live side effects with it, a measurement item its whole group.
+ * other people's shared rows). A check-in takes its live side effects with it, a measurement item its
+ * session's entries and photos.
  */
 export function deleteOwnItem(db: AppDb, me: string, item: TimelineItem, now: number): void {
   if (item.ownerId !== me) throw new Error('not my item');
@@ -30,7 +31,7 @@ export function deleteOwnItem(db: AppDb, me: string, item: TimelineItem, now: nu
         return;
       }
       case 'measurement':
-        deleteMeasurementGroup(tx, me, item.id, now);
+        deleteMeasurementSession(tx, me, item.id, now);
         return;
       default:
         throw new Error('this item cannot be deleted here');

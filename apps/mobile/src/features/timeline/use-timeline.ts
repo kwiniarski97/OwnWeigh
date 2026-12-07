@@ -4,6 +4,7 @@ import {
   checkins,
   doseChanges,
   measurementEntries,
+  measurementSessions,
   measurementTypes,
   shots,
   weightEntries,
@@ -15,6 +16,10 @@ import type { ItemRows } from './items';
 export function useTimelineRows(db: AppDb, ownerId: string) {
   const w = useLiveQuery(
     db.select().from(weightEntries).where(eq(weightEntries.ownerId, ownerId)),
+    [ownerId],
+  );
+  const ms = useLiveQuery(
+    db.select().from(measurementSessions).where(eq(measurementSessions.ownerId, ownerId)),
     [ownerId],
   );
   const m = useLiveQuery(
@@ -35,9 +40,10 @@ export function useTimelineRows(db: AppDb, ownerId: string) {
       .where(and(eq(measurementTypes.ownerId, ownerId))),
     [ownerId],
   );
-  const all = [w, m, s, c, d, types];
+  const all = [w, ms, m, s, c, d, types];
   const rows: ItemRows = {
     weights: w.data,
+    sessions: ms.data,
     measurements: m.data,
     shots: s.data,
     checkins: c.data,

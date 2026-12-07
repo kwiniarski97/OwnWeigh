@@ -4,6 +4,7 @@ import {
   comparisonPartner,
   buildComparison,
   buildMeasurementSeries,
+  entriesWithTime,
   pickMeasurementTypes,
   sideEffectDoseRows,
 } from '../src/features/charts/chart-data';
@@ -59,6 +60,24 @@ describe('buildMeasurementSeries', () => {
     expect(buildMeasurementSeries(es, 'a', null, 200)).toEqual([
       { t: 50, v: 0.5 },
       { t: 100, v: 1 },
+    ]);
+  });
+});
+
+describe('entriesWithTime', () => {
+  it('takes each live entry time from its live session', () => {
+    const sessions = [
+      { id: 's1', measuredAt: 100, deletedAt: null },
+      { id: 's2', measuredAt: 200, deletedAt: 9 },
+    ];
+    const entries = [
+      { sessionId: 's1', typeId: 'a', valueCm: 1, deletedAt: null },
+      { sessionId: 's1', typeId: 'b', valueCm: 2, deletedAt: 9 },
+      { sessionId: 's2', typeId: 'a', valueCm: 3, deletedAt: null },
+      { sessionId: 'nope', typeId: 'a', valueCm: 4, deletedAt: null },
+    ];
+    expect(entriesWithTime(entries, sessions)).toEqual([
+      { typeId: 'a', measuredAt: 100, valueCm: 1 },
     ]);
   });
 });

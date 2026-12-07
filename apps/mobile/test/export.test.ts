@@ -130,6 +130,9 @@ describe('buildExportZip', () => {
     expect(csv.split('\r\n')[0]).toBe(
       'id,measuredAt,measuredAtIso,weightKg,note,createdAt,createdAtIso,updatedAt,updatedAtIso',
     );
+    expect(strFromU8(files['measurement_entries.csv']).split('\r\n')[0]).toBe(
+      'id,sessionId,typeId,valueCm,createdAt,createdAtIso,updatedAt,updatedAtIso',
+    );
     expect(csv).toContain("'=HYPERLINK");
     expect(csv).not.toContain(bob);
     expect((JSON.parse(strFromU8(files['export.json'])) as { app: string }).app).toBe(

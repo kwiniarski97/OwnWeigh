@@ -4,19 +4,31 @@ import { buildItems, buildTimeline, type ItemRows } from '../src/features/timeli
 process.env.TZ = 'Europe/Warsaw';
 
 const o = 'owner';
-const row = { ownerId: o, deletedAt: null };
+const row = { ownerId: o, deletedAt: null as number | null };
+const empty: ItemRows = {
+  weights: [],
+  sessions: [],
+  measurements: [],
+  shots: [],
+  checkins: [],
+  doseChanges: [],
+};
 
 describe('buildItems', () => {
-  it('merges measurements at the same measuredAt and skips deleted rows', () => {
+  it('merges measurements of one session and skips deleted rows', () => {
     const items = buildItems({
       weights: [
         { ...row, id: 'w1', measuredAt: 10, weightKg: 90, note: null },
         { ...row, id: 'w2', measuredAt: 11, weightKg: 91, note: null, deletedAt: 1 },
       ],
+      sessions: [
+        { ...row, id: 's20', measuredAt: 20 },
+        { ...row, id: 's30', measuredAt: 30 },
+      ],
       measurements: [
-        { ...row, id: 'm1', typeId: 't1', measuredAt: 20, valueCm: 80 },
-        { ...row, id: 'm2', typeId: 't2', measuredAt: 20, valueCm: 100 },
-        { ...row, id: 'm3', typeId: 't1', measuredAt: 30, valueCm: 79 },
+        { ...row, id: 'm1', sessionId: 's20', typeId: 't1', valueCm: 80 },
+        { ...row, id: 'm2', sessionId: 's20', typeId: 't2', valueCm: 100 },
+        { ...row, id: 'm3', sessionId: 's30', typeId: 't1', valueCm: 79 },
       ],
       shots: [
         {
@@ -41,12 +53,50 @@ describe('buildItems', () => {
       ['dose_change', 60],
     ]);
     const merged = items.find((i) => i.at === 20)!;
-    expect(merged.entity).toBe('measurement_entries');
+    expect(merged).toMatchObject({
+      key: 'measurement:s20',
+      entity: 'measurement_sessions',
+      id: 's20',
+    });
     expect(merged.summary.values).toHaveLength(2);
+  });
+
+  it("entries group by sessionId at the session's time", () => {
+    const items = buildItems({
+      ...empty,
+      sessions: [
+        { ...row, id: 'a', measuredAt: 500 },
+        { ...row, id: 'b', measuredAt: 500 },
+      ],
+      measurements: [
+        { ...row, id: 'm1', sessionId: 'a', typeId: 't1', valueCm: 80 },
+        { ...row, id: 'm2', sessionId: 'b', typeId: 't1', valueCm: 81 },
+        { ...row, id: 'm3', sessionId: 'a', typeId: 't2', valueCm: 90 },
+      ],
+    });
+    expect(items.map((i) => [i.id, i.at, (i.summary.values as unknown[]).length])).toEqual([
+      ['a', 500, 2],
+      ['b', 500, 1],
+    ]);
+  });
+
+  it('entry without a visible session is skipped', () => {
+    const items = buildItems({
+      ...empty,
+      sessions: [
+        { ...row, id: 'gone', measuredAt: 10, deletedAt: 5 },
+        { ...row, id: 'empty', measuredAt: 20 },
+      ],
+      measurements: [
+        { ...row, id: 'm1', sessionId: 'gone', typeId: 't1', valueCm: 80 },
+        { ...row, id: 'm2', sessionId: 'missing', typeId: 't1', valueCm: 80 },
+        { ...row, id: 'm3', sessionId: 'empty', typeId: 't1', valueCm: 80, deletedAt: 5 },
+      ],
+    });
+    expect(items).toEqual([]);
   });
 });
 
-const empty: ItemRows = { weights: [], measurements: [], shots: [], checkins: [], doseChanges: [] };
 const local = (d: number, h: number, min = 0) => new Date(2026, 11, d, h, min).getTime();
 const ALL = new Set(['weight', 'measurement', 'shot', 'checkin', 'dose_change'] as const);
 const shot = (id: string, takenAt: number) => ({
@@ -60,14 +110,15 @@ const shot = (id: string, takenAt: number) => ({
 });
 
 describe('buildTimeline', () => {
-  it('merges 3 measurements at the same time into one item', () => {
+  it('merges 3 measurements of one session into one item', () => {
     const days = buildTimeline(
       {
         ...empty,
+        sessions: [{ ...row, id: 's', measuredAt: local(5, 8) }],
         measurements: [
-          { ...row, id: 'm1', typeId: 't1', measuredAt: local(5, 8), valueCm: 80 },
-          { ...row, id: 'm2', typeId: 't2', measuredAt: local(5, 8), valueCm: 100 },
-          { ...row, id: 'm3', typeId: 't3', measuredAt: local(5, 8), valueCm: 40 },
+          { ...row, id: 'm1', sessionId: 's', typeId: 't1', valueCm: 80 },
+          { ...row, id: 'm2', sessionId: 's', typeId: 't2', valueCm: 100 },
+          { ...row, id: 'm3', sessionId: 's', typeId: 't3', valueCm: 40 },
         ],
       },
       ALL,

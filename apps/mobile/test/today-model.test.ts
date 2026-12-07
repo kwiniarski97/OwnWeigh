@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Schedule } from '@ow/shared';
 import { buildTodayModel } from '../src/features/today/today-model';
-import type { TimelineItem } from '../src/features/timeline/items';
+import { buildItems, type TimelineItem } from '../src/features/timeline/items';
 
 const weekly: Schedule = { type: 'weekly', weekday: 7, time: '18:00' };
 const profile = { startWeightKg: 100, goalWeightKg: 80 };
@@ -138,5 +138,21 @@ describe('buildTodayModel latest', () => {
   it('keeps the 5 newest items', () => {
     const m = buildTodayModel({ ...base, entries: [1, 9, 3, 7, 5, 8, 2].map(item) });
     expect(m.latest.map((i) => i.at)).toEqual([9, 8, 7, 5, 3]);
+  });
+});
+
+describe('buildTodayModel latest measurement', () => {
+  it('today reads the latest measurement time from its session', () => {
+    const row = { ownerId: 'o', deletedAt: null };
+    const entries = buildItems({
+      weights: [{ ...row, id: 'w', measuredAt: 400, weightKg: 90, note: null }],
+      sessions: [{ ...row, id: 's', measuredAt: 500 }],
+      measurements: [{ ...row, id: 'm', sessionId: 's', typeId: 't', valueCm: 80 }],
+      shots: [],
+      checkins: [],
+      doseChanges: [],
+    });
+    const m = buildTodayModel({ ...base, entries });
+    expect(m.latest[0]).toMatchObject({ kind: 'measurement', id: 's', at: 500 });
   });
 });

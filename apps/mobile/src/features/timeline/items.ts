@@ -14,7 +14,8 @@ type Row = { id: string; ownerId: string; deletedAt: number | null };
 
 export type ItemRows = {
   weights: (Row & { measuredAt: number; weightKg: number; note: string | null })[];
-  measurements: (Row & { typeId: string; measuredAt: number; valueCm: number })[];
+  sessions: (Row & { measuredAt: number })[];
+  measurements: (Row & { sessionId: string; typeId: string; valueCm: number })[];
   shots: (Row & {
     medicationId: string;
     takenAt: number;
@@ -26,7 +27,11 @@ export type ItemRows = {
   doseChanges: (Row & { medicationId: string; doseMg: number; effectiveFrom: number })[];
 };
 
-/** Maps rows to feed items, oldest first. Deleted rows are skipped; measurements sharing measuredAt merge. */
+/**
+ * Maps rows to feed items, oldest first. Deleted rows are skipped. A measurement item is one session at the
+ * session's time, holding its live entries; a session without live entries, or an entry whose session is not
+ * here and live, gives nothing.
+ */
 export function buildItems(rows: ItemRows): TimelineItem[] {
   const items: TimelineItem[] = [];
   for (const w of rows.weights) {
@@ -41,21 +46,23 @@ export function buildItems(rows: ItemRows): TimelineItem[] {
       summary: { weightKg: w.weightKg, note: w.note },
     });
   }
+  const sessions = new Map(rows.sessions.filter((x) => x.deletedAt === null).map((x) => [x.id, x]));
   const groups = new Map<string, TimelineItem>();
   for (const m of rows.measurements) {
     if (m.deletedAt !== null) continue;
-    const key = `measurement:${m.ownerId}:${m.measuredAt}`;
+    const session = sessions.get(m.sessionId);
+    if (!session) continue;
     const value = { id: m.id, typeId: m.typeId, valueCm: m.valueCm };
-    const existing = groups.get(key);
+    const existing = groups.get(session.id);
     if (existing) (existing.summary.values as unknown[]).push(value);
     else
-      groups.set(key, {
-        key,
+      groups.set(session.id, {
+        key: `measurement:${session.id}`,
         kind: 'measurement',
-        at: m.measuredAt,
-        ownerId: m.ownerId,
-        entity: 'measurement_entries',
-        id: m.id,
+        at: session.measuredAt,
+        ownerId: session.ownerId,
+        entity: 'measurement_sessions',
+        id: session.id,
         summary: { values: [value] },
       });
   }

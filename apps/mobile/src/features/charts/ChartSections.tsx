@@ -8,6 +8,7 @@ import {
   checkins,
   doseChanges,
   measurementEntries,
+  measurementSessions,
   measurementTypes,
   medications,
   profile,
@@ -23,6 +24,7 @@ import { useVisibility } from '../../sync/status';
 import {
   buildComparison,
   buildMeasurementSeries,
+  entriesWithTime,
   chooseMedication,
   comparisonPartner,
   pickMeasurementTypes,
@@ -68,27 +70,38 @@ export function MeasurementsSection({ db, ownerId, from, now }: SectionProps) {
     db.select().from(measurementTypes).where(eq(measurementTypes.ownerId, ownerId)),
     [ownerId],
   );
-  const entriesQ = useLiveQuery(
+  // Two live queries joined in JS: a live query only refreshes on its own table, and a time edit
+  // changes only the session.
+  const sessionsQ = useLiveQuery(
     db
-      .select({
-        typeId: measurementEntries.typeId,
-        measuredAt: measurementEntries.measuredAt,
-        valueCm: measurementEntries.valueCm,
-      })
+      .select()
+      .from(measurementSessions)
+      .where(and(eq(measurementSessions.ownerId, ownerId), isNull(measurementSessions.deletedAt))),
+    [ownerId],
+  );
+  const rawEntriesQ = useLiveQuery(
+    db
+      .select()
       .from(measurementEntries)
       .where(and(eq(measurementEntries.ownerId, ownerId), isNull(measurementEntries.deletedAt))),
     [ownerId],
   );
+  const entries = useMemo(
+    () => entriesWithTime(rawEntriesQ.data, sessionsQ.data),
+    [rawEntriesQ.data, sessionsQ.data],
+  );
   const types = useMemo(
-    () => pickMeasurementTypes(typesQ.data, entriesQ.data, ownerId),
-    [typesQ.data, entriesQ.data, ownerId],
+    () => pickMeasurementTypes(typesQ.data, entries, ownerId),
+    [typesQ.data, entries, ownerId],
   );
   const selected = types.find((x) => x.id === picked) ?? types[0];
   const points = useMemo(
-    () => (selected ? buildMeasurementSeries(entriesQ.data, selected.id, from, now) : []),
-    [entriesQ.data, selected, from, now],
+    () => (selected ? buildMeasurementSeries(entries, selected.id, from, now) : []),
+    [entries, selected, from, now],
   );
-  const loaded = [typesQ, entriesQ].every((q) => !q.error && q.updatedAt !== undefined);
+  const loaded = [typesQ, sessionsQ, rawEntriesQ].every(
+    (q) => !q.error && q.updatedAt !== undefined,
+  );
   if (!loaded) return null;
   const nameOf = (x: { key: string | null; customName: string | null }) =>
     x.key !== null ? t(`measurement.${x.key}`) : (x.customName ?? '');

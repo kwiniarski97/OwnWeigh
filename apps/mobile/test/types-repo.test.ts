@@ -3,14 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { newId } from '@ow/shared';
 import { makeTestDb } from './helpers/test-db';
 import { insertOwn } from '../src/db/repo';
-import { measurementEntries, measurementTypes } from '../src/db/schema';
+import { measurementTypes } from '../src/db/schema';
 import {
   addCustomType,
   archiveType,
   listActiveTypes,
   listOwnTypes,
   restoreType,
-  saveMeasurements,
   validateCmInput,
 } from '../src/features/measurements/types-repo';
 
@@ -76,46 +75,6 @@ describe('types-repo', () => {
       .where(eq(measurementTypes.id, foreign))
       .all()[0];
     expect(foreignRow.archived).toBe(false);
-  });
-
-  it('saveMeasurements writes only the given entries with one measuredAt', () => {
-    const db = makeTestDb();
-    seedBuiltins(db, me);
-    const types = listActiveTypes(db, me);
-    saveMeasurements(
-      db,
-      me,
-      [
-        { typeId: types[0].id, valueCm: 90.5 },
-        { typeId: types[2].id, valueCm: 101 },
-      ],
-      1234,
-      9,
-    );
-    const rows = db.select().from(measurementEntries).all();
-    expect(rows).toHaveLength(2);
-    expect(new Set(rows.map((r) => r.measuredAt))).toEqual(new Set([1234]));
-    expect(rows.every((r) => r.ownerId === me)).toBe(true);
-  });
-
-  it('saveMeasurements is atomic and refuses types that are not mine', () => {
-    const db = makeTestDb();
-    seedBuiltins(db, me);
-    const types = listActiveTypes(db, me);
-    expect(() =>
-      saveMeasurements(
-        db,
-        me,
-        [
-          { typeId: types[0].id, valueCm: 90 },
-          { typeId: types[1].id, valueCm: 301 },
-        ],
-        1,
-        1,
-      ),
-    ).toThrow();
-    expect(db.select().from(measurementEntries).all()).toHaveLength(0);
-    expect(() => saveMeasurements(db, me, [{ typeId: newId(), valueCm: 5 }], 1, 1)).toThrow();
   });
 
   it('validateCmInput uses decimal comma and shared limits', () => {

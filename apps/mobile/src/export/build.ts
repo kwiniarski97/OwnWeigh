@@ -3,7 +3,8 @@ import { strToU8, zipSync } from 'fflate';
 import { TABLES, type AppDb } from '../db/schema';
 import { toCsv } from './csv';
 
-type Entity = keyof typeof TABLES;
+// Sessions and photos join the export in its schema version 2 (photos plan, Task 17).
+type Entity = Exclude<keyof typeof TABLES, 'measurement_sessions' | 'photos'>;
 type Row = Record<string, unknown>;
 
 /** Per entity: the exported columns in CSV order, and which of them are epoch-ms timestamps. */
@@ -18,8 +19,8 @@ const SPEC: Record<Entity, { columns: string[]; timestamps: string[] }> = {
     timestamps: [],
   },
   measurement_entries: {
-    columns: ['id', 'typeId', 'measuredAt', 'valueCm'],
-    timestamps: ['measuredAt'],
+    columns: ['id', 'sessionId', 'typeId', 'valueCm'],
+    timestamps: [],
   },
   medications: {
     columns: ['id', 'name', 'schedule', 'active', 'startedOn'],

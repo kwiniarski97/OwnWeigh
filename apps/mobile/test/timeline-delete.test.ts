@@ -3,7 +3,16 @@ import { describe, expect, it } from 'vitest';
 import { newId } from '@ow/shared';
 import { makeTestDb } from './helpers/test-db';
 import { insertOwn } from '../src/db/repo';
-import { checkins, measurementEntries, shots, sideEffects, weightEntries } from '../src/db/schema';
+import {
+  checkins,
+  measurementEntries,
+  measurementSessions,
+  photos,
+  shots,
+  sideEffects,
+  weightEntries,
+} from '../src/db/schema';
+import { saveMeasurementSession } from '../src/features/measurements/sessions-repo';
 import { deleteOwnItem } from '../src/features/timeline/delete-item';
 import type { TimelineItem } from '../src/features/timeline/items';
 
@@ -54,17 +63,25 @@ describe('deleteOwnItem', () => {
     expect(db.select().from(sideEffects).where(eq(sideEffects.id, se.id)).get()?.deletedAt).toBe(5);
   });
 
-  it('soft-deletes the whole measurement group but not other times', () => {
+  it('deleting a measurement item deletes the session, entries and photos', () => {
     const db = makeTestDb();
-    const mk = (typeId: string, measuredAt: number) =>
-      insertOwn(db, 'measurement_entries', { ownerId: me, typeId, measuredAt, valueCm: 80 }, 1);
-    const a = mk(newId(), 100);
-    mk(newId(), 100);
-    const later = mk(newId(), 200);
-    deleteOwnItem(db, me, item('measurement', 'measurement_entries', a.id, me, 100), 5);
-    const rows = db.select().from(measurementEntries).all();
-    expect(rows.filter((r) => r.measuredAt === 100).every((r) => r.deletedAt === 5)).toBe(true);
-    expect(rows.find((r) => r.id === later.id)?.deletedAt).toBeNull();
+    const typeId = insertOwn(
+      db,
+      'measurement_types',
+      { ownerId: me, key: null, customName: 'A', sortOrder: 0, archived: false },
+      1,
+    ).id;
+    const photo = { id: newId(), pose: null, width: 10, height: 10 };
+    const id = saveMeasurementSession(db, me, [{ typeId, valueCm: 80 }], 100, [photo], 1);
+    const later = saveMeasurementSession(db, me, [{ typeId, valueCm: 79 }], 200, [], 1);
+    deleteOwnItem(db, me, item('measurement', 'measurement_sessions', id, me, 100), 5);
+    expect(
+      db.select().from(measurementSessions).where(eq(measurementSessions.id, id)).get(),
+    ).toMatchObject({ deletedAt: 5 });
+    const entries = db.select().from(measurementEntries).all();
+    expect(entries.find((e) => e.sessionId === id)?.deletedAt).toBe(5);
+    expect(entries.find((e) => e.sessionId === later)?.deletedAt).toBeNull();
+    expect(db.select().from(photos).get()?.deletedAt).toBe(5);
   });
 
   it('refuses rows that are not mine, changing nothing', () => {
@@ -76,22 +93,17 @@ describe('deleteOwnItem', () => {
       1,
     );
     const c = insertOwn(db, 'checkins', { ownerId: other, at: 1, mood: 3, note: null }, 1);
-    const m = insertOwn(
-      db,
-      'measurement_entries',
-      { ownerId: other, typeId: newId(), measuredAt: 9, valueCm: 1 },
-      1,
-    );
+    const m = insertOwn(db, 'measurement_sessions', { ownerId: other, measuredAt: 9 }, 1);
     expect(() => deleteOwnItem(db, me, item('weight', 'weight_entries', w.id, other), 5)).toThrow();
     // even when the item claims to be mine, the row is checked
     expect(() => deleteOwnItem(db, me, item('weight', 'weight_entries', w.id, me), 5)).toThrow();
     expect(() => deleteOwnItem(db, me, item('checkin', 'checkins', c.id, me), 5)).toThrow();
     expect(() =>
-      deleteOwnItem(db, me, item('measurement', 'measurement_entries', m.id, me, 9), 5),
+      deleteOwnItem(db, me, item('measurement', 'measurement_sessions', m.id, me, 9), 5),
     ).toThrow();
     expect(db.select().from(weightEntries).get()?.deletedAt).toBeNull();
     expect(db.select().from(checkins).get()?.deletedAt).toBeNull();
-    expect(db.select().from(measurementEntries).get()?.deletedAt).toBeNull();
+    expect(db.select().from(measurementSessions).get()?.deletedAt).toBeNull();
   });
 
   it('refuses dose changes', () => {

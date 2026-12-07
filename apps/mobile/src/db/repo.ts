@@ -65,16 +65,18 @@ function pickId<E extends EntityName>(entity: E, fields: OwnFields<E>): string {
   return newId();
 }
 
+/** `id` is for a photo, whose id names its file before the row exists; the shared schema still checks it. */
 export function insertOwn<E extends EntityName>(
   db: AppDb,
   entity: E,
   fields: OwnFields<E>,
   now: number,
+  id?: string,
 ): SyncRecord {
   const parsed = liveRecordSchema.parse({
     ...fields,
     entity,
-    id: pickId(entity, fields),
+    id: id ?? pickId(entity, fields),
     createdAt: now,
     updatedAt: now,
     deletedAt: null,
