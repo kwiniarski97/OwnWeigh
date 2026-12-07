@@ -246,7 +246,6 @@
       "photo_few": "{{count}} zdjęcia",
       "photo_many": "{{count}} zdjęć",
       "photo_other": "{{count}} zdjęcia",
-      "measurementPhotos": "Zdjęcia",
       "weight": "Waga: {{value}}",
       "measurement": "Pomiary: {{list}}",
       "measurementValue": "{{name}} {{value}}",

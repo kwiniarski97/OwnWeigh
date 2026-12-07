@@ -170,7 +170,9 @@ function TimelineContent() {
     setDeleteFailed(false);
   }
 
-  const mine = (item: TimelineItem) => item.ownerId === me && item.kind !== 'dose_change';
+  // A photo shown at its own time only because its session is missing here can't be edited as a group.
+  const mine = (item: TimelineItem) =>
+    item.ownerId === me && item.kind !== 'dose_change' && item.summary.fallback !== true;
   const muted = { color: theme.colors.onSurfaceVariant };
 
   return (

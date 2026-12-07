@@ -189,6 +189,7 @@ describe('photos in the timeline', () => {
       pose: 'front' | 'side' | 'back' | null;
       sessionId: string | null;
       deletedAt: number | null;
+      fileState: 'pending' | 'synced' | 'remote';
     }> = {},
   ) => ({ ...row, id, takenAt, pose: null, sessionId: null, width: 30, height: 40, ...extra });
   const session = (id: string, measuredAt: number) => ({ ...row, id, measuredAt });
@@ -211,12 +212,12 @@ describe('photos in the timeline', () => {
       ],
     });
     expect(items.map((i) => [i.key, i.id])).toEqual([
-      ['photo:owner:100', 'p1'],
+      ['photo:owner:100', 'p2'],
       ['photo:someone:100', 'p4'],
       ['photo:owner:200', 'p3'],
     ]);
     expect(items[0]).toMatchObject({ kind: 'photo', entity: 'photos', at: 100 });
-    expect((items[0].summary.photos as { id: string }[]).map((p) => p.id)).toEqual(['p1', 'p2']);
+    expect((items[0].summary.photos as { id: string }[]).map((p) => p.id)).toEqual(['p2', 'p1']);
   });
 
   it('attached photos appear in their session card, sorted by pose', () => {
@@ -253,6 +254,25 @@ describe('photos in the timeline', () => {
       ['photo', 700, 'p1'],
       ['photo', 800, 'p2'],
     ]);
+  });
+
+  it('a fallback photo never becomes the id of my standalone group; poses sort; fileState rides along', () => {
+    const items = buildItems({
+      ...empty,
+      photos: [
+        photo('pz', 100, { sessionId: 'unknown' }),
+        photo('pb', 100, { pose: 'back' }),
+        photo('pa', 100, { pose: 'front', fileState: 'remote' }),
+      ],
+    });
+    const standalone = items.find((i) => i.id === 'pa' || i.id === 'pb');
+    expect(items).toHaveLength(2);
+    expect(standalone?.id).toBe('pa');
+    expect(
+      (standalone!.summary.photos as { id: string; fileState?: string }[]).map((p) => p.id),
+    ).toEqual(['pa', 'pb']);
+    expect((standalone!.summary.photos as { fileState?: string }[])[0].fileState).toBe('remote');
+    expect(items.find((i) => i.id === 'pz')?.key).toBe('photo:owner:100:fallback');
   });
 
   it('deleted photos are skipped', () => {

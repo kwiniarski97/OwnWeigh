@@ -1,4 +1,5 @@
 import type { EntityName, PhotoPose } from '@ow/shared';
+import type { FileState } from '../../db/schema';
 
 export type TimelineItem = {
   key: string;
@@ -16,6 +17,7 @@ export type PhotoSummary = {
   pose: PhotoPose | null;
   width: number;
   height: number;
+  fileState?: FileState;
 };
 
 type Row = { id: string; ownerId: string; deletedAt: number | null };
@@ -29,6 +31,7 @@ export type ItemRows = {
     sessionId: string | null;
     width: number;
     height: number;
+    fileState?: FileState;
   })[];
   measurements: (Row & { sessionId: string; typeId: string; valueCm: number })[];
   shots: (Row & {
@@ -104,13 +107,16 @@ export function buildItems(rows: ItemRows): TimelineItem[] {
       pose: toPose(p.pose),
       width: p.width,
       height: p.height,
+      fileState: p.fileState,
     };
     const card = p.sessionId === null ? undefined : groups.get(p.sessionId);
     if (card && card.ownerId === p.ownerId) {
       (card.summary.photos as PhotoSummary[]).push(summary);
       continue;
     }
-    const key = `photo:${p.ownerId}:${p.takenAt}`;
+    // A photo that is attached somewhere stays out of my editable standalone group.
+    const fallback = p.sessionId !== null;
+    const key = `photo:${p.ownerId}:${p.takenAt}${fallback ? ':fallback' : ''}`;
     const existing = standalone.get(key);
     if (existing) (existing.summary.photos as PhotoSummary[]).push(summary);
     else
@@ -121,10 +127,15 @@ export function buildItems(rows: ItemRows): TimelineItem[] {
         ownerId: p.ownerId,
         entity: 'photos',
         id: p.id,
-        summary: { photos: [summary] },
+        summary: { photos: [summary], fallback },
       });
   }
-  for (const g of groups.values()) (g.summary.photos as PhotoSummary[]).sort(byPose);
+  for (const g of [...groups.values(), ...standalone.values()]) {
+    const list = g.summary.photos as PhotoSummary[];
+    list.sort(byPose);
+    // The item's id is its first photo, so it is stable whatever order the rows came in.
+    if (g.kind === 'photo') g.id = list[0].id;
+  }
   items.push(...groups.values(), ...standalone.values());
   for (const s of rows.shots) {
     if (s.deletedAt !== null) continue;
