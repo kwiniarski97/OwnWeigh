@@ -41,6 +41,8 @@ export type SyncEngineDeps = {
   now: () => number;
   /** Production: expo-network's getNetworkStateAsync (wired in the app shell). */
   isOnline?: () => Promise<boolean>;
+  /** The photo step (upload, download, sweep), run after pull; its errors end the run like push/pull errors. */
+  photos?: { run(): Promise<void> };
 };
 
 const MAX_PAGES = 1000;
@@ -62,7 +64,7 @@ const isTooLarge = (e: unknown): boolean =>
   e instanceof ApiError && (e.status === 413 || e.code === 'PAYLOAD_TOO_LARGE');
 
 export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
-  const { db, api, me, now, isOnline } = deps;
+  const { db, api, me, now, isOnline, photos } = deps;
   const syncedListeners = new Set<() => void>();
   let stopped = false;
   const setStatus = (patch: Parameters<typeof setSyncStatus>[0]): void => {
@@ -189,6 +191,10 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
         await pushAll();
         if (await pullAll()) await pushAll();
         live();
+        if (photos) {
+          await photos.run();
+          live();
+        }
         setKv(db, 'lastSyncedAt', String(now()));
       } catch (e) {
         if (e instanceof Disposed || stopped) return { ok: false, reason: 'signed_out' };

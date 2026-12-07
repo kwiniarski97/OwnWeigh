@@ -483,7 +483,7 @@ git commit -am "feat(mobile): photo upload and download in the API client"
   3. **Sweep:** `sweepPhotoFiles(fs, liveOwnIds, liveSharedIds)`, where both sets come from the live `photos` rows split by owner.
 - The engine's `refresh` picks up the new `pendingCount(db, me)`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 `photo-sync.test.ts` (in-memory DB plus the fake fs plus a fake api):
 - `uploads pending photos whose record is pushed, then marks synced`
@@ -500,21 +500,21 @@ git commit -am "feat(mobile): photo upload and download in the API client"
 - `photo step offline error yields offline outcome`
 - `instance change re-queues synced photos and uploads them again` (with `photos` wired)
 
-- [ ] **Step 2: Run them and confirm they fail**
+- [x] **Step 2: Run them and confirm they fail**
 
 Run: `cd apps/mobile && pnpm vitest run test/photo-sync.test.ts test/sync-engine.test.ts`
 Expected: FAIL
 
-- [ ] **Step 3: Implement `createPhotoSync` and the engine hook, and wire them in `session.ts` with `createNativePhotoFs(key)`**
+- [x] **Step 3: Implement `createPhotoSync` and the engine hook, and wire them in `session.ts` with `createNativePhotoFs(key)`**
 
 Also in `session.ts`: when an account is activated (cold start or sign-in), delete everything in `staging`, because no form is open yet. This clears leftovers from a crash while a form was open.
 
-- [ ] **Step 4: Run the tests and confirm they pass**
+- [x] **Step 4: Run the tests and confirm they pass**
 
 Run: the same command as Step 2
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/mobile && git commit -m "feat(mobile): photo upload, download and sweep in the sync run"

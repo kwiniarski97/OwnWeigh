@@ -12,8 +12,10 @@ import {
   pendingCount,
   updateOwn,
 } from '../src/db/repo';
-import { weightEntries } from '../src/db/schema';
+import { photos, weightEntries } from '../src/db/schema';
 import { createSyncEngine } from '../src/sync/engine';
+import { createPhotoSync } from '../src/sync/photo-sync';
+import { makeMemoryPhotoFs } from './helpers/photo-fs';
 import { getSyncStatus, resetSyncStatus } from '../src/sync/status';
 
 const alice = newId();
@@ -429,5 +431,99 @@ describe('sync engine', () => {
         .all()
         .some((r) => r.ownerId === bob),
     ).toBe(true);
+  });
+});
+
+describe('sync engine photo step', () => {
+  const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xff, 0xd9]);
+  const photo = {
+    ownerId: alice,
+    takenAt: 1000,
+    pose: null,
+    sessionId: null,
+    width: 10,
+    height: 10,
+  };
+
+  it('runs the photo step after pull', async () => {
+    resetSyncStatus();
+    const db = makeTestDb();
+    const fake = makeFakeApi();
+    const order: string[] = [];
+    fake.state.onPush = () => void order.push('push');
+    const pull = fake.api.pull.bind(fake.api);
+    (fake.api as { pull: ApiClient['pull'] }).pull = async (q) => {
+      order.push('pull');
+      return pull(q);
+    };
+    const engine = createSyncEngine({
+      db,
+      api: fake.api,
+      me: alice,
+      now: () => 5000,
+      photos: {
+        run: async () => {
+          order.push(`photos:${getKv(db, 'lastSyncedAt')}`);
+        },
+      },
+    });
+    insertOwn(db, 'weight_entries', weight(alice), 10);
+    expect(await engine.syncNow()).toEqual({ ok: true });
+    expect(order).toEqual(['push', 'pull', 'photos:null']);
+    expect(getKv(db, 'lastSyncedAt')).toBe('5000');
+  });
+
+  it('photo step offline error yields offline outcome', async () => {
+    resetSyncStatus();
+    const db = makeTestDb();
+    const fake = makeFakeApi();
+    const engine = createSyncEngine({
+      db,
+      api: fake.api,
+      me: alice,
+      now: () => 5000,
+      photos: { run: () => Promise.reject(new OfflineError()) },
+    });
+    expect(await engine.syncNow()).toEqual({ ok: false, reason: 'offline' });
+    expect(getKv(db, 'lastSyncedAt')).toBeNull();
+    expect(getSyncStatus().state).toBe('offline');
+  });
+
+  it('instance change re-queues synced photos and uploads them again', async () => {
+    resetSyncStatus();
+    const db = makeTestDb();
+    const fake = makeFakeApi();
+    const files = new Map<string, Uint8Array>();
+    (fake.api as unknown as { uploadPhoto: ApiClient['uploadPhoto'] }).uploadPhoto = async (
+      id,
+      bytes,
+    ) => {
+      if (!fake.store.has(id)) throw new ApiError('PHOTO_NOT_FOUND', 404);
+      files.set(id, bytes);
+    };
+    (fake.api as unknown as { downloadPhoto: ApiClient['downloadPhoto'] }).downloadPhoto = async (
+      id,
+    ) => files.get(id) ?? null;
+    const fs = makeMemoryPhotoFs();
+    const engine = createSyncEngine({
+      db,
+      api: fake.api,
+      me: alice,
+      now: () => 5000,
+      photos: createPhotoSync({ db, api: fake.api, me: alice, fs }),
+    });
+    const p = insertOwn(db, 'photos', photo, 10);
+    fs.write('own', p.id, JPEG);
+    expect(await engine.syncNow()).toEqual({ ok: true });
+    expect(files.has(p.id)).toBe(true);
+    expect(db.select().from(photos).get()?.fileState).toBe('synced');
+    // server restored from a backup that has neither the record nor the file
+    fake.wipe();
+    files.clear();
+    fake.state.instanceId = 'inst-2';
+    expect(await engine.syncNow()).toEqual({ ok: true });
+    expect(files.get(p.id)).toEqual(JPEG);
+    expect(db.select().from(photos).get()?.fileState).toBe('synced');
+    expect(pendingCount(db, alice)).toBe(0);
   });
 });

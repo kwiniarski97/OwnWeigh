@@ -18,6 +18,9 @@ import { deleteAccountDb, openAccountDb } from '../db/open';
 import { hasOwnProfile, pendingCount, rejectedCount } from '../db/repo';
 import type { AppDb } from '../db/schema';
 import { createSyncEngine, type SyncEngine } from '../sync/engine';
+import { createPhotoSync } from '../sync/photo-sync';
+import { createNativePhotoFs } from '../features/photos/photo-files-native';
+import type { PhotoFs } from '../features/photos/photo-files';
 import { isOnline, subscribeAppState, subscribeNetwork } from '../sync/native-sources';
 import { resetSyncStatus } from '../sync/status';
 import { startSyncTriggers } from '../sync/triggers';
@@ -97,6 +100,18 @@ type Active = {
 
 const COLD_START_TIMEOUT_MS = 10_000;
 
+/**
+ * No form is open when an account is activated (cold start or sign-in), so anything left in staging
+ * is from a crash while a form was open.
+ */
+function clearStaging(fs: PhotoFs): void {
+  try {
+    for (const id of fs.list('staging')) fs.remove('staging', id);
+  } catch {
+    // leftovers only cost space; the next activation tries again
+  }
+}
+
 function activate(
   account: AccountRecord,
   key: string,
@@ -105,7 +120,10 @@ function activate(
   shouldSync: () => boolean,
 ): Active {
   const db = openAccountDb(key);
-  const engine = createSyncEngine({ db, api, me: account.userId, now: Date.now, isOnline });
+  const fs = createNativePhotoFs(key);
+  clearStaging(fs);
+  const photos = createPhotoSync({ db, api, me: account.userId, fs });
+  const engine = createSyncEngine({ db, api, me: account.userId, now: Date.now, isOnline, photos });
   let stop: (() => void) | null = null;
   let stopped = false;
   return {

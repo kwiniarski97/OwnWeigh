@@ -243,6 +243,8 @@ export function pendingCount(db: AppDb, me: string): number {
         and(
           eq(photos.ownerId, me),
           isNull(photos.deletedAt),
+          // A quarantined photo (413/415) counts as rejected instead.
+          isNull(photos.syncError),
           inArray(photos.fileState, ['pending', 'remote']),
         ),
       )
