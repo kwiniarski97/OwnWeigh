@@ -321,6 +321,14 @@
       "account": "Serwer i konto",
       "language": "Język"
     },
+    "export": {
+      "title": "Eksport",
+      "body": "Eksport obejmuje tylko Twoje dane. Dane udostępnione przez inne osoby nie są w nim zawarte. JSON zawiera wszystko w jednym pliku, a ZIP dodatkowo arkusze CSV do otwarcia w Excelu lub Arkuszach.",
+      "json": "Eksportuj jako JSON",
+      "zip": "Eksportuj jako ZIP z plikami CSV",
+      "busy": "Przygotowuję plik…",
+      "failed": "Nie udało się przygotować eksportu. Spróbuj ponownie."
+    },
     "profile": {
       "title": "Profil i cel",
       "hint": "Zmiana nie dotyczy już zapisanej wagi startowej.",
