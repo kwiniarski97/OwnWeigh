@@ -69,6 +69,10 @@ function RootLayout() {
               name="log/checkin"
               options={{ presentation: 'formSheet', sheetAllowedDetents: 'fitToContents' }}
             />
+            <Stack.Screen
+              name="log/photo"
+              options={{ presentation: 'formSheet', sheetAllowedDetents: 'fitToContents' }}
+            />
           </Stack>
           <ReminderScheduler />
           <NotificationTapHandler />

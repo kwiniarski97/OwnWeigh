@@ -146,6 +146,7 @@
       "shot": "Zastrzyk",
       "checkin": "Samopoczucie",
       "measurements": "Pomiary",
+      "photo": "Zdjęcie",
       "label": "Szybki zapis"
     },
     "empty": {
@@ -595,6 +596,19 @@
     "viewer": {
       "delete": "Usuń zdjęcie",
       "deleteConfirm": "Usunąć to zdjęcie?"
+    },
+    "add": {
+      "title": "Dodaj zdjęcie",
+      "camera": "Aparat",
+      "gallery": "Galeria",
+      "permissionDenied": "Brak dostępu do aparatu. Możesz go włączyć w ustawieniach telefonu albo wybrać zdjęcie z galerii.",
+      "failed": "Nie udało się dodać zdjęcia. Spróbuj ponownie."
+    },
+    "remove": "Usuń",
+    "sheet": {
+      "title": "Zdjęcia",
+      "editTitle": "Edytuj zdjęcia",
+      "saved": "Zapisano zdjęcia"
     }
   }
 }

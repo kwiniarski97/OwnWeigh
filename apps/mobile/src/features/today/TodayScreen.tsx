@@ -29,6 +29,7 @@ const LOG_ROUTES = {
   shot: '/log/shot',
   checkin: '/log/checkin',
   measurements: '/log/measurements',
+  photo: '/log/photo',
 } as const;
 
 const KIND_ICON: Record<TimelineItem['kind'], string> = {
@@ -247,6 +248,7 @@ function TodayContent() {
             { key: 'shot', label: t('today.quick.shot'), icon: 'needle' },
             { key: 'checkin', label: t('today.quick.checkin'), icon: 'emoticon-happy-outline' },
             { key: 'measurements', label: t('today.quick.measurements'), icon: 'tape-measure' },
+            { key: 'photo', label: t('today.quick.photo'), icon: 'camera-outline' },
           ].map((q) => ({ ...q, onPress: () => log(q.key as keyof typeof LOG_ROUTES) }))}
         />
       ) : null}

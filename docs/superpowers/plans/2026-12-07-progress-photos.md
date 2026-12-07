@@ -749,7 +749,7 @@ git add apps/mobile && git commit -m "feat(mobile): photo thumbnails, on-demand 
 - `TodayScreen`: a fifth quick-log button with label `today.quick.photo` "Zdjęcie" and icon `camera-outline`, linking to `/log/photo`.
 - Strings: `photos.sheet.title` "Zdjęcia", `photos.sheet.editTitle` "Edytuj zdjęcia", `photos.sheet.saved` "Zapisano zdjęcia".
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 `photo-repo.test.ts`:
 - `savePhotos inserts pending standalone photos sharing takenAt`
@@ -764,19 +764,19 @@ rntest `PhotoSheet` (mock `capturePhotos` to return two photos):
 - `choosing Bok sets pose side and save calls savePhotos with one takenAt`
 - `cancel discards staged files`
 
-- [ ] **Step 2: Run them and confirm they fail**
+- [x] **Step 2: Run them and confirm they fail**
 
 Run: `cd apps/mobile && pnpm vitest run test/photo-repo.test.ts && pnpm jest PhotoSheet`
 Expected: FAIL
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
-- [ ] **Step 4: Run the tests and confirm they pass**
+- [x] **Step 4: Run the tests and confirm they pass**
 
 Run: the same commands as Step 2
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/mobile && git commit -m "feat(mobile): standalone photo sheet and Today quick-log button"

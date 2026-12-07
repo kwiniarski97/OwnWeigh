@@ -1,0 +1,163 @@
+import { useEffect, useRef, useState } from 'react';
+import { Pressable, View } from 'react-native';
+import { Button, Chip, HelperText, IconButton, Text } from 'react-native-paper';
+import { useTranslation } from 'react-i18next';
+import { PHOTO_POSES, type PhotoPose } from '@ow/shared';
+import type { FileState } from '../../db/schema';
+import type { NewPhoto } from '../measurements/sessions-repo';
+import { useBlurSetting } from './blur-setting';
+import { CameraPermissionError, capturePhotos, type PhotoSource } from './capture';
+import { nativeCaptureDeps } from './capture-native';
+import type { PhotoFs } from './photo-files';
+import { discardStagedPhotos } from './photo-repo';
+import { PhotoContent, PhotoThumb, thumbBox } from './PhotoThumb';
+
+/**
+ * A photo in a form: a new capture (file in staging, no `saved`) or a saved one (`saved` set; its file may
+ * still need a download on this phone).
+ */
+export type PickerPhoto = NewPhoto & {
+  saved?: { ownerId: string; fileState: FileState | null };
+};
+
+const THUMB = 96;
+const POSES: (PhotoPose | null)[] = [...PHOTO_POSES, null];
+
+/**
+ * "Dodaj zdjęcie" with camera and gallery buttons, then each photo with a pose chip row and a remove button.
+ * New captures are written to staging; the form that owns `value` commits or discards them.
+ */
+export function PhotoPicker({
+  fs,
+  value,
+  onChange,
+}: {
+  fs: PhotoFs;
+  value: PickerPhoto[];
+  onChange: (next: PickerPhoto[]) => void;
+}) {
+  const { t } = useTranslation();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<'permissionDenied' | 'failed' | null>(null);
+  const mounted = useRef(true);
+  // The latest list, so a capture that resolves later appends to what is there then.
+  const latest = useRef(value);
+  latest.current = value;
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  async function add(source: PhotoSource) {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const added = await capturePhotos(nativeCaptureDeps, fs, source);
+      if (!mounted.current) {
+        // The form closed while the picker was open: nothing will commit these.
+        discardStagedPhotos(
+          fs,
+          added.map((p) => p.id),
+        );
+        return;
+      }
+      if (added.length > 0) onChange([...latest.current, ...added]);
+    } catch (err) {
+      if (mounted.current)
+        setError(err instanceof CameraPermissionError ? 'permissionDenied' : 'failed');
+    } finally {
+      if (mounted.current) setBusy(false);
+    }
+  }
+
+  const setPose = (id: string, pose: PhotoPose | null) =>
+    onChange(value.map((p) => (p.id === id ? { ...p, pose } : p)));
+
+  return (
+    <View style={{ gap: 8 }}>
+      <Text variant="titleMedium">{t('photos.add.title')}</Text>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Button
+          mode="outlined"
+          icon="camera-outline"
+          testID="photo-add-camera"
+          onPress={() => void add('camera')}
+          disabled={busy}
+        >
+          {t('photos.add.camera')}
+        </Button>
+        <Button
+          mode="outlined"
+          icon="image-outline"
+          testID="photo-add-gallery"
+          onPress={() => void add('gallery')}
+          disabled={busy}
+        >
+          {t('photos.add.gallery')}
+        </Button>
+      </View>
+      <HelperText type="error" visible={error !== null}>
+        {error !== null ? t(`photos.add.${error}`) : ''}
+      </HelperText>
+      {value.map((photo) => (
+        <View key={photo.id} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+          {photo.saved ? (
+            <PhotoThumb photo={{ ...photo, ...photo.saved }} size={THUMB} />
+          ) : (
+            <StagedThumb photo={photo} uri={fs.uri('staging', photo.id)} />
+          )}
+          <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+            {POSES.map((pose) => {
+              const key = pose ?? 'none';
+              return (
+                <Chip
+                  key={key}
+                  testID={`photo-pose-${photo.id}-${key}`}
+                  selected={photo.pose === pose}
+                  showSelectedCheck={false}
+                  compact
+                  onPress={() => setPose(photo.id, pose)}
+                >
+                  {t(`photos.pose.${key}`)}
+                </Chip>
+              );
+            })}
+          </View>
+          <IconButton
+            icon="close"
+            testID={`photo-remove-${photo.id}`}
+            accessibilityLabel={t('photos.remove')}
+            onPress={() => onChange(value.filter((p) => p.id !== photo.id))}
+          />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** A capture's thumbnail from its staging file; follows the blur setting like every other photo. */
+function StagedThumb({ photo, uri }: { photo: PickerPhoto; uri: string }) {
+  const { t } = useTranslation();
+  const [blur] = useBlurSetting();
+  const [revealed, setRevealed] = useState(false);
+  const blurred = blur && !revealed;
+  const pose = t(`photos.pose.${photo.pose ?? 'none'}`);
+  return (
+    <Pressable
+      accessibilityRole={blurred ? 'button' : 'image'}
+      accessibilityLabel={t('photos.label', { pose })}
+      accessibilityHint={blurred ? t('photos.reveal') : undefined}
+      onPress={() => setRevealed(true)}
+      style={{ ...thumbBox(photo.width, photo.height, THUMB), borderRadius: 8, overflow: 'hidden' }}
+    >
+      <PhotoContent
+        file={{ state: 'ready', uri }}
+        blurred={blurred}
+        testID={`photo-picked-${photo.id}`}
+      />
+    </Pressable>
+  );
+}

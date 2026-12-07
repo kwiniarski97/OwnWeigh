@@ -51,7 +51,13 @@ function GroupButton({ item, index, count, selectedKey }: ItemProps) {
       ]}
     >
       <Icon source={item.icon} size={22} color={fg} />
-      <Text variant="labelMedium" numberOfLines={1} style={{ color: fg }}>
+      <Text
+        variant="labelMedium"
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.8}
+        style={{ color: fg }}
+      >
         {item.label}
       </Text>
     </AnimatedPressable>
