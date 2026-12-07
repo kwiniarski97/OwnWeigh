@@ -5,6 +5,8 @@ import { buildExportJson, buildExportZip } from './build';
 
 export type ExportKind = 'json' | 'zip';
 
+const EXPORT_PREFIX = 'weight-record-export-';
+
 const MIME: Record<ExportKind, string> = { json: 'application/json', zip: 'application/zip' };
 
 /** Local calendar date, so the file name matches the day the user sees. */
@@ -18,7 +20,11 @@ function localDate(now: number): string {
 export async function shareExport(db: AppDb, me: string, kind: ExportKind): Promise<void> {
   const now = Date.now();
   const doc = buildExportJson(db, me, now);
-  const file = new File(Paths.cache, `weight-record-export-${localDate(now)}.${kind}`);
+  // Earlier exports are removed before writing, never right after sharing: the receiving app may still be reading.
+  for (const item of Paths.cache.list()) {
+    if (item instanceof File && item.name.startsWith(EXPORT_PREFIX)) item.delete();
+  }
+  const file = new File(Paths.cache, `${EXPORT_PREFIX}${localDate(now)}.${kind}`);
   file.create({ overwrite: true });
   await file.write(kind === 'json' ? JSON.stringify(doc, null, 2) : buildExportZip(doc));
   await shareAsync(file.uri, { mimeType: MIME[kind] });

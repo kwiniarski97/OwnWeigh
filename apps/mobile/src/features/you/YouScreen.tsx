@@ -5,9 +5,9 @@ import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../theme/theme';
 import { SyncStatusChip } from '../../ui/SyncStatusChip';
 
-type Row = { key: string; icon: string; href: string | null; hint?: string };
+type Row = { key: string; icon: string; href: string; hint?: string };
 
-/** The "Ty" tab: a list of places.  */
+/** The "Ty" tab: a list of places. */
 export function YouScreen() {
   const { t } = useTranslation();
   const theme = useAppTheme();
@@ -38,19 +38,15 @@ export function YouScreen() {
       </View>
       {rows.map((row, i) => {
         const label = row.key === 'reminders' ? t('you.reminders.link') : t(`you.list.${row.key}`);
-        const disabled = row.href === null;
         return (
           <View key={row.key}>
             {i > 0 ? <Divider /> : null}
             <List.Item
               title={label}
-              description={
-                disabled ? t('you.list.soon') : row.hint ? t(`you.list.${row.hint}`) : undefined
-              }
+              description={row.hint ? t(`you.list.${row.hint}`) : undefined}
               left={(p) => <List.Icon {...p} icon={row.icon} />}
-              right={disabled ? undefined : (p) => <List.Icon {...p} icon="chevron-right" />}
-              disabled={disabled}
-              onPress={row.href ? () => router.push(row.href as Href) : undefined}
+              right={(p) => <List.Icon {...p} icon="chevron-right" />}
+              onPress={() => router.push(row.href as Href)}
             />
           </View>
         );

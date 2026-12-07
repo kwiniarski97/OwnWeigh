@@ -7,7 +7,7 @@ function cell(value: unknown): string {
     s = String(value);
   } else if (typeof value === 'string') {
     // Spreadsheet formula injection: only text can be mistaken for a formula, plain numbers stay as they are.
-    s = /^[=+\-@]/.test(value) && !NUMERIC.test(value) ? `'${value}` : value;
+    s = /^[=+\-@\t\r]/.test(value) && !NUMERIC.test(value) ? `'${value}` : value;
   } else {
     s = JSON.stringify(value);
   }

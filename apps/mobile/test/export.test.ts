@@ -97,6 +97,10 @@ describe('toCsv', () => {
     const row = out.split('\r\n')[1];
     expect(row).toBe(`"'=HYPERLINK(""x"")",-1.5,"-1,5",'@x,+7,'-`);
   });
+  it('prefixes strings starting with tab or CR', () => {
+    const out = toCsv([{ a: '\tx', b: '\rx' }], ['a', 'b']);
+    expect(out).toBe('\uFEFFa,b\r\n\'\tx,"\'\rx"\r\n');
+  });
   it('null becomes empty and objects become JSON', () => {
     const out = toCsv([{ a: null, b: { kind: 'x' }, c: undefined }], ['a', 'b', 'c']);
     expect(out.split('\r\n')[1]).toBe(',"{""kind"":""x""}",');
@@ -121,7 +125,11 @@ describe('buildExportZip', () => {
         'weight_entries.csv',
       ].sort(),
     );
+    expect(Array.from(files['weight_entries.csv'].slice(0, 3))).toEqual([0xef, 0xbb, 0xbf]);
     const csv = strFromU8(files['weight_entries.csv']);
+    expect(csv.split('\r\n')[0]).toBe(
+      'id,measuredAt,measuredAtIso,weightKg,note,createdAt,createdAtIso,updatedAt,updatedAtIso',
+    );
     expect(csv).toContain("'=HYPERLINK");
     expect(csv).not.toContain(bob);
     expect((JSON.parse(strFromU8(files['export.json'])) as { app: string }).app).toBe(
