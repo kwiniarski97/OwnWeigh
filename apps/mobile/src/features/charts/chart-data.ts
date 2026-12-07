@@ -1,0 +1,174 @@
+import {
+  doseSteps,
+  relativeSeries,
+  sideEffectsByWeek,
+  type Point,
+  type VisibilityEntry,
+} from '@wr/shared';
+
+type TypeRow = {
+  id: string;
+  ownerId: string;
+  key: string | null;
+  sortOrder: number;
+  archived: boolean;
+  deletedAt: number | null;
+};
+
+/** The owner's live, non-archived measurement types that have an entry; built-ins first, then custom. */
+export function pickMeasurementTypes<T extends TypeRow>(
+  types: T[],
+  entries: { typeId: string }[],
+  ownerId: string,
+): T[] {
+  const used = new Set(entries.map((e) => e.typeId));
+  return types
+    .filter((x) => x.ownerId === ownerId && x.deletedAt === null && !x.archived && used.has(x.id))
+    .sort((a, b) => {
+      const builtinA = a.key !== null ? 0 : 1;
+      const builtinB = b.key !== null ? 0 : 1;
+      return builtinA - builtinB || a.sortOrder - b.sortOrder;
+    });
+}
+
+/** One type's values in [from, to], oldest first. */
+export function buildMeasurementSeries(
+  entries: { typeId: string; measuredAt: number; valueCm: number }[],
+  typeId: string,
+  from: number | null,
+  to: number,
+): Point[] {
+  return entries
+    .filter(
+      (e) => e.typeId === typeId && (from === null || e.measuredAt >= from) && e.measuredAt <= to,
+    )
+    .sort((a, b) => a.measuredAt - b.measuredAt)
+    .map((e) => ({ t: e.measuredAt, v: e.valueCm }));
+}
+
+type MedRow = {
+  id: string;
+  ownerId: string;
+  active: boolean;
+  deletedAt: number | null;
+  startedOn: string;
+};
+
+/** The medication whose dose to draw: latest shot among live active ones, else the first by start date. */
+export function chooseMedication<M extends MedRow>(
+  meds: M[],
+  shots: { medicationId: string; takenAt: number }[],
+  ownerId: string,
+): M | null {
+  const live = meds
+    .filter((m) => m.ownerId === ownerId && m.deletedAt === null && m.active)
+    .sort((a, b) => a.startedOn.localeCompare(b.startedOn) || a.id.localeCompare(b.id));
+  const latest = new Map<string, number>();
+  for (const s of shots) {
+    latest.set(s.medicationId, Math.max(latest.get(s.medicationId) ?? -Infinity, s.takenAt));
+  }
+  let best: M | null = null;
+  let bestAt = -Infinity;
+  for (const m of live) {
+    const at = latest.get(m.id);
+    if (at !== undefined && at > bestAt) {
+      best = m;
+      bestAt = at;
+    }
+  }
+  return best ?? live[0] ?? null;
+}
+
+export type WeekRow = { t: number; severity: number; dose: number | null };
+
+function weekStartOf(at: number): Date {
+  const d = new Date(at);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7));
+}
+
+/**
+ * Contiguous weekly rows from the first week with a side effect (or the range start) to the week of `to`:
+ * the worst severity that week (0 when none) and the dose in effect at the end of the week.
+ * Empty when no side effect falls inside the range.
+ */
+export function sideEffectDoseRows(
+  checkins: { id: string; at: number }[],
+  effects: { checkinId: string; severity: number }[],
+  changes: { doseMg: number; effectiveFrom: number }[],
+  from: number | null,
+  to: number,
+): WeekRow[] {
+  const atOf = new Map(checkins.map((c) => [c.id, c.at]));
+  const items = effects.flatMap((e) => {
+    const at = atOf.get(e.checkinId);
+    if (at === undefined || (from !== null && at < from) || at > to) return [];
+    return [{ at, severity: e.severity as 1 | 2 | 3 }];
+  });
+  if (items.length === 0) return [];
+  const byWeek = new Map(sideEffectsByWeek(items).map((w) => [w.weekStart, w.maxSeverity]));
+  const first = weekStartOf(from ?? Math.min(...items.map((i) => i.at)));
+  const last = weekStartOf(to).getTime();
+  const rows: WeekRow[] = [];
+  for (
+    let d = first;
+    d.getTime() <= last;
+    d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 7)
+  ) {
+    const end = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 7).getTime() - 1;
+    rows.push({
+      t: d.getTime(),
+      severity: byWeek.get(d.getTime()) ?? 0,
+      dose: doseSteps(changes, end, end)[0]?.v ?? null,
+    });
+  }
+  return rows;
+}
+
+/** People other than me who share weight, and who to preselect: the viewed person if among them, else the first. */
+export function comparisonPartner(
+  visibility: VisibilityEntry[],
+  meId: string,
+  viewingId: string,
+): { candidates: VisibilityEntry[]; selected: string | null } {
+  const candidates = visibility.filter(
+    (v) => v.ownerId !== meId && v.categories.includes('weight'),
+  );
+  const selected =
+    candidates.find((c) => c.ownerId === viewingId)?.ownerId ?? candidates[0]?.ownerId ?? null;
+  return { candidates, selected };
+}
+
+export type ComparisonPerson = { startDate: string | null; weights: Point[] };
+
+function startOfDate(date: string): number {
+  const [y, m, d] = date.split('-').map(Number);
+  return new Date(y, m - 1, d).getTime();
+}
+
+/**
+ * Both people's change since a common start T (the later start date, not before the range start).
+ * Baseline = last weight at or before T, else the first weight after it. Values are the loss (kg or %).
+ */
+export function buildComparison(
+  me: ComparisonPerson,
+  other: ComparisonPerson,
+  from: number | null,
+  now: number,
+  mode: 'kg' | 'pct',
+): { startT: number; me: Point[]; other: Point[] } | null {
+  if (me.weights.length === 0 || other.weights.length === 0) return null;
+  const sortedOf = (p: ComparisonPerson) => [...p.weights].sort((a, b) => a.t - b.t);
+  const starts = [me, other].map((p) =>
+    p.startDate ? startOfDate(p.startDate) : Math.min(...p.weights.map((w) => w.t)),
+  );
+  const startT = Math.max(...starts, from ?? -Infinity);
+  const series = (p: ComparisonPerson): Point[] => {
+    const sorted = sortedOf(p);
+    const base =
+      [...sorted].reverse().find((w) => w.t <= startT) ?? sorted.find((w) => w.t > startT);
+    if (!base) return [];
+    const pts = sorted.filter((w) => w.t >= startT && w.t <= now);
+    return relativeSeries(pts, base.v, mode);
+  };
+  return { startT, me: series(me), other: series(other) };
+}

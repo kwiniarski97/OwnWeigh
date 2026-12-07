@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { ScrollView, View } from 'react-native';
-import { Button, Text } from 'react-native-paper';
+import { ScrollView } from 'react-native';
+import { Button } from 'react-native-paper';
 import { and, eq, isNull } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { useTranslation } from 'react-i18next';
@@ -15,11 +15,24 @@ import { useViewingPerson } from '../viewing/ViewingPersonContext';
 import { seedWeights } from './dev-seed';
 import { RANGES, rangeStart, type Range } from './ranges';
 import { WeightChart } from './WeightChart';
+import {
+  ChartCard,
+  ComparisonSection,
+  MeasurementsSection,
+  SideEffectsSection,
+} from './ChartSections';
+import { useVisibility } from '../../sync/status';
+import { comparisonPartner } from './chart-data';
 
 function ChartsContent({ db, ownerId, isMe }: { db: AppDb; ownerId: string; isMe: boolean }) {
   const { t } = useTranslation();
   const theme = useAppTheme();
   const now = useNow().getTime();
+  const { account } = useSession();
+  const meId = account?.userId ?? '';
+  const visibility = useVisibility();
+  const showComparison =
+    meId !== '' && comparisonPartner(visibility, meId, ownerId).selected !== null;
   const [range, setRange] = useState<Range>('3M');
 
   const weightsQ = useLiveQuery(
@@ -57,6 +70,7 @@ function ChartsContent({ db, ownerId, isMe }: { db: AppDb; ownerId: string; isMe
     return dosesQ.data.filter((d) => ids.has(d.medicationId));
   }, [medIdsQ.data, dosesQ.data]);
 
+  const from = rangeStart(range, now);
   const loaded = [weightsQ, profileQ, medIdsQ, dosesQ].every(
     (q) => !q.error && q.updatedAt !== undefined,
   );
@@ -90,20 +104,12 @@ function ChartsContent({ db, ownerId, isMe }: { db: AppDb; ownerId: string; isMe
       style={{ backgroundColor: theme.colors.background }}
       contentContainerStyle={{ padding: 16, gap: 16 }}
     >
-      <View
-        style={{
-          backgroundColor: theme.colors.elevation.level2,
-          borderRadius: 24,
-          padding: 16,
-          gap: 12,
-        }}
-      >
-        <Text variant="titleMedium">{t('charts.weightTitle')}</Text>
+      <ChartCard title={t('charts.weightTitle')}>
         <WeightChart
           weights={weightsQ.data}
           goalKg={profileQ.data[0]?.goal ?? null}
           doseChanges={doses}
-          from={rangeStart(range, now)}
+          from={from}
           now={now}
         />
         <ButtonGroup
@@ -116,7 +122,12 @@ function ChartsContent({ db, ownerId, isMe }: { db: AppDb; ownerId: string; isMe
             onPress: () => setRange(r),
           }))}
         />
-      </View>
+      </ChartCard>
+      <MeasurementsSection db={db} ownerId={ownerId} from={from} now={now} />
+      <SideEffectsSection db={db} ownerId={ownerId} from={from} now={now} />
+      {showComparison ? (
+        <ComparisonSection db={db} ownerId={meId} viewingId={ownerId} from={from} now={now} />
+      ) : null}
       {seed}
     </ScrollView>
   );
