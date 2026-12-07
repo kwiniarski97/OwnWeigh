@@ -35,6 +35,24 @@ describe('capture', () => {
     expect(fitWithin(800, 600)).toEqual({ width: 800, height: 600 });
   });
 
+  it('capturePhotos reports the earliest EXIF capture time once, ignoring images without one', async () => {
+    const { deps } = fakeDeps([
+      { uri: 'tmp/a.jpg', width: 10, height: 10, takenAt: 2000 },
+      { uri: 'tmp/b.jpg', width: 10, height: 10 },
+      { uri: 'tmp/c.jpg', width: 10, height: 10, takenAt: 1000 },
+    ]);
+    const seen: number[] = [];
+    await capturePhotos(deps, makeMemoryPhotoFs(), 'gallery', (t) => seen.push(t));
+    expect(seen).toEqual([1000]);
+  });
+
+  it('capturePhotos does not report a time when no image has one', async () => {
+    const { deps } = fakeDeps([{ uri: 'tmp/a.jpg', width: 10, height: 10 }]);
+    const seen: number[] = [];
+    await capturePhotos(deps, makeMemoryPhotoFs(), 'camera', (t) => seen.push(t));
+    expect(seen).toEqual([]);
+  });
+
   it('capturePhotos writes each encoded image to staging and deletes temp files', async () => {
     const { deps, temps, encoded } = fakeDeps([
       { uri: 'tmp/a.jpg', width: 4000, height: 3000 },

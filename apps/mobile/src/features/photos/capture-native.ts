@@ -8,6 +8,7 @@ import {
   type PickedImage,
   type PhotoSource,
 } from './capture';
+import { parseExifDate } from './exif-date';
 
 async function pick(source: PhotoSource): Promise<PickedImage[]> {
   let result: ImagePicker.ImagePickerResult;
@@ -21,11 +22,17 @@ async function pick(source: PhotoSource): Promise<PickedImage[]> {
     result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
       allowsMultipleSelection: true,
-      exif: false,
+      // Only the capture time is read from it; the re-encode in `encode` drops all EXIF from the saved file.
+      exif: true,
     });
   }
   if (result.canceled) return [];
-  return result.assets.map((a) => ({ uri: a.uri, width: a.width, height: a.height }));
+  return result.assets.map((a) => ({
+    uri: a.uri,
+    width: a.width,
+    height: a.height,
+    takenAt: parseExifDate(a.exif?.DateTimeOriginal),
+  }));
 }
 
 async function encode(

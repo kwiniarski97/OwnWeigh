@@ -14,7 +14,8 @@ export function fitWithin(w: number, h: number, max = MAX_SIDE): { width: number
   };
 }
 
-export type PickedImage = { uri: string; width: number; height: number };
+/** `takenAt`: epoch ms from the photo's EXIF capture time, when it has one. */
+export type PickedImage = { uri: string; width: number; height: number; takenAt?: number };
 
 export type PhotoSource = 'camera' | 'gallery';
 
@@ -46,8 +47,12 @@ export async function capturePhotos(
   deps: CaptureDeps,
   fs: PhotoFs,
   source: PhotoSource,
+  /** Called once with the earliest EXIF capture time among the picked images, if any has one. */
+  onTakenAt?: (takenAt: number) => void,
 ): Promise<NewPhoto[]> {
   const picked = await deps.pick(source);
+  const times = picked.flatMap((p) => (p.takenAt === undefined ? [] : [p.takenAt]));
+  if (times.length > 0) onTakenAt?.(Math.min(...times));
   const out: NewPhoto[] = [];
   try {
     for (const image of picked) {

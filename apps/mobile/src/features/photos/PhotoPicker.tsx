@@ -32,12 +32,15 @@ export function PhotoPicker({
   value,
   onChange,
   onBusyChange,
+  onTakenAt,
 }: {
   fs: PhotoFs;
   value: PickerPhoto[];
   onChange: (next: PickerPhoto[]) => void;
   /** True while a pick or re-encode runs; the form keeps Save disabled until it ends. */
   onBusyChange?: (busy: boolean) => void;
+  /** The earliest EXIF capture time (epoch ms) of a gallery pick that has one. */
+  onTakenAt?: (takenAt: number) => void;
 }) {
   const { t } = useTranslation();
   const [busy, setBusy] = useState(false);
@@ -62,7 +65,9 @@ export function PhotoPicker({
     onBusyChange?.(true);
     setError(null);
     try {
-      const added = await capturePhotos(nativeCaptureDeps, fs, source);
+      const added = await capturePhotos(nativeCaptureDeps, fs, source, (at) => {
+        if (mounted.current) onTakenAt?.(at);
+      });
       if (!mounted.current) {
         // The form closed while the picker was open: nothing will commit these.
         discardStagedPhotos(

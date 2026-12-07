@@ -45,6 +45,8 @@ function PhotoForm({
   const [at0] = useState(() => new Date(group?.takenAt ?? Date.now()));
   const [date, setDate] = useState(() => toLocalDate(at0));
   const [time, setTime] = useState(() => toTime(at0));
+  // Once the user edits the date or time, a picked photo's EXIF time no longer overrides them.
+  const edited = useRef(false);
   const [items, setItems] = useState<PickerPhoto[]>(() =>
     (group?.photos ?? []).map((p) => ({
       id: p.id,
@@ -61,6 +63,13 @@ function PhotoForm({
 
   const missing = editId !== undefined && group === null;
   const saveDisabled = items.length === 0 || missing || capturing;
+
+  function onTakenAt(at: number) {
+    if (editId !== undefined || edited.current) return;
+    const d = new Date(at);
+    setDate(toLocalDate(d));
+    setTime(toTime(d));
+  }
 
   function onChange(next: PickerPhoto[]) {
     staged.track(next);
@@ -111,9 +120,29 @@ function PhotoForm({
       onSave={onSave}
       saveDisabled={saveDisabled}
     >
-      <PhotoPicker fs={fs} value={items} onChange={onChange} onBusyChange={setCapturing} />
-      <DateField label={t('log.date')} value={date} onChange={setDate} />
-      <TimeField label={t('log.time')} value={time} onChange={setTime} />
+      <PhotoPicker
+        fs={fs}
+        value={items}
+        onChange={onChange}
+        onBusyChange={setCapturing}
+        onTakenAt={onTakenAt}
+      />
+      <DateField
+        label={t('log.date')}
+        value={date}
+        onChange={(v) => {
+          edited.current = true;
+          setDate(v);
+        }}
+      />
+      <TimeField
+        label={t('log.time')}
+        value={time}
+        onChange={(v) => {
+          edited.current = true;
+          setTime(v);
+        }}
+      />
       <HelperText type="error" visible={saveFailed || missing}>
         {t(missing ? 'log.notFound' : 'log.saveFailed')}
       </HelperText>

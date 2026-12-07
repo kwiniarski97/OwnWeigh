@@ -16,6 +16,7 @@ const mockFs: { current: PhotoFs & ReturnType<typeof makeMemoryPhotoFs> } = {
   current: undefined as unknown as ReturnType<typeof makeMemoryPhotoFs>,
 };
 let mockSeq = 0;
+let mockExifAt: number | undefined;
 jest.mock('expo-router', () => ({ useRouter: () => ({ back: mockBack }) }));
 jest.mock('../../auth/session', () => ({
   useSession: () => ({ account: { userId: mockMe }, db: mockDb.current, photoFs: mockFs.current }),
@@ -30,15 +31,18 @@ jest.mock('./capture', () => {
   return {
     ...actual,
     // Two photos per pick, written to staging like the real capture.
-    capturePhotos: jest.fn((_deps: unknown, fs: PhotoFs) => {
-      const out = [0, 1].map(() => {
-        mockSeq += 1;
-        const id = `0190a1b2-c3d4-7e5f-8a6b-00000000000${mockSeq}`;
-        fs.write('staging', id, new Uint8Array([mockSeq]));
-        return { id, pose: null, width: 1500, height: 2000 };
-      });
-      return Promise.resolve(out);
-    }),
+    capturePhotos: jest.fn(
+      (_deps: unknown, fs: PhotoFs, _s: unknown, onTakenAt?: (t: number) => void) => {
+        if (mockExifAt !== undefined) onTakenAt?.(mockExifAt);
+        const out = [0, 1].map(() => {
+          mockSeq += 1;
+          const id = `0190a1b2-c3d4-7e5f-8a6b-00000000000${mockSeq}`;
+          fs.write('staging', id, new Uint8Array([mockSeq]));
+          return { id, pose: null, width: 1500, height: 2000 };
+        });
+        return Promise.resolve(out);
+      },
+    ),
   };
 });
 jest.mock('./photo-repo', () => {
@@ -106,6 +110,7 @@ const savedCall = () => (savePhotos as jest.Mock<unknown, unknown[]>).mock.calls
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockExifAt = undefined;
   mockDb.current = makeTestDb();
   mockFs.current = makeMemoryPhotoFs();
 });
@@ -117,6 +122,15 @@ describe('PhotoSheet', () => {
     await addFromCamera();
     expect(isDisabled('log-save')).toBe(false);
     act(() => root.unmount());
+  });
+
+  it('saves a new group at the photo EXIF time', async () => {
+    mockExifAt = new Date(2024, 2, 9, 14, 5).getTime();
+    renderSheet();
+    await addFromCamera();
+    press('log-save');
+    const rows = mockDb.current.select().from(photos).all();
+    expect(new Set(rows.map((r) => r.takenAt))).toEqual(new Set([mockExifAt]));
   });
 
   it('choosing Bok sets pose side and save calls savePhotos with one takenAt', async () => {

@@ -110,7 +110,7 @@ Items marked **(builder's call)** are left to whoever implements. Everything els
 
 ### 5.1 Capture
 
-1. Choose the source: camera (`launchCameraAsync`) or gallery (`launchImageLibraryAsync`, the Android Photo Picker, so no storage permission is needed). Both run with `exif: false` and no in-picker editing.
+1. Choose the source: camera (`launchCameraAsync`) or gallery (`launchImageLibraryAsync`, the Android Photo Picker, so no storage permission is needed). The camera runs with `exif: false`; the gallery asks for EXIF only to read `DateTimeOriginal` (earliest of a multi-pick), which preselects the date and time of a *new* photo group until the user edits either field. Nothing but that timestamp is kept. Neither source allows in-picker editing.
 2. Process the image with `expo-image-manipulator`: resize so the longest side is at most 2000 px (never upscale), then save as JPEG at quality about 0.85 **(builder's call)**. The re-encode drops all EXIF, GPS included.
 3. **Verify on a device** that the EXIF rotation is applied to the pixels before the metadata is lost, so portrait photos aren't saved sideways. If the manipulator doesn't do it, rotate explicitly using the orientation the picker reports.
 4. Write the result to the photo's private file (§5.2) and delete the picker's and manipulator's temporary files right away.
