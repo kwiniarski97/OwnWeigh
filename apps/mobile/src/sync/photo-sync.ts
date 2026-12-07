@@ -100,9 +100,13 @@ export function createPhotoSync({ db, api, me, fs }: PhotoSyncDeps): PhotoSync {
 
   return {
     async run() {
-      await upload();
-      await download();
-      sweep();
+      try {
+        await upload();
+        await download();
+      } finally {
+        // Always sweep: a failing upload must not keep the files of a revoked share around.
+        sweep();
+      }
     },
   };
 }

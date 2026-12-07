@@ -107,6 +107,34 @@ describe('ApiClient', () => {
     }
   });
 
+  it('photo transfers get 120 s instead of 20 s', async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchFn = vi.fn(
+        (_u: string, init?: RequestInit) =>
+          new Promise<Response>((_res, rej) => {
+            init?.signal?.addEventListener('abort', () =>
+              rej(new DOMException('aborted', 'AbortError')),
+            );
+          }),
+      );
+      const api = createApiClient({ baseUrl: 'https://s.example.com', tokens: tokens(), fetchFn });
+      const id = '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
+      let up: unknown = 'pending';
+      let down: unknown = 'pending';
+      void api.uploadPhoto(id, new Uint8Array([1])).catch((e: unknown) => (up = e));
+      void api.downloadPhoto(id).catch((e: unknown) => (down = e));
+      await vi.advanceTimersByTimeAsync(20_001);
+      expect(up).toBe('pending');
+      expect(down).toBe('pending');
+      await vi.advanceTimersByTimeAsync(100_000);
+      expect(up).toBeInstanceOf(OfflineError);
+      expect(down).toBeInstanceOf(OfflineError);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('push posts JSON; deleteMe/revokeShare accept 204', async () => {
     const fetchFn = vi
       .fn()

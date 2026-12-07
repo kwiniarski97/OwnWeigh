@@ -37,6 +37,8 @@ export type ApiClient = {
 };
 
 const TIMEOUT_MS = 20_000;
+/** A photo is up to a few MB: on a slow uplink it needs far longer than a JSON call. */
+const PHOTO_TIMEOUT_MS = 120_000;
 
 export function createApiClient(opts: {
   baseUrl: string;
@@ -48,12 +50,12 @@ export function createApiClient(opts: {
   /** `bytes` is set only for a successful binary request; errors always come back as text. */
   type Reply = { status: number; ok: boolean; text: string; bytes?: Uint8Array };
   type Outgoing = { json: unknown } | { jpeg: Uint8Array };
-  type Send = { method: string; body?: Outgoing; binary?: boolean };
+  type Send = { method: string; body?: Outgoing; binary?: boolean; timeoutMs?: number };
 
   // The timer covers the headers and the body read.
   async function send(path: string, token: string, req: Send): Promise<Reply> {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+    const timer = setTimeout(() => controller.abort(), req.timeoutMs ?? TIMEOUT_MS);
     try {
       const headers = new Headers({
         authorization: `Bearer ${token}`,
@@ -124,7 +126,11 @@ export function createApiClient(opts: {
   }
 
   async function downloadPhoto(id: string): Promise<Uint8Array | null> {
-    const res = await authed(photoPath(id), { method: 'GET', binary: true });
+    const res = await authed(photoPath(id), {
+      method: 'GET',
+      binary: true,
+      timeoutMs: PHOTO_TIMEOUT_MS,
+    });
     if (res.ok && res.bytes) return res.bytes;
     if (res.status === 404 && errorCode(res) === 'PHOTO_NOT_FOUND') return null;
     raise(res);
@@ -168,7 +174,11 @@ export function createApiClient(opts: {
     revokeShare: async (id) => void (await request(`/shares/${encodeURIComponent(id)}`, 'DELETE')),
     deleteMe: async () => void (await request('/me', 'DELETE')),
     uploadPhoto: async (id, bytes) => {
-      const res = await authed(photoPath(id), { method: 'PUT', body: { jpeg: bytes } });
+      const res = await authed(photoPath(id), {
+        method: 'PUT',
+        body: { jpeg: bytes },
+        timeoutMs: PHOTO_TIMEOUT_MS,
+      });
       if (!res.ok) raise(res);
     },
     downloadPhoto,

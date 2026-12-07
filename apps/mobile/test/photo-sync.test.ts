@@ -200,6 +200,17 @@ describe('photo sync', () => {
     expect(fs.exists('shared', theirs.id)).toBe(false);
   });
 
+  it('an upload error still sweeps revoked cached files', async () => {
+    const { db, fs, fake, sync, own, incoming } = setup();
+    own();
+    const theirs = incoming(bob);
+    fs.write('shared', theirs.id, JPEG);
+    purgeInvisible(db, alice, []);
+    fake.state.uploadErr = new OfflineError();
+    await expect(sync.run()).rejects.toBeInstanceOf(OfflineError);
+    expect(fs.exists('shared', theirs.id)).toBe(false);
+  });
+
   it('deleted own photo row → file swept', async () => {
     const { db, fs, sync, own } = setup();
     const keep = own();
