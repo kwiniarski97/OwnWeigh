@@ -1,0 +1,32 @@
+/* global jest */
+// Reanimated's native worklets runtime does not load under jest, so stub the few APIs we use.
+// Animated components render as their plain React Native counterparts; animations are no-ops.
+jest.mock('react-native-reanimated', () => {
+  const RN = require('react-native');
+  const builder = () => {
+    const b = {};
+    for (const m of ['springify', 'damping', 'stiffness', 'mass', 'duration', 'delay']) b[m] = () => b;
+    return b;
+  };
+  const sv = (v) => ({ value: v });
+  const Animated = {
+    View: RN.View,
+    Text: RN.Text,
+    ScrollView: RN.ScrollView,
+    createAnimatedComponent: (c) => c,
+  };
+  return {
+    __esModule: true,
+    default: Animated,
+    ...Animated,
+    FadeInDown: builder(),
+    Easing: { linear: (t) => t },
+    useSharedValue: sv,
+    useAnimatedStyle: (f) => f(),
+    useDerivedValue: (f) => ({ value: f() }),
+    cancelAnimation: () => undefined,
+    withSpring: (v) => v,
+    withTiming: (v) => v,
+    withRepeat: (v) => v,
+  };
+});

@@ -1,5 +1,6 @@
 module.exports = {
   preset: 'jest-expo',
+  setupFiles: ['<rootDir>/jest.setup.js'],
   testMatch: ['<rootDir>/src/**/*.rntest.tsx'],
   passWithNoTests: true,
   // material-color-utilities is ESM-only; let babel transform it.

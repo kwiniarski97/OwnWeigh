@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { ScrollView } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { Button, Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
+import { useEntering } from '../../theme/entering';
 
 type Props = {
   title: string;
@@ -13,8 +14,10 @@ type Props = {
 /** Shared layout of the log sheets: title, fields, save button. */
 export function LogSheetFrame({ title, onSave, saveDisabled, children }: Props) {
   const { t } = useTranslation();
+  const entering = useEntering();
   return (
-    <ScrollView
+    <Animated.ScrollView
+      entering={entering}
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={{ padding: 24, gap: 12 }}
     >
@@ -23,6 +26,6 @@ export function LogSheetFrame({ title, onSave, saveDisabled, children }: Props) 
       <Button mode="contained" testID="log-save" onPress={onSave} disabled={saveDisabled}>
         {t('common.save')}
       </Button>
-    </ScrollView>
+    </Animated.ScrollView>
   );
 }

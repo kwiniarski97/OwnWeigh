@@ -1,11 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { RefreshControl, ScrollView, View, useWindowDimensions } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { Chip, Icon, Text } from 'react-native-paper';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '../../auth/session';
 import { formatKg, formatMg, formatTimeAgo, formatWeekdayTime } from '../../i18n/format';
 import { useVisibility } from '../../sync/status';
+import { useEntering } from '../../theme/entering';
 import { useAppTheme } from '../../theme/theme';
 import { ButtonGroup } from '../../ui/ButtonGroup';
 import { CookieBadge } from '../../ui/CookieBadge';
@@ -15,6 +17,7 @@ import { SyncStatusChip } from '../../ui/SyncStatusChip';
 import { WavyProgress } from '../../ui/WavyProgress';
 import type { TimelineItem } from '../timeline/items';
 import { useViewingPerson } from '../viewing/ViewingPersonContext';
+import { shotSatisfied, type ShotSlotKey } from './shot-transition';
 import { shotCountdown } from './today-model';
 import { useNow } from './use-now';
 import { useToday } from './use-today';
@@ -94,6 +97,19 @@ function TodayContent() {
   const [refreshing, setRefreshing] = useState(false);
   const { model, loaded } = useToday(db!, ownerId, now);
   const { weight, shot, latest } = model;
+  const entering = useEntering();
+
+  // Plays the badge's check when the slot it was counting toward gets satisfied while mounted.
+  const [celebrateKey, setCelebrateKey] = useState(0);
+  const prevSlot = useRef<ShotSlotKey | null>(null);
+  const slotMs = shot ? shot.status.slot.getTime() : null;
+  const medId = shot?.medicationId ?? null;
+  useEffect(() => {
+    const next =
+      slotMs !== null && medId !== null ? { ownerId, medicationId: medId, slotMs } : null;
+    if (shotSatisfied(prevSlot.current, next)) setCelebrateKey((k) => k + 1);
+    prevSlot.current = next;
+  }, [ownerId, medId, slotMs]);
 
   async function onRefresh() {
     if (!engine || appTooOld) return;
@@ -118,7 +134,7 @@ function TodayContent() {
     >
       <PersonSwitcher />
       {weight ? (
-        <View style={{ gap: 6 }}>
+        <Animated.View entering={entering} style={{ gap: 6 }}>
           <Text variant="labelLarge" style={muted}>
             {t('today.weight.label')}
           </Text>
@@ -143,7 +159,7 @@ function TodayContent() {
                   kg: `${weight.lostKg < 0 ? '+' : ''}${formatKg(Math.abs(weight.lostKg))}`,
                 })}
           </Text>
-        </View>
+        </Animated.View>
       ) : null}
       {loaded && !weight ? (
         isMe ? (
@@ -163,7 +179,8 @@ function TodayContent() {
         )
       ) : null}
       {shot ? (
-        <View
+        <Animated.View
+          entering={entering}
           style={{
             flexDirection: 'row',
             alignItems: 'center',
@@ -174,9 +191,13 @@ function TodayContent() {
           }}
         >
           {shot.status.state === 'overdue' ? (
-            <CookieBadge state="overdue" />
+            <CookieBadge state="overdue" celebrateKey={celebrateKey} />
           ) : (
-            <CookieBadge state="upcoming" {...shotCountdown(shot.status.slot, now)} />
+            <CookieBadge
+              state="upcoming"
+              celebrateKey={celebrateKey}
+              {...shotCountdown(shot.status.slot, now)}
+            />
           )}
           <View style={{ flex: 1, gap: 4 }}>
             <Text variant="labelLarge" style={muted}>
@@ -201,7 +222,7 @@ function TodayContent() {
               </Text>
             ) : null}
           </View>
-        </View>
+        </Animated.View>
       ) : null}
       {isMe ? (
         <ButtonGroup
@@ -215,12 +236,12 @@ function TodayContent() {
         />
       ) : null}
       {latest.length > 0 ? (
-        <View style={{ gap: 12 }}>
+        <Animated.View entering={entering} style={{ gap: 12 }}>
           <Text variant="titleMedium">{t('today.latest.title')}</Text>
           {latest.map((item) => (
             <LatestRow key={item.key} item={item} now={now.getTime()} />
           ))}
-        </View>
+        </Animated.View>
       ) : null}
       <View style={{ alignItems: 'flex-start' }}>
         <SyncStatusChip />
