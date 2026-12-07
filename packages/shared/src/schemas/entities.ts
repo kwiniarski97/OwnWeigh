@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { MEASUREMENT_KEYS, SIDE_EFFECT_TAGS, SITES } from '../constants';
+import { MEASUREMENT_KEYS, PHOTO_POSES, SIDE_EFFECT_TAGS, SITES } from '../constants';
 import type { EntityName } from '../constants';
 import { baseFields, epochMs, localDate, scheduleSchema, uuid } from './common';
 
@@ -21,9 +21,10 @@ export const measurementTypeFields = {
   sortOrder: z.int(),
   archived: z.boolean(),
 };
+export const measurementSessionFields = { measuredAt: epochMs };
 export const measurementEntryFields = {
+  sessionId: uuid,
   typeId: uuid,
-  measuredAt: epochMs,
   valueCm: z.number().gt(0).max(300),
 };
 export const medicationFields = {
@@ -47,6 +48,14 @@ export const sideEffectFields = {
   customName: z.string().min(1).max(60).nullable(),
   severity: z.union([z.literal(1), z.literal(2), z.literal(3)]),
 };
+const photoSide = z.int().min(1).max(4000);
+export const photoFields = {
+  takenAt: epochMs,
+  pose: z.enum(PHOTO_POSES).nullable(),
+  sessionId: uuid.nullable(),
+  width: photoSide,
+  height: photoSide,
+};
 export const reminderRuleFields = {
   kind: z.enum(['measurement', 'weigh_in']),
   schedule: scheduleSchema,
@@ -63,6 +72,7 @@ export const measurementTypeSchema = z
     message: 'exactly one of key and customName must be set',
     path: ['key'],
   });
+export const measurementSessionSchema = z.object({ ...baseFields, ...measurementSessionFields });
 export const measurementEntrySchema = z.object({ ...baseFields, ...measurementEntryFields });
 export const medicationSchema = z.object({ ...baseFields, ...medicationFields });
 export const doseChangeSchema = z.object({ ...baseFields, ...doseChangeFields });
@@ -74,28 +84,33 @@ export const sideEffectSchema = z
     message: 'customName is required iff tag is custom',
     path: ['customName'],
   });
+export const photoSchema = z.object({ ...baseFields, ...photoFields });
 export const reminderRuleSchema = z.object({ ...baseFields, ...reminderRuleFields });
 
 export const ENTITY_SCHEMAS = {
   profile: profileSchema,
   weight_entries: weightEntrySchema,
   measurement_types: measurementTypeSchema,
+  measurement_sessions: measurementSessionSchema,
   measurement_entries: measurementEntrySchema,
   medications: medicationSchema,
   dose_changes: doseChangeSchema,
   shots: shotSchema,
   checkins: checkinSchema,
   side_effects: sideEffectSchema,
+  photos: photoSchema,
   reminder_rules: reminderRuleSchema,
 } satisfies Record<EntityName, z.ZodType>;
 
 export type Profile = z.infer<typeof profileSchema>;
 export type WeightEntry = z.infer<typeof weightEntrySchema>;
 export type MeasurementType = z.infer<typeof measurementTypeSchema>;
+export type MeasurementSession = z.infer<typeof measurementSessionSchema>;
 export type MeasurementEntry = z.infer<typeof measurementEntrySchema>;
 export type Medication = z.infer<typeof medicationSchema>;
 export type DoseChange = z.infer<typeof doseChangeSchema>;
 export type Shot = z.infer<typeof shotSchema>;
 export type Checkin = z.infer<typeof checkinSchema>;
 export type SideEffect = z.infer<typeof sideEffectSchema>;
+export type Photo = z.infer<typeof photoSchema>;
 export type ReminderRule = z.infer<typeof reminderRuleSchema>;

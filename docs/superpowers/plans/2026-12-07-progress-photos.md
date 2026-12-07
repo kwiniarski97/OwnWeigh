@@ -104,7 +104,7 @@ apps/mobile/app.config.ts                        image-picker plugin config, blo
   - Schemas `measurementSessionSchema` and `photoSchema`; types `MeasurementSession` and `Photo`; both in `ENTITY_SCHEMAS`
   - `ErrorCode` gains `'PHOTO_NOT_FOUND'` and `'UNSUPPORTED_MEDIA'`
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 In `schemas.test.ts`:
 - `photo record: valid with pose null and sessionId null`
@@ -117,21 +117,21 @@ In `schemas.test.ts`:
 In `merge.test.ts`:
 - `isVisibleTo: photo visible only with photos category` (visibility `[{ownerId: o, categories: ['measurements']}]` → false; with `['photos']` → true)
 
-- [ ] **Step 2: Run them and confirm they fail**
+- [x] **Step 2: Run them and confirm they fail**
 
 Run: `pnpm --filter @ow/shared test`
 Expected: FAIL. The new names are undefined.
 
-- [ ] **Step 3: Implement the interfaces above**
+- [x] **Step 3: Implement the interfaces above**
 
 Add the two `liveRecordBase` union members. The tombstone schema needs no change (`z.enum(ENTITIES)`). Fix any type errors the `measuredAt` removal causes inside `packages/shared` only. The server and mobile follow in later tasks.
 
-- [ ] **Step 4: Run the tests and confirm they pass**
+- [x] **Step 4: Run the tests and confirm they pass**
 
 Run: `pnpm --filter @ow/shared test && pnpm --filter @ow/shared typecheck`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git commit -am "feat(shared): photos and measurement sessions entities"

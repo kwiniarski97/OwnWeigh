@@ -1,16 +1,18 @@
-export const CATEGORIES = ['weight', 'measurements', 'medication', 'notes'] as const;
+export const CATEGORIES = ['weight', 'measurements', 'medication', 'notes', 'photos'] as const;
 export type Category = (typeof CATEGORIES)[number];
 
 export const ENTITIES = [
   'profile',
   'weight_entries',
   'measurement_types',
+  'measurement_sessions',
   'measurement_entries',
   'medications',
   'dose_changes',
   'shots',
   'checkins',
   'side_effects',
+  'photos',
   'reminder_rules',
 ] as const;
 export type EntityName = (typeof ENTITIES)[number];
@@ -20,14 +22,19 @@ export const CATEGORY_OF: Record<EntityName, Category | null> = {
   profile: 'weight',
   weight_entries: 'weight',
   measurement_types: 'measurements',
+  measurement_sessions: 'measurements',
   measurement_entries: 'measurements',
   medications: 'medication',
   dose_changes: 'medication',
   shots: 'medication',
   checkins: 'notes',
   side_effects: 'notes',
+  photos: 'photos',
   reminder_rules: null,
 };
+
+export const PHOTO_POSES = ['front', 'side', 'back'] as const;
+export type PhotoPose = (typeof PHOTO_POSES)[number];
 
 /** Injection sites, also the rotation order. */
 export const SITES = [

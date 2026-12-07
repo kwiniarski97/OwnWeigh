@@ -17,12 +17,14 @@ const liveRecordBase = z.discriminatedUnion('entity', [
   ENTITY_SCHEMAS.profile.extend(live('profile')),
   ENTITY_SCHEMAS.weight_entries.extend(live('weight_entries')),
   ENTITY_SCHEMAS.measurement_types.extend(live('measurement_types')),
+  ENTITY_SCHEMAS.measurement_sessions.extend(live('measurement_sessions')),
   ENTITY_SCHEMAS.measurement_entries.extend(live('measurement_entries')),
   ENTITY_SCHEMAS.medications.extend(live('medications')),
   ENTITY_SCHEMAS.dose_changes.extend(live('dose_changes')),
   ENTITY_SCHEMAS.shots.extend(live('shots')),
   ENTITY_SCHEMAS.checkins.extend(live('checkins')),
   ENTITY_SCHEMAS.side_effects.extend(live('side_effects')),
+  ENTITY_SCHEMAS.photos.extend(live('photos')),
   ENTITY_SCHEMAS.reminder_rules.extend(live('reminder_rules')),
 ]);
 

@@ -16,6 +16,10 @@ import {
   syncRecordSchema,
   tombstoneSchema,
   weightEntrySchema,
+  photoSchema,
+  measurementSessionSchema,
+  measurementEntrySchema,
+  ErrorCode,
 } from '../src/index';
 import type { EntityName, LiveRecordOf, SyncRecord } from '../src/index';
 
@@ -43,7 +47,8 @@ const fields: Record<EntityName, () => Record<string, unknown>> = {
     sortOrder: 0,
     archived: false,
   }),
-  measurement_entries: () => ({ ...base(), typeId: newId(), measuredAt: 5000, valueCm: 90 }),
+  measurement_sessions: () => ({ ...base(), measuredAt: 5000 }),
+  measurement_entries: () => ({ ...base(), sessionId: newId(), typeId: newId(), valueCm: 90 }),
   medications: () => ({
     ...base(),
     name: 'Mounjaro',
@@ -67,6 +72,14 @@ const fields: Record<EntityName, () => Record<string, unknown>> = {
     tag: 'nausea',
     customName: null,
     severity: 2,
+  }),
+  photos: () => ({
+    ...base(),
+    takenAt: 5000,
+    pose: 'front',
+    sessionId: newId(),
+    width: 1500,
+    height: 2000,
   }),
   reminder_rules: () => ({
     ...base(),
@@ -301,5 +314,53 @@ describe('id rules', () => {
     ).toBe(false);
     expect(ok(tomb({ entity: 'measurement_types' }))).toBe(true);
     expect(tombstoneSchema.safeParse(tomb({ entity: 'profile', id: owner })).success).toBe(false);
+  });
+});
+
+describe('photos and measurement sessions', () => {
+  const ok = (x: unknown) => syncRecordSchema.safeParse(x).success;
+
+  it('photo record: valid with pose null and sessionId null', () => {
+    expect(photoSchema.safeParse({ ...fields.photos(), pose: null, sessionId: null }).success).toBe(
+      true,
+    );
+    expect(ok(live('photos', { pose: null, sessionId: null }))).toBe(true);
+  });
+
+  it("photo record: rejects width 0, height 4001, pose 'top', non-integer width", () => {
+    for (const over of [{ width: 0 }, { height: 4001 }, { pose: 'top' }, { width: 1.5 }]) {
+      expect(photoSchema.safeParse({ ...fields.photos(), ...over }).success).toBe(false);
+      expect(ok(live('photos', over))).toBe(false);
+    }
+    expect(ok(live('photos', { width: 1, height: 4000 }))).toBe(true);
+  });
+
+  it('photo tombstone: accepted with no health fields; rejected with takenAt present', () => {
+    const t = { entity: 'photos', ...base(), deletedAt: 3000 };
+    expect(tombstoneSchema.safeParse(t).success).toBe(true);
+    expect(ok(t)).toBe(true);
+    expect(tombstoneSchema.safeParse({ ...t, takenAt: 5000 }).success).toBe(false);
+    expect(ok({ ...t, takenAt: 5000 })).toBe(false);
+  });
+
+  it('measurement session record: valid; measurement entry requires sessionId and rejects measuredAt', () => {
+    expect(measurementSessionSchema.safeParse(fields.measurement_sessions()).success).toBe(true);
+    expect(ok(live('measurement_sessions'))).toBe(true);
+    const noSession: Record<string, unknown> = fields.measurement_entries();
+    delete noSession.sessionId;
+    expect(measurementEntrySchema.safeParse(noSession).success).toBe(false);
+    expect(ok({ ...noSession, entity: 'measurement_entries', deletedAt: null })).toBe(false);
+    const parsed = liveRecordSchema.parse(live('measurement_entries', { measuredAt: 5000 }));
+    expect('measuredAt' in parsed).toBe(false);
+  });
+
+  it('CATEGORY_OF maps measurement_sessions to measurements and photos to photos', () => {
+    expect(CATEGORY_OF.measurement_sessions).toBe('measurements');
+    expect(CATEGORY_OF.photos).toBe('photos');
+  });
+
+  it('ErrorCode accepts PHOTO_NOT_FOUND and UNSUPPORTED_MEDIA', () => {
+    expect(ErrorCode.safeParse('PHOTO_NOT_FOUND').success).toBe(true);
+    expect(ErrorCode.safeParse('UNSUPPORTED_MEDIA').success).toBe(true);
   });
 });

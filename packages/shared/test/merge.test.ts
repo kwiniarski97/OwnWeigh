@@ -97,4 +97,9 @@ describe('isVisibleTo', () => {
     expect(isVisibleTo(rec, me, vis(['weight', 'notes']))).toBe(false);
     expect(isVisibleTo(rec, me, [])).toBe(false);
   });
+  it('isVisibleTo: photo visible only with photos category', () => {
+    const rec = { ownerId: owner, entity: 'photos' as const };
+    expect(isVisibleTo(rec, me, vis(['measurements']))).toBe(false);
+    expect(isVisibleTo(rec, me, vis(['photos']))).toBe(true);
+  });
 });

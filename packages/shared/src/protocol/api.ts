@@ -16,6 +16,8 @@ export const ErrorCode = z.enum([
   'SHARE_EXISTS',
   'RATE_LIMITED',
   'PAYLOAD_TOO_LARGE',
+  'PHOTO_NOT_FOUND',
+  'UNSUPPORTED_MEDIA',
   'INTERNAL',
 ]);
 export type ErrorCode = z.infer<typeof ErrorCode>;
