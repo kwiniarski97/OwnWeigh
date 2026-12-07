@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { Chip, HelperText, Text, TextInput } from 'react-native-paper';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { SITES, type Site } from '@wr/shared';
+import { SITES, type Site } from '@ow/shared';
 import { useSession } from '../../auth/session';
 import type { AppDb } from '../../db/schema';
 import { EmptyState } from '../../ui/EmptyState';

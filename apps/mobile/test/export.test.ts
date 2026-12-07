@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { unzipSync, strFromU8 } from 'fflate';
-import { newId } from '@wr/shared';
+import { newId } from '@ow/shared';
 import { makeTestDb } from './helpers/test-db';
 import { insertOwn, softDeleteOwn } from '../src/db/repo';
 import { weightEntries } from '../src/db/schema';

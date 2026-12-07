@@ -13,7 +13,7 @@ COPY tsconfig.base.json ./
 COPY packages/shared packages/shared
 COPY apps/server apps/server
 RUN pnpm --filter server build
-# @wr/shared is bundled into dist, so the runtime only needs server's own prod dependencies.
+# @ow/shared is bundled into dist, so the runtime only needs server's own prod dependencies.
 RUN pnpm --filter server deploy --prod --legacy /out \
     && cp -r apps/server/dist /out/dist \
     && cp -r apps/server/drizzle /out/drizzle \

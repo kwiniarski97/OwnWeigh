@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Milestone } from '@wr/shared';
+import type { Milestone } from '@ow/shared';
 import { pickMilestone } from '../src/features/today/milestone-pick';
 import { makeTestDb } from './helpers/test-db';
 import { getSeenMilestones, setSeenMilestones, setKv } from '../src/db/repo';

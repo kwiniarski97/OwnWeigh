@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { and, asc, desc, eq, isNull } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
-import { reachedMilestones, type Milestone } from '@wr/shared';
+import { reachedMilestones, type Milestone } from '@ow/shared';
 import type { AppDb } from '../../db/schema';
 import { profile, shots, weightEntries } from '../../db/schema';
 import { getSeenMilestones, setSeenMilestones } from '../../db/repo';

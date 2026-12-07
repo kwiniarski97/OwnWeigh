@@ -81,7 +81,7 @@ mkdir -p data    # bind-mounted into the server; must be writable by uid 1000
 docker compose -f docker-compose.dev.yml up -d --build
 ```
 
-This starts a dev Keycloak (realm `ownweigh`, imported from `dev/keycloak/`) on `127.0.0.1:8080` and the server on `localhost:3000` (host networking, so it reaches Keycloak at `localhost:8080`; this also means the dev server on port 3000 is reachable from your LAN, so do not run it on an untrusted network). Dev users `alice`, `bob` (in group `wr-users`) and `carol` (not in the group), all with password `dev-password`; admin console login `admin` / `admin`. The Keycloak realm is not persisted, but the dev users have fixed IDs, so the server's `./data` stays consistent across restarts.
+This starts a dev Keycloak (realm `ownweigh`, imported from `dev/keycloak/`) on `127.0.0.1:8080` and the server on `localhost:3000` (host networking, so it reaches Keycloak at `localhost:8080`; this also means the dev server on port 3000 is reachable from your LAN, so do not run it on an untrusted network). Dev users `alice`, `bob` (in group `ow-users`) and `carol` (not in the group), all with password `dev-password`; admin console login `admin` / `admin`. The Keycloak realm is not persisted, but the dev users have fixed IDs, so the server's `./data` stays consistent across restarts.
 
 For the Android emulator, forward both ports so `localhost` works inside it:
 

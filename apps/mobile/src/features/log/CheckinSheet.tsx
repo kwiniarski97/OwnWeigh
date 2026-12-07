@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { Chip, HelperText, SegmentedButtons, Text, TextInput } from 'react-native-paper';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { SIDE_EFFECT_TAGS, sideEffectFields, type SideEffectTag } from '@wr/shared';
+import { SIDE_EFFECT_TAGS, sideEffectFields, type SideEffectTag } from '@ow/shared';
 import { useSession } from '../../auth/session';
 import type { AppDb } from '../../db/schema';
 import { ButtonGroup } from '../../ui/ButtonGroup';

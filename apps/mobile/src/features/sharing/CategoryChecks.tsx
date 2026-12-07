@@ -1,6 +1,6 @@
 import { View } from 'react-native';
 import { Checkbox } from 'react-native-paper';
-import { CATEGORIES, type Category } from '@wr/shared';
+import { CATEGORIES, type Category } from '@ow/shared';
 import { useTranslation } from 'react-i18next';
 
 type Props = { value: Category[]; onChange: (next: Category[]) => void; disabled?: boolean };

@@ -8,7 +8,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const Database = require('better-sqlite3');
 
-const META_INSTANCE_ID_KEY = 'instance_id'; // keep in sync with @wr/shared META_INSTANCE_ID_KEY
+const META_INSTANCE_ID_KEY = 'instance_id'; // keep in sync with @ow/shared META_INSTANCE_ID_KEY
 
 function rotate(file) {
   const db = new Database(file, { fileMustExist: true });

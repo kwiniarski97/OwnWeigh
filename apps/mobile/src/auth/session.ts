@@ -9,7 +9,7 @@ import {
   useState,
 } from 'react';
 import type { ReactNode } from 'react';
-import type { ConfigResponse, ErrorCode, MeResponse } from '@wr/shared';
+import type { ConfigResponse, ErrorCode, MeResponse } from '@ow/shared';
 import { ApiError, OfflineError } from '../api/errors';
 import { createApiClient, type ApiClient } from '../api/client';
 import { appScheme, isDevBuild } from '../config';

@@ -8,7 +8,7 @@ import { schema, type AppDb } from './schema';
 const KEY_FORMAT = /^[0-9a-f]{16}$/;
 const open = new Map<string, { sqlite: SQLiteDatabase; db: AppDb }>();
 
-const fileName = (key: string) => `wr_${key}.db`;
+const fileName = (key: string) => `ow_${key}.db`;
 
 function checkKey(key: string): void {
   if (!KEY_FORMAT.test(key)) throw new Error('invalid account key');

@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { Text } from 'react-native-paper';
 import { useFont } from '@shopify/react-native-skia';
 import { CartesianChart, Line, Scatter } from 'victory-native';
-import type { Point } from '@wr/shared';
+import type { Point } from '@ow/shared';
 import rubikRegular from '@expo-google-fonts/rubik/400Regular/Rubik_400Regular.ttf';
 import { useTranslation } from 'react-i18next';
 import { formatCm, formatDayMonth, formatDecimal } from '../../i18n/format';

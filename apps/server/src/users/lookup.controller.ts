@@ -1,7 +1,7 @@
 import { Controller, Get, Injectable, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { SkipThrottle, ThrottlerGuard } from '@nestjs/throttler';
-import { type LookupResponse } from '@wr/shared';
+import { type LookupResponse } from '@ow/shared';
 import { z } from 'zod';
 import { CurrentUser } from '../auth/current-user';
 import { AppException } from '../common/errors';

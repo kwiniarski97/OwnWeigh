@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { newId, shouldServerAccept, isTombstone, PUSH_MAX_RECORDS } from '@wr/shared';
-import type { PullResponse, PushResult, SyncRecord, VisibilityEntry } from '@wr/shared';
+import { newId, shouldServerAccept, isTombstone, PUSH_MAX_RECORDS } from '@ow/shared';
+import type { PullResponse, PushResult, SyncRecord, VisibilityEntry } from '@ow/shared';
 import { makeTestDb } from './helpers/test-db';
 import { ApiError, OfflineError, SignedOutError } from '../src/api/errors';
 import type { ApiClient } from '../src/api/client';

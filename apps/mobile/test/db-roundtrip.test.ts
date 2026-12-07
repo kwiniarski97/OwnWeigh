@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ENTITIES, newId, syncRecordSchema } from '@wr/shared';
-import type { EntityName, SyncRecord } from '@wr/shared';
+import { ENTITIES, newId, syncRecordSchema } from '@ow/shared';
+import type { EntityName, SyncRecord } from '@ow/shared';
 import { makeTestDb } from './helpers/test-db';
 import { applyIncoming, insertOwn, listDirty } from '../src/db/repo';
 import { toSyncRecord, type Row } from '../src/db/mapping';

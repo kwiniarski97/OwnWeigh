@@ -1,6 +1,6 @@
 import { and, eq, isNull } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { newId } from '@wr/shared';
+import { newId } from '@ow/shared';
 import { makeTestDb } from './helpers/test-db';
 import { seedWeights } from '../src/features/charts/dev-seed';
 import { weightEntries } from '../src/db/schema';

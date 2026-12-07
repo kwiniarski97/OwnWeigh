@@ -8,7 +8,7 @@ import {
   type TokenResponse,
 } from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
-import type { ConfigResponse } from '@wr/shared';
+import type { ConfigResponse } from '@ow/shared';
 import { OfflineError } from '../api/errors';
 import { isDevBuild } from '../config';
 import { assertSecureEndpoints } from './discovery';

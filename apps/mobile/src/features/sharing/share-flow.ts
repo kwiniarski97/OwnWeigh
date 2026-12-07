@@ -1,5 +1,5 @@
 import { isNull, sql } from 'drizzle-orm';
-import type { Category, ErrorCode, ShareDto } from '@wr/shared';
+import type { Category, ErrorCode, ShareDto } from '@ow/shared';
 import type { ApiClient } from '../../api/client';
 import { ApiError, OfflineError } from '../../api/errors';
 import { TABLES, type AppDb } from '../../db/schema';

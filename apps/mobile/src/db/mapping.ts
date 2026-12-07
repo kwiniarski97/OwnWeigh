@@ -9,8 +9,8 @@ import {
   shotFields,
   sideEffectFields,
   weightEntryFields,
-} from '@wr/shared';
-import type { EntityName, SyncRecord } from '@wr/shared';
+} from '@ow/shared';
+import type { EntityName, SyncRecord } from '@ow/shared';
 
 /** Entity-specific field names, shared with the wire schema so the two cannot drift. */
 export const FIELD_KEYS: Record<EntityName, readonly string[]> = {

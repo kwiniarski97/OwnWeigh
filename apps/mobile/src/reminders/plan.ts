@@ -4,7 +4,7 @@ import {
   shotStatus,
   slotSatisfied,
   type Schedule,
-} from '@wr/shared';
+} from '@ow/shared';
 
 export type PlannedNotification = {
   id: string;

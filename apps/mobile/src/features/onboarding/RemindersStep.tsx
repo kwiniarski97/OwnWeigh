@@ -3,7 +3,7 @@ import { ScrollView } from 'react-native';
 import { Button, HelperText, Text } from 'react-native-paper';
 import { Redirect, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { reminderRuleFields } from '@wr/shared';
+import { reminderRuleFields } from '@ow/shared';
 import { useSession } from '../../auth/session';
 import type { AppDb } from '../../db/schema';
 import { requestNotificationPermission } from '../../reminders/permissions';

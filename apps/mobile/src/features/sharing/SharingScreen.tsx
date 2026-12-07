@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Button, Dialog, Divider, List, Portal, Text } from 'react-native-paper';
 import { Redirect } from 'expo-router';
-import type { ShareDto } from '@wr/shared';
+import type { ShareDto } from '@ow/shared';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '../../auth/session';
 import { useSyncStatus } from '../../sync/status';

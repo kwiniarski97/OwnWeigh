@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Button, Card, HelperText, Text, TextInput } from 'react-native-paper';
-import { currentDose, medicationFields, type Schedule } from '@wr/shared';
+import { currentDose, medicationFields, type Schedule } from '@ow/shared';
 import { useTranslation } from 'react-i18next';
 import type { AppDb, medications } from '../../db/schema';
 import { formatMg } from '../../i18n/format';

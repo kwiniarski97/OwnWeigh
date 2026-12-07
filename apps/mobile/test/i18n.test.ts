@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { ErrorCode, MEASUREMENT_KEYS, SIDE_EFFECT_TAGS, SITES } from '@wr/shared';
+import { ErrorCode, MEASUREMENT_KEYS, SIDE_EFFECT_TAGS, SITES } from '@ow/shared';
 import i18n, { initI18n } from '../src/i18n';
 import pl from '../src/i18n/pl.json';
 

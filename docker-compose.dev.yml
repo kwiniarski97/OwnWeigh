@@ -39,7 +39,7 @@ services:
     environment:
       OIDC_ISSUER: http://localhost:8080/realms/ownweigh
       OIDC_CLIENT_ID: ownweigh-app
-      OIDC_REQUIRED_GROUP: wr-users
+      OIDC_REQUIRED_GROUP: ow-users
       PUBLIC_URL: http://localhost:3000
     volumes:
       # :Z relabels the folder for SELinux (Fedora); the host folder must be owned by uid 1000 (node).

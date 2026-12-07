@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import type { VisibilityEntry } from '@wr/shared';
+import type { VisibilityEntry } from '@ow/shared';
 
 export type SyncState = 'idle' | 'syncing' | 'offline' | 'unreachable' | 'signed_out' | 'error';
 

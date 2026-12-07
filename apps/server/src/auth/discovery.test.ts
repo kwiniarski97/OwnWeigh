@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseEnv } from '../config/env';
 import { OidcDiscovery } from './discovery';
 
-const env = parseEnv({ OIDC_ISSUER: 'https://issuer.test/realms/wr', OIDC_CLIENT_ID: 'c', PUBLIC_URL: 'http://localhost:3000' });
+const env = parseEnv({ OIDC_ISSUER: 'https://issuer.test/realms/ow', OIDC_CLIENT_ID: 'c', PUBLIC_URL: 'http://localhost:3000' });
 afterEach(() => vi.unstubAllGlobals());
 
 describe('OidcDiscovery', () => {

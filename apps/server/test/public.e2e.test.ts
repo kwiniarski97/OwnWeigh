@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { configResponseSchema } from '@wr/shared';
+import { configResponseSchema } from '@ow/shared';
 import { makeIssuer } from './helpers/oidc';
 import { createTestApp, type TestApp } from './helpers/app';
 
@@ -33,7 +33,7 @@ describe('public endpoints', () => {
     const res = await t.http.get('/api/config');
     expect(res.status).toBe(200);
     const body = configResponseSchema.parse(res.body);
-    expect(body.issuer).toBe('https://issuer.test/realms/wr');
+    expect(body.issuer).toBe('https://issuer.test/realms/ow');
     expect(body.clientId).toBe('ownweigh-app');
     expect(body.serverVersion).toBe('0.1.0');
     expect(body.minAppVersion).toBe('0.1.0');
@@ -42,7 +42,7 @@ describe('public endpoints', () => {
   });
 
   it('adds the groups scope when OIDC_REQUIRED_GROUP is set', async () => {
-    t = await createTestApp({ env: { OIDC_REQUIRED_GROUP: 'wr' } });
+    t = await createTestApp({ env: { OIDC_REQUIRED_GROUP: 'ow' } });
     const res = await t.http.get('/api/config');
     expect((res.body as { scopes: string[] }).scopes).toContain('groups');
   });
@@ -84,7 +84,7 @@ describe('public endpoints', () => {
     });
 
     it('survives a restart on the same DB file; a fresh DB gets a different id', async () => {
-      const dir = await mkdtemp(join(tmpdir(), 'wr-inst-'));
+      const dir = await mkdtemp(join(tmpdir(), 'ow-inst-'));
       try {
         const first = await createTestApp({ dataDir: dir });
         const a = (await idOf(first)).instanceId;

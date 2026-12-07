@@ -5,7 +5,7 @@ import {
   HttpException,
   Logger,
 } from '@nestjs/common';
-import type { ErrorCode } from '@wr/shared';
+import type { ErrorCode } from '@ow/shared';
 import type { Response } from 'express';
 import { ZodError } from 'zod';
 

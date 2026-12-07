@@ -1,5 +1,5 @@
 import * as Crypto from 'expo-crypto';
-import { configResponseSchema, type ConfigResponse } from '@wr/shared';
+import { configResponseSchema, type ConfigResponse } from '@ow/shared';
 import { secureStorage } from './secure-storage';
 
 export type AccountRecord = {

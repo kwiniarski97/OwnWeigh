@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ZodError } from 'zod';
-import { builtinMeasurementTypeId, newId, syncRecordSchema } from '@wr/shared';
-import type { SyncRecord } from '@wr/shared';
+import { builtinMeasurementTypeId, newId, syncRecordSchema } from '@ow/shared';
+import type { SyncRecord } from '@ow/shared';
 import { makeTestDb } from './helpers/test-db';
 import {
   applyIncoming,

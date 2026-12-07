@@ -1,4 +1,4 @@
-import { categoryOf, isTombstone, type SyncRecord } from '@wr/shared';
+import { categoryOf, isTombstone, type SyncRecord } from '@ow/shared';
 import type { records } from '../db/schema';
 
 export type RecordRow = typeof records.$inferSelect;

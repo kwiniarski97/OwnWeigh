@@ -4,7 +4,7 @@ import { Canvas, Path, Skia } from '@shopify/react-native-skia';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
-import type { Milestone } from '@wr/shared';
+import type { Milestone } from '@ow/shared';
 import { useMotion } from '../../theme/motion';
 import { useAppTheme } from '../../theme/theme';
 import { scallopPath } from '../../ui/shapes';

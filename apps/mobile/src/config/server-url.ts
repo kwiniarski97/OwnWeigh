@@ -1,5 +1,5 @@
 import Constants from 'expo-constants';
-import { compareVersions, configResponseSchema, type ConfigResponse } from '@wr/shared';
+import { compareVersions, configResponseSchema, type ConfigResponse } from '@ow/shared';
 import type { FetchFn } from '../api/client';
 
 export type ValidateResult =

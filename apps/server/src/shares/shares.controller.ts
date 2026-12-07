@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { createShareSchema, type ShareDto, updateShareSchema, uuid } from '@wr/shared';
+import { createShareSchema, type ShareDto, updateShareSchema, uuid } from '@ow/shared';
 import { CurrentUser } from '../auth/current-user';
 import { AppException } from '../common/errors';
 import type { User } from '../users/users.service';

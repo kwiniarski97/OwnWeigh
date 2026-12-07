@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { Button, HelperText, Text } from 'react-native-paper';
 import { Redirect, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { ErrorCode } from '@wr/shared';
+import { ErrorCode } from '@ow/shared';
 import { useSession } from '../../auth/session';
 
 type LocalError = 'offline' | 'failed' | 'already_signed_in';

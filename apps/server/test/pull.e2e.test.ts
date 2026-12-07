@@ -1,4 +1,4 @@
-import { builtinMeasurementTypeId, newId, type PullResponse, type PushResponse, type ShareDto, type SyncRecord } from '@wr/shared';
+import { builtinMeasurementTypeId, newId, type PullResponse, type PushResponse, type ShareDto, type SyncRecord } from '@ow/shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createTestApp, type TestApp } from './helpers/app';
 import { makeIssuer, type TestIssuer } from './helpers/oidc';

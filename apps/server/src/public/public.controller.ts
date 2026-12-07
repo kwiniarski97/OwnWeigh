@@ -1,7 +1,7 @@
 import { Controller, Get, Inject, UseGuards } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { SkipThrottle, Throttle, ThrottlerGuard } from '@nestjs/throttler';
-import type { ConfigResponse } from '@wr/shared';
+import type { ConfigResponse } from '@ow/shared';
 import { Public } from '../auth/public';
 import { LOOKUP_THROTTLER, PUBLIC_LIMIT, PUBLIC_THROTTLER } from '../common/throttle';
 import pkg from '../../package.json';

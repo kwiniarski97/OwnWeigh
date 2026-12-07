@@ -1,4 +1,4 @@
-import { meResponseSchema } from '@wr/shared';
+import { meResponseSchema } from '@ow/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { users } from '../src/db/schema';
 import { DB } from '../src/db/db.module';
@@ -87,12 +87,12 @@ describe('GET /api/me', () => {
   });
 
   it('403 FORBIDDEN_GROUP when the group is missing', async () => {
-    await boot({ env: { OIDC_REQUIRED_GROUP: 'wr' } });
+    await boot({ env: { OIDC_REQUIRED_GROUP: 'ow' } });
     const res = await me({ sub: 'alice' });
     expect(res.status).toBe(403);
     expect(res.body).toEqual({ code: 'FORBIDDEN_GROUP' });
     expect(rows()).toHaveLength(0);
-    expect((await me({ sub: 'alice', groups: ['wr'] })).status).toBe(200);
+    expect((await me({ sub: 'alice', groups: ['ow'] })).status).toBe(200);
   });
 
   it('401 when the key lookup (discovery) fails', async () => {

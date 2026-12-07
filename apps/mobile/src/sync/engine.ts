@@ -1,5 +1,5 @@
-import { PUSH_MAX_RECORDS } from '@wr/shared';
-import type { PullResponse, SyncRecord, VisibilityEntry } from '@wr/shared';
+import { PUSH_MAX_RECORDS } from '@ow/shared';
+import type { PullResponse, SyncRecord, VisibilityEntry } from '@ow/shared';
 import { ApiError, OfflineError, SignedOutError } from '../api/errors';
 import type { ApiClient } from '../api/client';
 import {

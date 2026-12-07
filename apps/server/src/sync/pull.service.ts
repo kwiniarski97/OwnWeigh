@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { compareCursor, type Cursor, decodeCursor, encodeCursor, type PullResponse } from '@wr/shared';
+import { compareCursor, type Cursor, decodeCursor, encodeCursor, type PullResponse } from '@ow/shared';
 import { and, asc, eq, gt, or, type SQL, sql } from 'drizzle-orm';
 import { AppException } from '../common/errors';
 import type { AppDb, DbOrTx } from '../db/database';

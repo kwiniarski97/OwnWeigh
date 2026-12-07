@@ -1,4 +1,4 @@
-import { newMilestones, type Milestone } from '@wr/shared';
+import { newMilestones, type Milestone } from '@ow/shared';
 
 /**
  * Picks the one milestone to show: goal_reached, else the highest kg_lost, else first_month. When one is shown,

@@ -9,7 +9,7 @@ import {
   vec,
 } from '@shopify/react-native-skia';
 import { CartesianChart, Line, Scatter } from 'victory-native';
-import { emaTrend, doseSteps, type Point } from '@wr/shared';
+import { emaTrend, doseSteps, type Point } from '@ow/shared';
 import rubikRegular from '@expo-google-fonts/rubik/400Regular/Rubik_400Regular.ttf';
 import { useTranslation } from 'react-i18next';
 import { formatDayMonth, formatDecimal, formatKg, formatMg } from '../../i18n/format';

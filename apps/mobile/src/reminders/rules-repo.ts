@@ -1,4 +1,4 @@
-import { currentDose, type Schedule } from '@wr/shared';
+import { currentDose, type Schedule } from '@ow/shared';
 import { and, eq, isNull } from 'drizzle-orm';
 import { insertOwn, updateOwn } from '../db/repo';
 import { doseChanges, reminderRules, shots, type AppDb } from '../db/schema';

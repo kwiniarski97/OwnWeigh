@@ -1,6 +1,6 @@
 import { index, integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import type { BaseSQLiteDatabase } from 'drizzle-orm/sqlite-core';
-import type { Schedule } from '@wr/shared';
+import type { Schedule } from '@ow/shared';
 
 /** Columns every synced table carries. `id` is a UUIDv7, or deterministic for profile / built-in types. */
 const base = () => ({

@@ -6,8 +6,8 @@
   "accessTokenLifespan": 900,
   "groups": [
     {
-      "name": "wr-users",
-      "path": "/wr-users"
+      "name": "ow-users",
+      "path": "/ow-users"
     }
   ],
   "clientScopes": [
@@ -198,7 +198,7 @@
       "firstName": "Alice",
       "lastName": "Example",
       "enabled": true,
-      "groups": ["/wr-users"],
+      "groups": ["/ow-users"],
       "credentials": [
         {
           "type": "password",
@@ -216,7 +216,7 @@
       "firstName": "Bob",
       "lastName": "Example",
       "enabled": true,
-      "groups": ["/wr-users"],
+      "groups": ["/ow-users"],
       "credentials": [
         {
           "type": "password",

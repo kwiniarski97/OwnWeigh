@@ -1,4 +1,4 @@
-import type { ErrorCode } from '@wr/shared';
+import type { ErrorCode } from '@ow/shared';
 
 /** The session can no longer be used; the user has to sign in again. */
 export class SignedOutError extends Error {

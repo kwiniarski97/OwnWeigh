@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { type PushResponse, type PushResult, shouldServerAccept, syncRecordSchema } from '@wr/shared';
+import { type PushResponse, type PushResult, shouldServerAccept, syncRecordSchema } from '@ow/shared';
 import { eq } from 'drizzle-orm';
 import { type AppDb } from '../db/database';
 import { DB } from '../db/db.module';

@@ -28,9 +28,9 @@ describe('parseEnv', () => {
   });
 
   it('coerces PORT and keeps optional values', () => {
-    const env = parseEnv({ ...base, PORT: '8081', OIDC_REQUIRED_GROUP: 'wr' });
+    const env = parseEnv({ ...base, PORT: '8081', OIDC_REQUIRED_GROUP: 'ow' });
     expect(env.PORT).toBe(8081);
-    expect(env.OIDC_REQUIRED_GROUP).toBe('wr');
+    expect(env.OIDC_REQUIRED_GROUP).toBe('ow');
   });
 
   it('keeps TRUST_PROXY as a string and treats empty as unset', () => {

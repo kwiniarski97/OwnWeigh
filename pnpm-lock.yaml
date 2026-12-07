@@ -202,15 +202,15 @@ importers:
       '@material/material-color-utilities':
         specifier: ^0.4.0
         version: 0.4.0
+      '@ow/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       '@react-native-community/datetimepicker':
         specifier: 9.2.1
         version: 9.2.1(expo@58.1.1)(react-native@0.88.1(@babel/core@7.29.17(supports-color@7.2.0))(@react-native/metro-config@0.88.1(@babel/core@7.29.17(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.3)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0)
       '@shopify/react-native-skia':
         specifier: 2.14.0
         version: 2.14.0(b5ca9f8aac4317e2e683ced090b88e91)
-      '@wr/shared':
-        specifier: workspace:*
-        version: link:../../packages/shared
       drizzle-orm:
         specifier: 0.45.4
         version: 0.45.4(@types/better-sqlite3@9.6.0)(better-sqlite3@13.2.0)(expo-sqlite@58.0.18(expo@58.1.1)(react-native@0.88.1(@babel/core@7.29.17(supports-color@7.2.0))(@react-native/metro-config@0.88.1(@babel/core@7.29.17(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.3)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0))
@@ -362,7 +362,7 @@ importers:
       '@nestjs/throttler':
         specifier: ^6.4.0
         version: 6.8.0(@nestjs/common@11.2.12(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@11.2.12)(reflect-metadata@0.2.2)
-      '@wr/shared':
+      '@ow/shared':
         specifier: workspace:*
         version: link:../../packages/shared
       better-sqlite3:

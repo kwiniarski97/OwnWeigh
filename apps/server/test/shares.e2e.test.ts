@@ -1,4 +1,4 @@
-import { type ShareDto } from '@wr/shared';
+import { type ShareDto } from '@ow/shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DB } from '../src/db/db.module';
 import type { AppDb } from '../src/db/database';

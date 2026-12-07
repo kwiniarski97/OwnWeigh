@@ -67,15 +67,15 @@ describe('TokenVerifier', () => {
   });
 
   it('with OIDC_AUDIENCE set, a string aud is matched exactly', async () => {
-    const { issuer, verifier } = await setup({ OIDC_AUDIENCE: 'wr-api' });
-    expect((await verifier.verify(await issuer.sign({ sub: 'a', aud: 'wr-api' }))).sub).toBe('a');
+    const { issuer, verifier } = await setup({ OIDC_AUDIENCE: 'ow-api' });
+    expect((await verifier.verify(await issuer.sign({ sub: 'a', aud: 'ow-api' }))).sub).toBe('a');
     await rejects(verifier.verify(await issuer.sign({ sub: 'a', aud: 'other' })), 'UNAUTHENTICATED', 401);
   });
 
   it('with OIDC_AUDIENCE set, aud must include it', async () => {
-    const { issuer, verifier } = await setup({ OIDC_AUDIENCE: 'wr-api' });
+    const { issuer, verifier } = await setup({ OIDC_AUDIENCE: 'ow-api' });
     await rejects(verifier.verify(await issuer.sign({ sub: 'a' })), 'UNAUTHENTICATED', 401);
-    expect((await verifier.verify(await issuer.sign({ sub: 'a', aud: ['x', 'wr-api'] }))).sub).toBe('a');
+    expect((await verifier.verify(await issuer.sign({ sub: 'a', aud: ['x', 'ow-api'] }))).sub).toBe('a');
   });
 
   it('rejects an HS256 token signed with a shared secret', async () => {
@@ -107,16 +107,16 @@ describe('TokenVerifier', () => {
   });
 
   it('group required and claim missing -> FORBIDDEN_GROUP', async () => {
-    const { issuer, verifier } = await setup({ OIDC_REQUIRED_GROUP: 'wr' });
+    const { issuer, verifier } = await setup({ OIDC_REQUIRED_GROUP: 'ow' });
     await rejects(verifier.verify(await issuer.sign({ sub: 'a' })), 'FORBIDDEN_GROUP', 403);
     await rejects(verifier.verify(await issuer.sign({ sub: 'a', groups: ['other'] })), 'FORBIDDEN_GROUP', 403);
-    await rejects(verifier.verify(await issuer.sign({ sub: 'a', groups: 'wr' })), 'FORBIDDEN_GROUP', 403);
-    expect((await verifier.verify(await issuer.sign({ sub: 'a', groups: ['wr'] }))).groups).toEqual(['wr']);
+    await rejects(verifier.verify(await issuer.sign({ sub: 'a', groups: 'ow' })), 'FORBIDDEN_GROUP', 403);
+    expect((await verifier.verify(await issuer.sign({ sub: 'a', groups: ['ow'] }))).groups).toEqual(['ow']);
   });
 
   it('honours OIDC_GROUPS_CLAIM', async () => {
-    const { issuer, verifier } = await setup({ OIDC_REQUIRED_GROUP: 'wr', OIDC_GROUPS_CLAIM: 'roles' });
-    expect((await verifier.verify(await issuer.sign({ sub: 'a', roles: ['wr'] }))).sub).toBe('a');
-    await rejects(verifier.verify(await issuer.sign({ sub: 'a', groups: ['wr'] })), 'FORBIDDEN_GROUP', 403);
+    const { issuer, verifier } = await setup({ OIDC_REQUIRED_GROUP: 'ow', OIDC_GROUPS_CLAIM: 'roles' });
+    expect((await verifier.verify(await issuer.sign({ sub: 'a', roles: ['ow'] }))).sub).toBe('a');
+    await rejects(verifier.verify(await issuer.sign({ sub: 'a', groups: ['ow'] })), 'FORBIDDEN_GROUP', 403);
   });
 });

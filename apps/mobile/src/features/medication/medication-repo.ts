@@ -1,4 +1,4 @@
-import { compareDoseChanges, doseChangeFields, medicationFields, type Schedule } from '@wr/shared';
+import { compareDoseChanges, doseChangeFields, medicationFields, type Schedule } from '@ow/shared';
 import { and, desc, eq, isNull } from 'drizzle-orm';
 import { insertOwn, softDeleteOwn, updateOwn } from '../../db/repo';
 import { doseChanges, medications, type AppDb } from '../../db/schema';

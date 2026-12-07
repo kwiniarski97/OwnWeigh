@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { newId } from '@wr/shared';
+import { newId } from '@ow/shared';
 import { makeTestDb } from './helpers/test-db';
 import { insertOwn, onLocalWrite, softDeleteOwn, updateOwn } from '../src/db/repo';
 import { startSyncTriggers } from '../src/sync/triggers';

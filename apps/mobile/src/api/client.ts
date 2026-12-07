@@ -10,7 +10,7 @@ import {
   type PushResponse,
   type ShareDto,
   type UpdateShare,
-} from '@wr/shared';
+} from '@ow/shared';
 import { ApiError, OfflineError, SignedOutError } from './errors';
 
 export type ApiTokens = {

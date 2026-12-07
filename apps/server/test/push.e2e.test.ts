@@ -1,4 +1,4 @@
-import { builtinMeasurementTypeId, newId, type PushResponse } from '@wr/shared';
+import { builtinMeasurementTypeId, newId, type PushResponse } from '@ow/shared';
 import { eq } from 'drizzle-orm';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DB } from '../src/db/db.module';

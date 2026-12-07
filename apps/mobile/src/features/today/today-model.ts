@@ -1,5 +1,5 @@
-import { currentDose, nextSite, shotStatus, SITES } from '@wr/shared';
-import type { Schedule, ShotStatus, Site } from '@wr/shared';
+import { currentDose, nextSite, shotStatus, SITES } from '@ow/shared';
+import type { Schedule, ShotStatus, Site } from '@ow/shared';
 import type { TimelineItem } from '../timeline/items';
 
 export type TodayShot = {

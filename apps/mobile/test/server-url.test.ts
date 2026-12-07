@@ -23,29 +23,29 @@ function jsonResponse(body: unknown, status = 200): Response {
 describe('validateServerUrl', () => {
   const strict = { allowHttp: false };
   it('adds https and trims', () => {
-    expect(validateServerUrl('  wr.example.com ', strict)).toEqual({
+    expect(validateServerUrl('  ow.example.com ', strict)).toEqual({
       ok: true,
-      url: 'https://wr.example.com',
+      url: 'https://ow.example.com',
     });
   });
   it('strips trailing slash and /api', () => {
-    expect(validateServerUrl('https://wr.example.com/api/', strict)).toEqual({
+    expect(validateServerUrl('https://ow.example.com/api/', strict)).toEqual({
       ok: true,
-      url: 'https://wr.example.com',
+      url: 'https://ow.example.com',
     });
-    expect(validateServerUrl('https://wr.example.com/api', strict)).toEqual({
+    expect(validateServerUrl('https://ow.example.com/api', strict)).toEqual({
       ok: true,
-      url: 'https://wr.example.com',
+      url: 'https://ow.example.com',
     });
-    expect(validateServerUrl('https://wr.example.com/', strict)).toEqual({
+    expect(validateServerUrl('https://ow.example.com/', strict)).toEqual({
       ok: true,
-      url: 'https://wr.example.com',
+      url: 'https://ow.example.com',
     });
   });
   it('keeps port and lowercases scheme and host', () => {
-    expect(validateServerUrl('HTTPS://WR.Example.com:8443', strict)).toEqual({
+    expect(validateServerUrl('HTTPS://OW.Example.com:8443', strict)).toEqual({
       ok: true,
-      url: 'https://wr.example.com:8443',
+      url: 'https://ow.example.com:8443',
     });
   });
   it('requires https unless allowHttp', () => {
@@ -92,9 +92,9 @@ describe('fetchServerConfig', () => {
     const fetchFn = vi.fn<(url: string) => Promise<Response>>(() =>
       Promise.resolve(jsonResponse(goodConfig)),
     );
-    const r = await fetchServerConfig('https://wr.example.com', fetchFn, '1.0.0');
+    const r = await fetchServerConfig('https://ow.example.com', fetchFn, '1.0.0');
     expect(r).toEqual({ ok: true, config: goodConfig });
-    expect(fetchFn.mock.calls[0]?.[0]).toBe('https://wr.example.com/api/config');
+    expect(fetchFn.mock.calls[0]?.[0]).toBe('https://ow.example.com/api/config');
   });
   it('network throw is unreachable', async () => {
     const fetchFn = () => Promise.reject(new TypeError('Network request failed'));
@@ -146,7 +146,7 @@ describe('fetchServerConfig issuer scheme', () => {
   const httpIssuer = { ...goodConfig, issuer: 'http://kc.local:8080/realms/x' };
   it('rejects an http issuer in production', async () => {
     const r = await fetchServerConfig(
-      'https://wr.example.com',
+      'https://ow.example.com',
       async () => jsonResponse(httpIssuer),
       '1.0.0',
     );
@@ -154,7 +154,7 @@ describe('fetchServerConfig issuer scheme', () => {
   });
   it('accepts an http issuer when http is allowed (dev)', async () => {
     const r = await fetchServerConfig(
-      'http://wr.local',
+      'http://ow.local',
       async () => jsonResponse(httpIssuer),
       '1.0.0',
       { allowHttp: true },
@@ -163,7 +163,7 @@ describe('fetchServerConfig issuer scheme', () => {
   });
   it('accepts an https issuer in production', async () => {
     const r = await fetchServerConfig(
-      'https://wr.example.com',
+      'https://ow.example.com',
       async () => jsonResponse(goodConfig),
       '1.0.0',
     );

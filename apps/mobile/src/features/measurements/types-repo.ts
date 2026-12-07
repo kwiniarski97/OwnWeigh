@@ -1,4 +1,4 @@
-import { measurementEntryFields, measurementTypeFields } from '@wr/shared';
+import { measurementEntryFields, measurementTypeFields } from '@ow/shared';
 import { and, asc, eq, isNull } from 'drizzle-orm';
 import { insertOwn, softDeleteOwn, updateOwn } from '../../db/repo';
 import { measurementEntries, measurementTypes, type AppDb } from '../../db/schema';

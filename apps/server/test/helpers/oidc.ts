@@ -1,6 +1,6 @@
 import { createLocalJWKSet, exportJWK, generateKeyPair, type JWTPayload, type JWTVerifyGetKey, SignJWT } from 'jose';
 
-export const TEST_ISSUER = 'https://issuer.test/realms/wr';
+export const TEST_ISSUER = 'https://issuer.test/realms/ow';
 export const TEST_CLIENT_ID = 'ownweigh-app';
 
 export type TestIssuer = {

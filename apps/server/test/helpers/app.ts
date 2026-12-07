@@ -19,7 +19,7 @@ export type TestApp = {
 export type TestAppOptions = { jwks?: JWTVerifyGetKey; userinfo?: UserinfoFetcher; env?: Record<string, string>; dataDir?: string };
 
 export async function createTestApp(opts: TestAppOptions = {}): Promise<TestApp> {
-  const dataDir = opts.dataDir ?? (await mkdtemp(join(tmpdir(), 'wr-test-')));
+  const dataDir = opts.dataDir ?? (await mkdtemp(join(tmpdir(), 'ow-test-')));
   const env = parseEnv({
     OIDC_ISSUER: TEST_ISSUER,
     OIDC_CLIENT_ID: TEST_CLIENT_ID,

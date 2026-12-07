@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MEASUREMENT_KEYS, builtinMeasurementTypeId, newId } from '@wr/shared';
+import { MEASUREMENT_KEYS, builtinMeasurementTypeId, newId } from '@ow/shared';
 import { makeTestDb } from './helpers/test-db';
 import { hasOwnProfile, insertOwn, listDirty } from '../src/db/repo';
 import { measurementTypes, profile, weightEntries } from '../src/db/schema';

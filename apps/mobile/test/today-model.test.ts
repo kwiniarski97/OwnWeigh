@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Schedule } from '@wr/shared';
+import type { Schedule } from '@ow/shared';
 import { buildTodayModel } from '../src/features/today/today-model';
 import type { TimelineItem } from '../src/features/timeline/items';
 

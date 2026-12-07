@@ -1,4 +1,4 @@
-import { MEASUREMENT_KEYS, builtinMeasurementTypeId, profileFields } from '@wr/shared';
+import { MEASUREMENT_KEYS, builtinMeasurementTypeId, profileFields } from '@ow/shared';
 import { hasOwnProfile, insertOwn, updateOwn } from '../../db/repo';
 import { measurementTypes, type AppDb } from '../../db/schema';
 import { parseDecimal } from '../../i18n/format';

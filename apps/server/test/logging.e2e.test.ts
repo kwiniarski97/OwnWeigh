@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { newId } from '@wr/shared';
+import { newId } from '@ow/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createTestApp, type TestApp } from './helpers/app';
 import { makeIssuer } from './helpers/oidc';

@@ -1,4 +1,4 @@
-import type { SideEffectTag } from '@wr/shared';
+import type { SideEffectTag } from '@ow/shared';
 import { and, eq, isNull } from 'drizzle-orm';
 import { insertOwn, softDeleteOwn, updateOwn } from '../../db/repo';
 import { checkins, sideEffects, type AppDb } from '../../db/schema';

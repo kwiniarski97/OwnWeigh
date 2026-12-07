@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { HelperText } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
-import { reminderRuleFields } from '@wr/shared';
+import { reminderRuleFields } from '@ow/shared';
 import type { AppDb } from '../../db/schema';
 import {
   DEFAULT_RULE_SCHEDULES,

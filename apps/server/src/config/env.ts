@@ -1,4 +1,4 @@
-import { semver } from '@wr/shared';
+import { semver } from '@ow/shared';
 import { z } from 'zod';
 
 const envSchema = z.object({

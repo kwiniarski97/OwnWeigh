@@ -4,7 +4,7 @@ import {
   sideEffectsByWeek,
   type Point,
   type VisibilityEntry,
-} from '@wr/shared';
+} from '@ow/shared';
 
 type TypeRow = {
   id: string;

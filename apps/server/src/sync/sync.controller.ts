@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { type PullResponse, pullQuerySchema, type PushResponse, pushRequestSchema } from '@wr/shared';
+import { type PullResponse, pullQuerySchema, type PushResponse, pushRequestSchema } from '@ow/shared';
 import { CurrentUser } from '../auth/current-user';
 import type { User } from '../users/users.service';
 import { PullService } from './pull.service';

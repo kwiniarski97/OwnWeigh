@@ -4,7 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Database from 'better-sqlite3';
-import { META_INSTANCE_ID_KEY } from '@wr/shared';
+import { META_INSTANCE_ID_KEY } from '@ow/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { closeDatabase, openDatabase } from '../src/db/database';
 
@@ -40,7 +40,7 @@ describe('backup.cjs', () => {
   let dir: string;
   let src: string;
   beforeEach(async () => {
-    dir = await mkdtemp(join(tmpdir(), 'wr-backup-'));
+    dir = await mkdtemp(join(tmpdir(), 'ow-backup-'));
     const db = openDatabase(dir);
     db.$client.prepare("INSERT INTO users (id, oidc_issuer, oidc_subject, display_name, created_at) VALUES ('u1', 'i', 's1', 'A', 1)").run();
     closeDatabase(db);

@@ -1,4 +1,4 @@
-import { newId, type PullResponse } from '@wr/shared';
+import { newId, type PullResponse } from '@ow/shared';
 import { eq } from 'drizzle-orm';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { AppDb } from '../src/db/database';

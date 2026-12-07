@@ -1,4 +1,4 @@
-import type { EntityName } from '@wr/shared';
+import type { EntityName } from '@ow/shared';
 
 export type TimelineItem = {
   key: string;

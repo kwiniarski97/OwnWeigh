@@ -10,7 +10,7 @@ describe('database', () => {
   let db: AppDb;
 
   beforeEach(async () => {
-    dir = await mkdtemp(join(tmpdir(), 'wr-db-'));
+    dir = await mkdtemp(join(tmpdir(), 'ow-db-'));
     db = openDatabase(dir);
   });
   afterEach(async () => {

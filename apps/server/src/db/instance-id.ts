@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { META_INSTANCE_ID_KEY } from '@wr/shared';
+import { META_INSTANCE_ID_KEY } from '@ow/shared';
 import { sql } from 'drizzle-orm';
 import type { AppDb } from './database';
 

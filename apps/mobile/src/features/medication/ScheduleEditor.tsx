@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import { Chip, HelperText, SegmentedButtons, TextInput } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
-import type { Schedule } from '@wr/shared';
+import type { Schedule } from '@ow/shared';
 import { DateField, TimeField } from '../../ui/PickerField';
 import { todayLocalDate } from '../profile/profile-repo';
 

@@ -1,4 +1,4 @@
-import { builtinMeasurementTypeId, type EntityName, newId, syncRecordSchema, type SyncRecord } from '@wr/shared';
+import { builtinMeasurementTypeId, type EntityName, newId, syncRecordSchema, type SyncRecord } from '@ow/shared';
 import { describe, expect, it } from 'vitest';
 import { fromRow, toRow } from './record-codec';
 

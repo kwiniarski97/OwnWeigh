@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { newId } from '@wr/shared';
+import { newId } from '@ow/shared';
 import { makeTestDb } from './helpers/test-db';
 import { insertOwn } from '../src/db/repo';
 import { measurementEntries, measurementTypes } from '../src/db/schema';

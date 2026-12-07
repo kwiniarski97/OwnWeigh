@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { newId } from '@wr/shared';
+import { newId } from '@ow/shared';
 import { makeTestDb } from './helpers/test-db';
 import { insertOwn, markPushed, pendingCount, rejectedCount } from '../src/db/repo';
 import { performSignOut, registerSignOutHook, type SignOutDeps } from '../src/auth/sign-out';

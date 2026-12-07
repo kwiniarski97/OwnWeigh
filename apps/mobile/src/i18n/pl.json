@@ -30,7 +30,7 @@
       "title": "Adres serwera",
       "hint": "Wpisz adres serwera OwnWeigh, z którego korzystasz.",
       "label": "Adres serwera",
-      "placeholder": "wr.example.com"
+      "placeholder": "ow.example.com"
     },
     "serverErrors": {
       "invalid": "To nie wygląda na poprawny adres. Sprawdź go i spróbuj ponownie.",

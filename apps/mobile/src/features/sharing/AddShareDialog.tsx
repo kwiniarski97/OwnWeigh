@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button, Dialog, HelperText, TextInput } from 'react-native-paper';
-import type { Category, ShareDto } from '@wr/shared';
+import type { Category, ShareDto } from '@ow/shared';
 import { useTranslation } from 'react-i18next';
 import type { ApiClient } from '../../api/client';
 import { CategoryChecks } from './CategoryChecks';

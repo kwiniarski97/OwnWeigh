@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { type Category, CATEGORIES, newId, type ShareDto, type VisibilityEntry } from '@wr/shared';
+import { type Category, CATEGORIES, newId, type ShareDto, type VisibilityEntry } from '@ow/shared';
 import { and, asc, eq, isNull } from 'drizzle-orm';
 import { AppException } from '../common/errors';
 import type { AppDb, DbOrTx } from '../db/database';

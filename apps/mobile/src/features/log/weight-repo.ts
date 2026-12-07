@@ -1,4 +1,4 @@
-import { weightEntryFields } from '@wr/shared';
+import { weightEntryFields } from '@ow/shared';
 import { and, desc, eq, isNull } from 'drizzle-orm';
 import { insertOwn, updateOwn } from '../../db/repo';
 import { weightEntries, type AppDb } from '../../db/schema';

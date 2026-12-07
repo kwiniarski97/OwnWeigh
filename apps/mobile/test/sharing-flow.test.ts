@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { newId, type ShareDto } from '@wr/shared';
+import { newId, type ShareDto } from '@ow/shared';
 import { ApiError, OfflineError } from '../src/api/errors';
 import { addShareFlow, countLiveRowsByOwner } from '../src/features/sharing/share-flow';
 import { makeTestDb } from './helpers/test-db';

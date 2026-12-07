@@ -1,6 +1,6 @@
 import { Controller, Delete, Get, HttpCode } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import type { MeResponse } from '@wr/shared';
+import type { MeResponse } from '@ow/shared';
 import { CurrentUser } from '../auth/current-user';
 import { UsersService, type User } from './users.service';
 

@@ -7,8 +7,8 @@ import {
   liveRecordSchema,
   newId,
   resolveIncoming,
-} from '@wr/shared';
-import type { EntityName, LiveRecordOf, PushResult, SyncRecord, VisibilityEntry } from '@wr/shared';
+} from '@ow/shared';
+import type { EntityName, LiveRecordOf, PushResult, SyncRecord, VisibilityEntry } from '@ow/shared';
 import { FIELD_KEYS, fromSyncRecord, toSyncRecord, type Row } from './mapping';
 import { TABLES, kv, weightEntries, type AppDb } from './schema';
 

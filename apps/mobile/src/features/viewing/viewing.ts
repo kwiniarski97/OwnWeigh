@@ -1,4 +1,4 @@
-import type { VisibilityEntry } from '@wr/shared';
+import type { VisibilityEntry } from '@ow/shared';
 
 /** Whose data the tabs show: the selected owner while they still share with me, otherwise me. */
 export function resolveViewing(

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { currentDose, newId } from '@wr/shared';
+import { currentDose, newId } from '@ow/shared';
 import { makeTestDb } from './helpers/test-db';
 import { applyIncoming, listDirty } from '../src/db/repo';
 import { doseChanges, medications } from '../src/db/schema';

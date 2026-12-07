@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { EXPORT_PREFIX, purgeDeviceTraces } from '../src/privacy/purge';
-import { newId } from '@wr/shared';
+import { newId } from '@ow/shared';
 import { makeTestDb } from './helpers/test-db';
 import { createMedication } from '../src/features/medication/medication-repo';
 import { ownsMedicationIn, shouldHandleTap } from '../src/reminders/tap';
