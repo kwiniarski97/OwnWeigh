@@ -63,6 +63,8 @@ type Session = {
   api: ApiClient | null;
   /** The signed-in account's local database; null while signed out. */
   db: AppDb | null;
+  /** This account's photo files; null while signed out. */
+  photoFs: PhotoFs | null;
   engine: SyncEngine | null;
   /** The server needs a newer app; syncing is paused. */
   appTooOld: boolean;
@@ -92,6 +94,7 @@ type Active = {
   api: ApiClient;
   tokens: TokenStore;
   db: AppDb;
+  photoFs: PhotoFs;
   engine: SyncEngine;
   /** Starts the sync triggers (once); a no-op after stopTriggers. */
   startTriggers: () => void;
@@ -132,6 +135,7 @@ function activate(
     api,
     tokens,
     db,
+    photoFs: fs,
     engine,
     startTriggers: () => {
       if (stopped || stop !== null) return;
@@ -363,6 +367,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       account: active?.account ?? null,
       api: active?.api ?? null,
       db: active?.db ?? null,
+      photoFs: active?.photoFs ?? null,
       engine: active?.engine ?? null,
       appTooOld,
       inProgress,

@@ -692,7 +692,7 @@ git add apps/mobile && git commit -m "feat(mobile): per-phone photo blur setting
   - `PhotoViewer`: full screen, shows the pose, the date (`format.ts` helpers) and the person's name for shared photos. For my own photos, a Delete button with confirm calls `deletePhoto` (Task 13) and goes back.
 - Strings: `photos.pose.front` "Przód", `photos.pose.side` "Bok", `photos.pose.back` "Tył", `photos.pose.none` "Brak", `photos.reveal` "Pokaż zdjęcie", `photos.viewer.delete` "Usuń zdjęcie", `photos.viewer.deleteConfirm` "Usunąć to zdjęcie?"
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 - `ensure: own cached file is ready without a request`
 - `ensure: other owner's photo downloads into shared folder once for concurrent calls` (two calls → `downloadPhoto` called once)
@@ -700,19 +700,19 @@ git add apps/mobile && git commit -m "feat(mobile): per-phone photo blur setting
 - `ensure: own remote photo downloads into own folder and becomes synced`
 - rntest `PhotoThumb`: `blurred until tapped, then onPress on second tap` and `shows plain image when blur is off`
 
-- [ ] **Step 2: Run them and confirm they fail**
+- [x] **Step 2: Run them and confirm they fail**
 
 Run: `cd apps/mobile && pnpm vitest run test/ensure-file.test.ts && pnpm jest PhotoThumb`
 Expected: FAIL
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
-- [ ] **Step 4: Run the tests and confirm they pass**
+- [x] **Step 4: Run the tests and confirm they pass**
 
 Run: the same commands as Step 2
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/mobile && git commit -m "feat(mobile): photo thumbnails, on-demand download and viewer"
