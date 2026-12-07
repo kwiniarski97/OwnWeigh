@@ -64,7 +64,7 @@ It exists because existing apps (e.g. Shotsy) keep sensitive medical data with a
 
 ## Brand Commitments
 
-- **Name:** Weight Record (working name).
+- **Name:** Ownweigh (chosen 2026-12-07). The code still uses the working name Weight Record until the rename task is done.
 - **Voice: factual with a little warmth** (owner's decision). State numbers and trends plainly. A gain is just data, and side effects are recorded without judgment. **Small reactions are welcome** at real milestones (e.g. every 5 kg lost, goal reached, first month done): a short line and a brief, playful animation. No streak pressure, no guilt, no nagging, no big confetti moments.
 
 ## Evidence on Hand

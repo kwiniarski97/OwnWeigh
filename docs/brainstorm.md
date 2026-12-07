@@ -49,6 +49,7 @@ A simple Android app to track weight loss.
 | 2026-12-06 | **Both of us take the medication**, each with our own medication, dose and shot schedule. |
 | 2026-12-06 | **Voice: neutral and factual.** Numbers and trends without praise or judgment; no streaks or celebrations. |
 | 2026-12-06 | **Exact alarms on** for reminders (`USE_EXACT_ALARM`). No store release for now: the APK is only built locally and sideloaded. |
+| 2026-12-07 | **The app is named Ownweigh** (replacing the working name Weight Record), in spite of the similar YourOwnWeigh project, because the app is only for the two of us and sideloaded for now. Renaming it in the code is a separate, planned task. |
 
 ## Roadmap, as currently understood
 
@@ -57,6 +58,16 @@ A simple Android app to track weight loss.
 3. **Later:** groups; other people using the app; maybe end-to-end encryption.
 
 ## Proposals (Claude's, not yet agreed)
+
+### App name (2026-12-07, open)
+- "Weight Record" is a working name. Shortlist: **Kilobook**, **Ownscale**, **Dosewell**, **Homescale**, **Lightkeep**. A quick web search found no app with any of these exact names (near misses: Kibooks, Dosell, Lightkeeper). Not yet checked: Google Play, F-Droid, GitHub, domains, EUIPO/UPRP trademarks.
+- **Ownscale** was liked (2026-12-07), but it's taken: OwnScale is an Android weight-scale app on GitHub (MattSEG/OwnScale), ownscale is a self-hosted Tailscale server (ownscale.net), and OwnScale is a scoring app on Google Play. ownscale.com and ownscale.io are registered. Not recommended.
+- Closest free variant: **Ownweigh**. No app found; ownweigh.com and ownweigh.org are unregistered (2026-12-07). Homescale and Kilobook are taken on GitHub and .com.
+- **openScale** is taken: it's a well-known open-source Android weight tracker (oliexdev/openScale, about 2,700 stars, on F-Droid and Google Play).
+- More names like Ownscale (2026-12-07). Free: no app found, and .com and .org unregistered: **Ownweigh**, **Ownkilo**, **Homeweigh**, **Weighden**, **Kilohold**, **Ownmass** (1 small GitHub repo), **Weighhome**. Taken: Selfweigh, Keepscale, Kilokeep, Scalehold, Ownmetric and Privascale (.com registered); Weighkeep (too close to the WeightKeeper app); Myownscale and Ownscales (too close to OwnScale).
+- Polish names (2026-12-07). No app found, and .pl and .com free: **Swoja Waga**, **Ubywa**, **Lżejka**. No app found, but the domains are taken: **Ważka**, **Odważnie**, Wagabunda. Taken or too generic: Lekko, Piórko, Moja Waga, Wagowo (.pl registered in October 2026).
+- **Ownweigh chosen (2026-12-07); see Decisions.** Checks: no registered trademark found (web search only; EUIPO, UPRP and USPTO not searched directly); ownweigh.com, .org, .pl, .io and .eu are unregistered; no GitHub user or repo with the name. The concern: **YourOwnWeigh** (tomanthony/YourOwnWeigh, about 240 stars, created October 2026) is a self-hosted sync server for Withings scales. Similar name, same self-hosted weight-data niche.
+- Dropped: ShotBook (an existing iOS app); Jadeline (nothing found, but the name doesn't fit).
 
 ### Login (SSO)
 - **Standard OpenID Connect (OIDC)**, so any common self-hostable provider works: Authentik, Keycloak, Authelia, Pocket ID, Zitadel, etc.
