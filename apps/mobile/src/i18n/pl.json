@@ -155,6 +155,12 @@
       "other": "{{name}} nie ma jeszcze wpisów, które możesz zobaczyć."
     }
   },
+  "milestone": {
+    "kgLost": "{{kg}} kg mniej niż na starcie.",
+    "goalReached": "Cel osiągnięty.",
+    "firstMonth": "Miesiąc od pierwszego zastrzyku.",
+    "dismissHint": "Dotknij, aby zamknąć"
+  },
   "log": {
     "date": "Data",
     "time": "Godzina",

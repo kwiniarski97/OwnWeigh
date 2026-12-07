@@ -17,8 +17,10 @@ import { SyncStatusChip } from '../../ui/SyncStatusChip';
 import { WavyProgress } from '../../ui/WavyProgress';
 import type { TimelineItem } from '../timeline/items';
 import { useViewingPerson } from '../viewing/ViewingPersonContext';
+import { MilestoneReaction } from './MilestoneReaction';
 import { shotSatisfied, type ShotSlotKey } from './shot-transition';
 import { shotCountdown } from './today-model';
+import { useMilestone } from './use-milestone';
 import { useNow } from './use-now';
 import { useToday } from './use-today';
 
@@ -85,6 +87,15 @@ function LatestRow({ item, now }: { item: TimelineItem; now: number }) {
   );
 }
 
+/** Reacts to milestones of my own data; mounted only while I am the person viewed. */
+function MilestoneHost({ now }: { now: number }) {
+  const { db, account } = useSession();
+  const [milestone, dismiss] = useMilestone(db!, account!.userId, now);
+  return milestone ? (
+    <MilestoneReaction key={milestone.id} milestone={milestone} onDone={dismiss} />
+  ) : null;
+}
+
 function TodayContent() {
   const { t } = useTranslation();
   const theme = useAppTheme();
@@ -136,6 +147,7 @@ function TodayContent() {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />}
     >
       <PersonSwitcher />
+      {isMe ? <MilestoneHost now={now.getTime()} /> : null}
       {weight ? (
         <Animated.View entering={entering} style={{ gap: 6 }}>
           <Text variant="labelLarge" style={muted}>

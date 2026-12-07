@@ -241,6 +241,22 @@ export function setKv(db: AppDb, key: string, value: string): void {
   db.insert(kv).values({ key, value }).onConflictDoUpdate({ target: kv.key, set: { value } }).run();
 }
 
+const SEEN_MILESTONES_KEY = 'seenMilestones';
+
+/** Ids of the milestone reactions already shown on this account; anything unreadable counts as none. */
+export function getSeenMilestones(db: AppDb): string[] {
+  try {
+    const v: unknown = JSON.parse(getKv(db, SEEN_MILESTONES_KEY) ?? '[]');
+    return Array.isArray(v) && v.every((x) => typeof x === 'string') ? v : [];
+  } catch {
+    return [];
+  }
+}
+
+export function setSeenMilestones(db: AppDb, ids: string[]): void {
+  setKv(db, SEEN_MILESTONES_KEY, JSON.stringify(ids));
+}
+
 /** Rows that the server (or the size guard) refused; they are kept locally but not pushed. */
 export function rejectedCount(db: AppDb): number {
   let total = 0;
