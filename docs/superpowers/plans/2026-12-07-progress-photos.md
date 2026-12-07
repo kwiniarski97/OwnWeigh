@@ -532,24 +532,24 @@ git add apps/mobile && git commit -m "feat(mobile): photo upload, download and s
 - Produces: `PurgeDeps.removePhotoFolders: () => void`. The native implementation deletes `Paths.document/photos/`, `Paths.cache/photos/` and `Paths.cache/photo-staging/` entirely. Removing every account's folder is correct, because the purge runs at sign-out and when the app starts signed out, and only one account is ever signed in.
 - `purgeDeviceTraces` runs it as one more independent `step`, before the database is deleted (keep the existing order in `performSignOut`).
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 - `purge removes photo folders even when an earlier step fails`
 - `purge still rethrows the first failure after removing photos`
 
-- [ ] **Step 2: Run them and confirm they fail**
+- [x] **Step 2: Run them and confirm they fail**
 
 Run: `cd apps/mobile && pnpm vitest run test/purge-traces.test.ts`
 Expected: FAIL
 
-- [ ] **Step 3: Implement the new step**
+- [x] **Step 3: Implement the new step**
 
-- [ ] **Step 4: Run the tests and confirm they pass**
+- [x] **Step 4: Run the tests and confirm they pass**
 
 Run: the same command as Step 2
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git commit -am "feat(mobile): sign-out purges photo files"

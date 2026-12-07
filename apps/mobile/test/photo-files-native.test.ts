@@ -16,11 +16,13 @@ const mem = vi.hoisted(() => {
       return dirs.has(this.uri);
     }
     create() {
-      dirs.add(this.uri);
+      // intermediates: every parent exists too
+      const parts = this.uri.split('/');
+      for (let i = 1; i <= parts.length; i++) dirs.add(parts.slice(0, i).join('/'));
     }
     delete() {
       if (!dirs.has(this.uri)) throw new Error('missing dir');
-      dirs.delete(this.uri);
+      for (const d of [...dirs]) if (d === this.uri || d.startsWith(`${this.uri}/`)) dirs.delete(d);
       for (const k of [...files.keys()]) if (k.startsWith(`${this.uri}/`)) files.delete(k);
     }
     list() {
@@ -75,7 +77,10 @@ const mem = vi.hoisted(() => {
 
 vi.mock('expo-file-system', () => ({ Directory: mem.Directory, File: mem.File, Paths: mem.Paths }));
 
-import { createNativePhotoFs } from '../src/features/photos/photo-files-native';
+import {
+  createNativePhotoFs,
+  removeAllPhotoFolders,
+} from '../src/features/photos/photo-files-native';
 
 const A = new Uint8Array([1]);
 const B = new Uint8Array([2]);
@@ -114,5 +119,18 @@ describe('createNativePhotoFs', () => {
     expect(fs.list('own')).toEqual([]);
     expect(fs.list('shared')).toEqual([]);
     expect(other.list('own')).toEqual(['c']);
+  });
+
+  it("removeAllPhotoFolders deletes every account's own, shared and staging files", () => {
+    const fs = createNativePhotoFs('acc');
+    const other = createNativePhotoFs('other');
+    fs.write('own', 'a', A);
+    fs.write('shared', 'b', A);
+    fs.write('staging', 'c', A);
+    other.write('own', 'd', A);
+    mem.files.set('cache/other.txt', A);
+    removeAllPhotoFolders();
+    expect([...mem.files.keys()]).toEqual(['cache/other.txt']);
+    removeAllPhotoFolders(); // nothing left: no error
   });
 });

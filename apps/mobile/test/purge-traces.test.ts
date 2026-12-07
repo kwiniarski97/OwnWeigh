@@ -21,6 +21,7 @@ function setup() {
     cancelReminders: vi.fn(async () => void calls.push('cancel')),
     dismissNotifications: vi.fn(async () => void calls.push('dismiss')),
     listCacheFiles: () => files,
+    removePhotoFolders: vi.fn(() => void calls.push('photos')),
   };
   return { files, calls, deps };
 }
@@ -29,7 +30,7 @@ describe('purgeDeviceTraces', () => {
   it('stops reminder runs, cancels reminders, dismisses delivered ones and deletes only export files', async () => {
     const { files, calls, deps } = setup();
     await purgeDeviceTraces(deps);
-    expect(calls).toEqual(['stop', 'cancel', 'dismiss']);
+    expect(calls).toEqual(['stop', 'cancel', 'dismiss', 'photos']);
     expect(files[0].delete).toHaveBeenCalled();
     expect(files[1].delete).toHaveBeenCalled();
     expect(files[2].delete).not.toHaveBeenCalled();
@@ -44,6 +45,30 @@ describe('purgeDeviceTraces', () => {
     await expect(purgeDeviceTraces(deps)).rejects.toThrow('cancel failed');
     expect(deps.dismissNotifications).toHaveBeenCalled();
     expect(files[0].delete).not.toHaveBeenCalled();
+  });
+
+  it('purge removes photo folders even when an earlier step fails', async () => {
+    const { deps } = setup();
+    deps.stopReminderRuns.mockRejectedValue(new Error('stop failed'));
+    deps.listCacheFiles = () => {
+      throw new Error('fs failed');
+    };
+    await expect(purgeDeviceTraces(deps)).rejects.toThrow('stop failed');
+    expect(deps.removePhotoFolders).toHaveBeenCalledTimes(1);
+  });
+
+  it('purge still rethrows the first failure after removing photos', async () => {
+    const { calls, deps } = setup();
+    deps.cancelReminders.mockRejectedValue(new Error('cancel failed'));
+    deps.removePhotoFolders.mockImplementation(() => {
+      calls.push('photos');
+      throw new Error('photos failed');
+    });
+    await expect(purgeDeviceTraces(deps)).rejects.toThrow('cancel failed');
+    expect(calls).toContain('photos');
+    // a photo failure alone is reported too
+    deps.cancelReminders.mockResolvedValue(undefined);
+    await expect(purgeDeviceTraces(deps)).rejects.toThrow('photos failed');
   });
 
   it('a file that cannot be deleted does not stop the others', async () => {

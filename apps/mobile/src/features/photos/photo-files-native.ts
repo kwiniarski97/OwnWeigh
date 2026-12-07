@@ -56,3 +56,23 @@ export function createNativePhotoFs(accountKey: string): PhotoFs {
     },
   };
 }
+
+/**
+ * Deletes the photo folders of every account: own files, the shared cache and staging. Used by the
+ * sign-out purge. Tries all three, then rethrows the first failure.
+ */
+export function removeAllPhotoFolders(): void {
+  let failure: unknown = null;
+  for (const d of [
+    new Directory(Paths.document, 'photos'),
+    new Directory(Paths.cache, 'photos'),
+    new Directory(Paths.cache, 'photo-staging'),
+  ]) {
+    try {
+      if (d.exists) d.delete();
+    } catch (e) {
+      failure ??= e;
+    }
+  }
+  if (failure !== null) throw failure instanceof Error ? failure : new Error('photo purge failed');
+}
