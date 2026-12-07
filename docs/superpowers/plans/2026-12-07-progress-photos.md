@@ -438,26 +438,26 @@ git add apps/mobile && git commit -m "feat(mobile): photo file storage and sweep
 - Both reuse the token refresh / 401 retry path of `send` and the 20 s timeout. Add a binary variant of `send` rather than duplicating the auth logic. Network failure → `OfflineError`.
 - Production wiring: if React Native's global `fetch` can't send a `Uint8Array` body or read `arrayBuffer()`, pass `fetch` from `expo/fetch` as `fetchFn` where the client is created (`src/auth/session.ts`). Check this on the device in Task 18.
 
-- [ ] **Step 1: Write the failing tests** (the fake `fetchFn` pattern already in `api-client.test.ts`)
+- [x] **Step 1: Write the failing tests** (the fake `fetchFn` pattern already in `api-client.test.ts`)
 
 - `uploadPhoto sends PUT with jpeg content-type and the bytes`
 - `uploadPhoto maps 415 to ApiError code UNSUPPORTED_MEDIA`
 - `downloadPhoto returns bytes on 200 and null on 404`
 - `photo calls retry once after a token refresh on 401`
 
-- [ ] **Step 2: Run them and confirm they fail**
+- [x] **Step 2: Run them and confirm they fail**
 
 Run: `cd apps/mobile && pnpm vitest run test/api-client.test.ts`
 Expected: FAIL
 
-- [ ] **Step 3: Implement both calls**
+- [x] **Step 3: Implement both calls**
 
-- [ ] **Step 4: Run the tests and confirm they pass**
+- [x] **Step 4: Run the tests and confirm they pass**
 
 Run: the same command as Step 2
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git commit -am "feat(mobile): photo upload and download in the API client"

@@ -173,4 +173,86 @@ describe('ApiClient body read and integration', () => {
     expect(results).toEqual([ME, ME, ME]);
     expect(refresh).toHaveBeenCalledTimes(1);
   });
+
+  describe('photo calls', () => {
+    const PHOTO = '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a60';
+    const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0x00, 0xff, 0xd9]);
+
+    it('uploadPhoto sends PUT with jpeg content-type and the bytes', async () => {
+      const fetchFn = vi.fn(async () => new Response(null, { status: 204 }));
+      const api = createApiClient({ baseUrl: 'https://s.example.com', tokens: tokens(), fetchFn });
+      await api.uploadPhoto(PHOTO, JPEG);
+      const [url, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
+      expect(url).toBe(`https://s.example.com/api/photos/${PHOTO}`);
+      expect(init.method).toBe('PUT');
+      const headers = new Headers(init.headers);
+      expect(headers.get('content-type')).toBe('image/jpeg');
+      expect(headers.get('authorization')).toBe('Bearer tok1');
+      expect(init.body).toEqual(JPEG);
+    });
+
+    it('uploadPhoto maps 415 to ApiError code UNSUPPORTED_MEDIA', async () => {
+      const fetchFn = vi.fn(async () => json({ code: 'UNSUPPORTED_MEDIA' }, 415));
+      const api = createApiClient({ baseUrl: 'https://s.example.com', tokens: tokens(), fetchFn });
+      const err = await api.uploadPhoto(PHOTO, JPEG).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(ApiError);
+      expect(err).toMatchObject({ code: 'UNSUPPORTED_MEDIA', status: 415 });
+    });
+
+    it('downloadPhoto returns bytes on 200 and null on 404', async () => {
+      const fetchFn = vi
+        .fn()
+        .mockResolvedValueOnce(
+          new Response(JPEG, { status: 200, headers: { 'content-type': 'image/jpeg' } }),
+        )
+        .mockResolvedValueOnce(json({ code: 'PHOTO_NOT_FOUND' }, 404));
+      const api = createApiClient({ baseUrl: 'https://s.example.com', tokens: tokens(), fetchFn });
+      const bytes = await api.downloadPhoto(PHOTO);
+      expect(bytes).toBeInstanceOf(Uint8Array);
+      expect(Array.from(bytes ?? [])).toEqual(Array.from(JPEG));
+      expect(await api.downloadPhoto(PHOTO)).toBeNull();
+      const [url, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
+      expect(url).toBe(`https://s.example.com/api/photos/${PHOTO}`);
+      expect(init.method).toBe('GET');
+    });
+
+    it('downloadPhoto raises other errors as ApiError', async () => {
+      const fetchFn = vi.fn(async () => json({ code: 'INTERNAL' }, 500));
+      const api = createApiClient({ baseUrl: 'https://s.example.com', tokens: tokens(), fetchFn });
+      await expect(api.downloadPhoto(PHOTO)).rejects.toMatchObject({
+        code: 'INTERNAL',
+        status: 500,
+      });
+    });
+
+    it('photo calls retry once after a token refresh on 401', async () => {
+      const fetchFn = vi
+        .fn()
+        .mockResolvedValueOnce(json({ code: 'UNAUTHENTICATED' }, 401))
+        .mockResolvedValueOnce(new Response(null, { status: 204 }))
+        .mockResolvedValueOnce(json({ code: 'UNAUTHENTICATED' }, 401))
+        .mockResolvedValueOnce(new Response(JPEG, { status: 200 }));
+      const t = tokens();
+      const api = createApiClient({ baseUrl: 'https://s.example.com', tokens: t, fetchFn });
+      await api.uploadPhoto(PHOTO, JPEG);
+      expect(await api.downloadPhoto(PHOTO)).not.toBeNull();
+      expect(fetchFn).toHaveBeenCalledTimes(4);
+      expect(t.refreshAfterRejection).toHaveBeenCalledTimes(2);
+      for (const i of [1, 3]) {
+        const retry = fetchFn.mock.calls[i] as unknown as [string, RequestInit];
+        expect(new Headers(retry[1].headers).get('authorization')).toBe('Bearer tok2');
+      }
+      const uploadRetry = fetchFn.mock.calls[1] as unknown as [string, RequestInit];
+      expect(uploadRetry[1].body).toEqual(JPEG);
+    });
+
+    it('photo calls map a network failure to OfflineError', async () => {
+      const fetchFn = vi.fn(async () => {
+        throw new TypeError('Network request failed');
+      });
+      const api = createApiClient({ baseUrl: 'https://s.example.com', tokens: tokens(), fetchFn });
+      await expect(api.uploadPhoto(PHOTO, JPEG)).rejects.toBeInstanceOf(OfflineError);
+      await expect(api.downloadPhoto(PHOTO)).rejects.toBeInstanceOf(OfflineError);
+    });
+  });
 });
