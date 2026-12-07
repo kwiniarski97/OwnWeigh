@@ -28,7 +28,8 @@ Then copy [`.env.example`](.env.example) to `.env` (`cp .env.example .env`) and 
 | `PUBLIC_URL`          | yes      |          | The public HTTPS URL users enter in the app. Also listed as the server in the Swagger document at `/api/docs`.                                                                                                           |
 | `PORT`                | no       | `3000`   | Port the server listens on.                                                                                                                                                                                              |
 | `LOG_LEVEL`           | no       | `log`    | `error`, `warn`, `log` or `debug`. Logs never contain tokens or health data.                                                                                                                                             |
-| `DATA_DIR`            | no       | `/data`  | Where the SQLite database lives (the image declares `/data` as a volume).                                                                                                                                                |
+| `DATA_DIR`            | no       | `/data`  | Where the SQLite database and the `photos/` folder live (the image declares `/data` as a volume).                                                                                                                        |
+| `PHOTO_MAX_BYTES`     | no       | `10485760` | Largest progress photo the server accepts, in bytes (10 MiB). Larger uploads get 413.                                                                                                                                  |
 | `MIN_APP_VERSION`     | no       | `0.1.0`  | Oldest app version allowed; older apps are asked to update.                                                                                                                                                              |
 | `BODY_LIMIT`          | no       | `2mb`    | Maximum request body size.                                                                                                                                                                                               |
 | `TRUST_PROXY`         | no       | unset    | Express `trust proxy`: `true`/`false`, a hop count (`1`) or a preset (`loopback`). Set it behind a reverse proxy so per-IP rate limiting sees the real client address. Leave unset if clients reach the server directly. |
@@ -63,7 +64,9 @@ Sharing looks people up by email address, so it relies on your OIDC provider ver
 
 ### Backups
 
-All data is one SQLite database in `/data` (`ownweigh.db`). Take a consistent online copy with the bundled script (replace `<container>` with your container name; the copy lands in the volume and is safe to take while the server runs):
+Data is one SQLite database in `/data` (`ownweigh.db`) plus the progress photos in `/data/photos`. **Back up both.** `scripts/backup.cjs` copies only the database, so also copy the photo folder (for example `docker cp <container>:/data/photos .`). Photo files are only ever renamed into place, so copying them while the server runs is safe. After a restore, phones re-upload the photos they still hold.
+
+Take a consistent online copy of the database with the bundled script (replace `<container>` with your container name; the copy lands in the volume and is safe to take while the server runs):
 
 ```sh
 docker exec <container> node scripts/backup.cjs

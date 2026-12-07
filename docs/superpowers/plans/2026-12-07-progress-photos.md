@@ -973,7 +973,7 @@ git add apps/mobile && git commit -m "feat(mobile): export measurement sessions 
   - `PRODUCT.md`: move progress photos out of "Not in the MVP"
   - `docs/brainstorm.md`: any decisions made during implementation (e.g. the `expo/fetch` choice, the outcome of the camera permission check)
 
-- [ ] **Step 1: Update the docs above and commit**
+- [x] **Step 1: Update the docs above and commit**
 
 ```bash
 git commit -am "docs: progress photos in spec, README and product notes"

@@ -22,7 +22,7 @@ A private weight-loss tracker for people on GLP-1 medication (Ozempic and simila
 - Polish UI first, with all text translatable.
 
 ### Non-goals (MVP)
-- Progress photos (planned next; the design must leave room for them).
+- ~~Progress photos~~ (built; see the progress photos spec).
 - Groups (planned later; person-to-person sharing covers the MVP).
 - End-to-end encryption (maybe later; you own the server, so you own the data).
 - iOS builds (React Native keeps this open, but nothing is done or tested for it).
@@ -118,14 +118,16 @@ All weights are in **kg**, all lengths in **cm**, all doses in **mg**. Metric on
 | `profile` (one per user) | `height_cm`, `start_weight_kg`, `start_date`, `goal_weight_kg` | `weight` |
 | `weight_entries` | `measured_at`, `weight_kg`, `note?` | `weight` |
 | `measurement_types` | `key?` (for built-in types: `waist`, `hips`, `chest`, `neck`, `upper_arm`, `thigh`), `custom_name?`, `sort_order`, `archived` | `measurements` |
-| `measurement_entries` | `type_id`, `measured_at`, `value_cm` | `measurements` |
+| `measurement_sessions` | one measuring occasion; groups the entries taken together (see the [progress photos spec](2026-12-07-progress-photos-design.md)) | `measurements` |
+| `measurement_entries` | `type_id`, `measured_at`, `value_cm`, `session_id?` | `measurements` |
+| `photos` | progress photo metadata (`taken_at`, size, optional `session_id`); the JPEG is uploaded separately to the server (see the [progress photos spec](2026-12-07-progress-photos-design.md)) | `photos` |
 | `medications` | `name`, `schedule` (JSON, see below), `active`, `started_on` | `medication` |
 | `dose_changes` | `medication_id`, `dose_mg`, `effective_from` | `medication` |
 | `shots` | `medication_id`, `taken_at`, `dose_mg`, `site` (`abdomen_left`, `abdomen_right`, `thigh_left`, `thigh_right`, `arm_left`, `arm_right`), `note?` | `medication` |
 | `checkins` | `at`, `mood` (1–5), `note?` | `notes` |
 | `side_effects` | `checkin_id`, `tag` (built-in key or `custom`), `custom_name?`, `severity` (1 mild, 2 moderate, 3 severe) | `notes` |
 | `reminder_rules` | `kind` (`measurement`, `weigh_in`), `schedule` (JSON), `enabled` | never shared |
-| `shares` | `recipient_id`, `categories` (set of `weight`, `measurements`, `medication`, `notes`), `revoked_at?` | n/a (visible to owner and recipient) |
+| `shares` | `recipient_id`, `categories` (set of `weight`, `measurements`, `medication`, `notes`, `photos`), `revoked_at?` | n/a (visible to owner and recipient) |
 
 - **Built-in side-effect tags:** nausea, vomiting, constipation, diarrhea, heartburn, fatigue, headache, dizziness, low appetite, injection-site reaction; plus custom.
 - **Schedules** (`packages/shared`, zod): `{ type: "weekly", weekday: 1–7, time: "HH:mm" }` or `{ type: "every_n_days", n, anchor_date, time }`. Times are local wall-clock time on the phone.
@@ -133,7 +135,7 @@ All weights are in **kg**, all lengths in **cm**, all doses in **mg**. Metric on
 - **Shot schedules are fixed to the calendar (owner's decision).** The next shot is due at the next scheduled slot (e.g. every Sunday at 18:00), whenever the last shot was actually taken. The user can change the schedule (e.g. move the day) in settings. A shot logged on or after a slot's reminder time, or within the 2 days before it **(builder's call on the exact window)**, counts for that slot. A slot passes without a shot logged → the shot is **overdue**: the Today badge shows the overdue state instead of a countdown, and **one follow-up reminder** fires a few hours after the original (Claude's call; no repeated nagging).
 - **Built-in measurement types** are created for a user when their profile is first set up, and labelled through i18n keys. Custom types have a user-entered name.
 - **Default values** in forms: a new shot defaults to the medication's current dose (latest `dose_changes` row whose `effective_from` ≤ now) and to the **suggested next site**: the next site in a fixed rotation order after the last logged one.
-- **Photos (later):** expect a `photos` entity (metadata synced like the rest; the image file uploaded separately to the server's `/data` volume) under a new `photos` sharing category. Nothing is built for it in the MVP, but nothing should block it.
+- **Photos:** a `photos` entity (metadata synced like the rest; the image file uploaded separately to the server's `/data/photos` folder) under the `photos` sharing category. Design: [progress photos spec](2026-12-07-progress-photos-design.md).
 
 ## 6. Sync protocol
 
@@ -178,7 +180,7 @@ The client applies the records, then **purges** every local record whose owner i
 
 ## 8. Sharing
 
-- Off by default. In **You → Sharing**, a user adds a recipient by **email of an existing user on the same server** (the server confirms the user exists, without revealing anything else), then picks categories: weight, measurements, medication, notes.
+- Off by default. In **You → Sharing**, a user adds a recipient by **email of an existing user on the same server** (the server confirms the user exists, without revealing anything else), then picks categories: weight, measurements, medication, notes, photos.
 - **View-only.** The recipient can't change anything.
 - **Change or revoke** at any time. The recipient's app drops the data at its next sync.
 - The **recipient** sees the owner in a **person switcher** (a segmented button on Today, Timeline and Charts, as in mockup C). Charts can overlay their weight trend on yours (**comparison**), as a relative change (kg lost / % lost) so different starting weights compare fairly.
@@ -234,6 +236,7 @@ Empty states invite the first action ("Zapisz pierwszą wagę"), and errors say 
 ## 12a. Export
 
 - **You → Export:** builds a **JSON** file (everything, one document) and a **ZIP of CSVs** (one per entity) from the local database, and opens the Android share sheet. Only the user's own data is included, not shared data.
+- Since schema version 2 the export also contains measurement sessions and photos: the JSON has their metadata, the ZIP has `measurement_sessions.csv`, `photos.csv` and the images as `photos/<id>.jpg` (see the [progress photos spec](2026-12-07-progress-photos-design.md)).
 - Self-hosters also own the SQLite file. The README explains backups (stop the container or use SQLite's online backup, then copy `/data`).
 
 ## 13. Server API surface (indicative)
@@ -246,6 +249,8 @@ Empty states invite the first action ("Zapisz pierwszą wagę"), and errors say 
 | `POST /api/sync/push` | push changes |
 | `GET /api/sync/pull?since=` | pull changes + visibility map |
 | `GET /api/users/lookup?email=` | check a share recipient exists (returns id + display name only) |
+| `PUT /api/photos/:id` | upload a photo JPEG (owner of a live `photos` record only) |
+| `GET /api/photos/:id` | download a photo (owner, or recipient of an active share with the `photos` category) |
 | `DELETE /api/me` | delete the account and all its data (§12) |
 | `POST/PATCH /api/shares` | create, change or revoke shares (shares may also simply sync as records **(builder's call)**) |
 

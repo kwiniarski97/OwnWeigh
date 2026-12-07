@@ -60,7 +60,9 @@ It exists because existing apps (e.g. Shotsy) keep sensitive medical data with a
 - Shares are view-only, so a record only changes on its owner's devices.
 - **Polish UI first.** All text lives in translation JSON files from day one, so other languages can be added later. Numbers and dates use Polish formatting (92,4 kg, 6 grudnia).
 
-**Not in the MVP:** progress photos (later, stored only on the self-hosted server), groups, end-to-end encryption, Health Connect import.
+**Progress photos** are in: taken with the system camera or picked from the gallery, stored only on the self-hosted server, shareable as their own category.
+
+**Not in the MVP:** groups, end-to-end encryption, Health Connect import.
 
 ## Brand Commitments
 
