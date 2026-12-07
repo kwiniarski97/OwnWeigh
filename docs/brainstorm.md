@@ -255,3 +255,8 @@ If `./data` is ever root-owned again: `docker run --rm -v ./data:/data:Z node:24
     - Charts got the person switcher.
     - A second device that runs the profile step before its first pull keeps your archived measurement types.
 - **2026-12-07:** Phase 5 (Tasks 22–36) is reviewed and fixed. Next is Phase 6 (Task 37).
+- **2026-12-07:** Motion (Task 37) is done. Owner's decision: charts animate when their data changes, as the spec says. The plan's task had left this out; the charts already passed a spring, so nothing more was needed. Claude's calls:
+  - Reduced motion has one source, `useMotion()`. It follows the system setting live. When it's on, every animation, including the slow lobe rotation and the moving wave, becomes an instant change.
+  - The cookie badge morphs into a check only when a new shot shows up for the person on screen, whether logged here or synced from another device. A schedule edit, a missed slot moving on, opening the app and switching person don't trigger it.
+  - The overdue badge is now peach (the shot colour) and still, instead of red, as the plan says. It differs from the countdown by its label and by not rotating.
+  - The wave moves by sliding a pre-drawn longer wave inside a clip, so it isn't redrawn every frame.
