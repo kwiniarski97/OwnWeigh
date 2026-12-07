@@ -306,3 +306,10 @@ Claude's proposals the owner accepted ("looks good"):
 - The blur setting is per phone, not synced.
 - Recipients' cached copies are removed on revoke and on sign-out, like other shared data.
 - Not in this round: side-by-side comparison screen, photos on Charts, cropping or editing.
+
+Build approach (2026-12-07, implementation session):
+- **Photo details sync as a normal record; the image file travels separately** (owner's starting point, confirmed): authenticated upload/download by photo id into `/data/photos` on the server. Your own photos stay on the phone and upload from a queue. Shared people's photos download when viewed, into a cache that is deleted on revoke or sign-out. Rejected: the image inside the sync record (too big for the request limit and the databases), the images inside the server's SQLite database (bloats it; the README backup section covers `/data/photos` instead), re-encoding on the server (needs a native library; the phone already does it).
+- **Measurements get a real session record** (owner's choice, 2026-12-07): a new `measurement_sessions` entity holds the time; each measurement entry points at its session instead of carrying its own time, and a photo can point at a session. Editing the time changes only the session. Chosen over storing the group's time on the photo, because a session is easier to extend later. The app isn't live and holds no data anywhere, so the schema changes freely, with no data conversion.
+- **Deleting a measurement session deletes its attached photos** (owner's choice, 2026-12-07); the confirmation says how many. Consistent with a check-in taking its side effects.
+- Accepted with the approach (2026-12-07): the measurement form adds and removes photos; photos taken on my other phone download in the background into permanent app storage (needed offline and for export); photos waiting to upload count as unsynced changes; after a server restore phones upload their photo files again; new server error codes `PHOTO_NOT_FOUND` and `UNSUPPORTED_MEDIA`.
+- Design: `docs/superpowers/specs/2026-12-07-progress-photos-design.md`.
