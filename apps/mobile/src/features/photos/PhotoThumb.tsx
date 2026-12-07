@@ -31,7 +31,7 @@ export function thumbBox(width: number, height: number, size: number) {
 
 /**
  * A photo thumbnail. With blur on, the first tap reveals it (until this screen unmounts); once revealed,
- * a tap calls onPress.
+ * a tap calls onPress and a long press blurs it again.
  */
 export function PhotoThumb({
   photo,
@@ -60,6 +60,8 @@ export function PhotoThumb({
         if (blurred) setRevealed(true);
         else onPress?.();
       }}
+      // Long press hides a revealed photo again (only while blur is on).
+      onLongPress={blur && revealed ? () => setRevealed(false) : undefined}
       style={{
         ...box,
         borderRadius: 8,

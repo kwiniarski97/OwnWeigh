@@ -76,6 +76,19 @@ describe('PhotoThumb', () => {
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
+  it('long press blurs a revealed photo again', () => {
+    mockBlur.on = true;
+    const onPress = jest.fn();
+    render(onPress);
+    press('photo-thumb-p1');
+    expect(blurRadius() ?? 0).toBe(0);
+    act(() => {
+      handler(byTestId('photo-thumb-p1'), 'onLongPress')?.();
+    });
+    expect(blurRadius()).toBe(20);
+    expect(onPress).not.toHaveBeenCalled();
+  });
+
   it('shows plain image when blur is off', () => {
     mockBlur.on = false;
     const onPress = jest.fn();
