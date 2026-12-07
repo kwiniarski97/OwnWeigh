@@ -16,6 +16,7 @@ function makeDeps(db = makeTestDb()) {
     rejectedCount: () => rejectedCount(db),
     stopTriggers: () => void calls.push('stop'),
     disposeEngine: () => void calls.push('dispose'),
+    purgeTraces: async () => void calls.push('purge'),
     resetStatus: () => void calls.push('reset'),
     deleteDb: () => void calls.push('deleteDb'),
     clearTokens: async () => void calls.push('tokens'),
@@ -39,7 +40,16 @@ describe('signOut', () => {
     const off = registerSignOutHook(hook);
     expect(await performSignOut(deps, { force: true })).toBe('done');
     off();
-    expect(calls).toEqual(['stop', 'dispose', 'reset', 'deleteDb', 'tokens', 'account', 'hook']);
+    expect(calls).toEqual([
+      'stop',
+      'dispose',
+      'purge',
+      'reset',
+      'deleteDb',
+      'tokens',
+      'account',
+      'hook',
+    ]);
   });
 
   it('signs out without force when nothing is pending', async () => {
@@ -103,6 +113,17 @@ describe('signOut', () => {
     insertOwn(db, 'weight_entries', { ownerId: alice, measuredAt: 1, weightKg: 90, note: null }, 1);
     expect(await performSignOut(deps, { force: false })).toBe('has_pending');
     expect(release).not.toHaveBeenCalled();
+  });
+
+  it('a failing purge runs before deleteDb, does not stop the rest, and is reported', async () => {
+    const { deps, calls } = makeDeps();
+    deps.purgeTraces = async () => {
+      calls.push('purge');
+      throw new Error('purge failed');
+    };
+    await expect(performSignOut(deps, { force: true })).rejects.toThrow('purge failed');
+    expect(calls.indexOf('purge')).toBeLessThan(calls.indexOf('deleteDb'));
+    expect(calls).toContain('account');
   });
 
   it('a failing hook does not break sign-out', async () => {

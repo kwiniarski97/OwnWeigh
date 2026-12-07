@@ -1,11 +1,10 @@
 import { File, Paths } from 'expo-file-system';
 import { shareAsync } from 'expo-sharing';
 import type { AppDb } from '../db/schema';
+import { EXPORT_PREFIX } from '../privacy/purge';
 import { buildExportJson, buildExportZip } from './build';
 
 export type ExportKind = 'json' | 'zip';
-
-const EXPORT_PREFIX = 'weight-record-export-';
 
 const MIME: Record<ExportKind, string> = { json: 'application/json', zip: 'application/zip' };
 

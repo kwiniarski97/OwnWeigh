@@ -21,6 +21,7 @@ import { createSyncEngine, type SyncEngine } from '../sync/engine';
 import { isOnline, subscribeAppState, subscribeNetwork } from '../sync/native-sources';
 import { resetSyncStatus } from '../sync/status';
 import { startSyncTriggers } from '../sync/triggers';
+import { purgeDeviceTracesNative } from '../privacy/device-traces';
 import { runColdStartChecks, settleWithin } from './cold-start';
 import { completeReSignIn } from './re-sign-in';
 import { performSignOut } from './sign-out';
@@ -167,6 +168,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           rejectedCount: () => rejectedCount(a.db),
           stopTriggers: () => a.stopTriggers(),
           disposeEngine: () => a.engine.dispose(),
+          purgeTraces: purgeDeviceTracesNative,
           resetStatus: resetSyncStatus,
           deleteDb: () => deleteAccountDb(a.key),
           clearTokens: () => a.tokens.clear(),

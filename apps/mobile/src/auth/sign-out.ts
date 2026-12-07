@@ -6,6 +6,8 @@ export type SignOutDeps = {
   rejectedCount(): number;
   stopTriggers(): void;
   disposeEngine(): void;
+  /** Removes this account's data outside the DB (export files, scheduled and delivered reminders). Runs before deleteDb. */
+  purgeTraces(): Promise<void>;
   resetStatus(): void;
   deleteDb(): void;
   clearTokens(): Promise<void>;
@@ -56,6 +58,7 @@ export async function performSignOut(
   };
   await step(() => deps.stopTriggers());
   await step(() => deps.disposeEngine());
+  await step(() => deps.purgeTraces());
   await step(() => deps.resetStatus());
   await step(() => deps.deleteDb());
   await step(() => deps.clearTokens());

@@ -1,32 +1,28 @@
 import { useEffect } from 'react';
-import { useSession, registerSignOutHook } from '../auth/session';
+import { useSession } from '../auth/session';
 import { onLocalWrite } from '../db/repo';
+import { purgeDeviceTracesNative } from '../privacy/device-traces';
 import { buildReminderPlan } from './plan';
-import { createReminderRunner, stopAllReminderRunners } from './runner';
+import { createReminderRunner } from './runner';
 import { loadPlanInput } from './rules-repo';
-import {
-  cancelAllReminders,
-  ensureChannel,
-  installForegroundHandler,
-  rescheduleAll,
-} from './scheduler';
+import { ensureChannel, installForegroundHandler, rescheduleAll } from './scheduler';
 
 const DEBOUNCE_MS = 1000;
 
 /** Renders nothing. Keeps the scheduled notifications equal to the plan for the signed-in user. */
 export function ReminderScheduler() {
-  const { account, db, engine } = useSession();
+  const { loaded, account, db, engine } = useSession();
   const me = account?.userId ?? null;
 
   useEffect(() => {
     installForegroundHandler();
     void ensureChannel().catch(() => undefined);
-    // Stop every run and wait for it before cancelling, so nothing of this account is scheduled afterwards.
-    return registerSignOutHook(async () => {
-      await stopAllReminderRunners();
-      await cancelAllReminders();
-    });
   }, []);
+
+  // Signed out (also after a kill in the middle of sign-out): nothing of a former account may remain.
+  useEffect(() => {
+    if (loaded && !me) void purgeDeviceTracesNative().catch(() => undefined);
+  }, [loaded, me]);
 
   useEffect(() => {
     if (!db || !me) return;

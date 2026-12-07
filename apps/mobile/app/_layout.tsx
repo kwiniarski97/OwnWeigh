@@ -7,28 +7,32 @@ import { PaperProvider } from 'react-native-paper';
 import { SessionProvider, useSession } from '../src/auth/session';
 import { initI18n } from '../src/i18n';
 import { ReminderScheduler } from '../src/reminders/ReminderScheduler';
+import { ownsMedicationIn, shouldHandleTap } from '../src/reminders/tap';
 import { useAppTheme } from '../src/theme/theme';
 
 /** Opens the screen a tapped reminder points to, once per tap, including a tap that cold-started the app. */
 function NotificationTapHandler() {
   const router = useRouter();
-  const { loaded, account } = useSession();
+  const { loaded, account, db } = useSession();
   const response = Notifications.useLastNotificationResponse();
   const handled = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!response || !loaded || !account) return;
+    if (!response || !loaded || !account || !db) return;
     if (response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
     const id = response.notification.request.identifier;
-    const url = response.notification.request.content.data?.url;
-    if (handled.current === id || typeof url !== 'string' || !url.startsWith('/')) return;
+    const data = response.notification.request.content.data ?? {};
+    if (handled.current === id) return;
+    // A tap left over from another account (same process) must not open anything.
+    if (!shouldHandleTap(data, true, ownsMedicationIn(db, account.userId))) return;
+    const url = data.url as string;
     // Let the launch redirect finish first, so it does not replace the sheet.
     const timer = setTimeout(() => {
       handled.current = id;
       router.push(url as Href);
     }, 0);
     return () => clearTimeout(timer);
-  }, [response, loaded, account, router]);
+  }, [response, loaded, account, db, router]);
 
   return null;
 }
