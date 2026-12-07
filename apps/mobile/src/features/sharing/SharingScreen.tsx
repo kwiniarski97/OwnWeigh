@@ -48,8 +48,12 @@ export function SharingScreen() {
     setAdding(false);
     setEditing(null);
     setRevoking(null);
-    await load();
-    if (engine && !appTooOld) await engine.syncNow();
+    try {
+      await load();
+      if (engine && !appTooOld) await engine.syncNow();
+    } catch {
+      setLoadFailed(true);
+    }
   }
 
   async function revoke() {

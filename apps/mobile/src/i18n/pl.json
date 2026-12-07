@@ -406,7 +406,7 @@
     "addConfirm": "Udostępnij",
     "editTitle": "Zakres dla: {{name}}",
     "revokeTitle": "Przestać udostępniać?",
-    "revokeBody": "{{name}} straci dostęp, a Twoje dane znikną z jej telefonu przy następnej synchronizacji.",
+    "revokeBody": "{{name}} straci dostęp, a Twoje dane znikną z telefonu tej osoby przy następnej synchronizacji.",
     "loadFailed": "Nie udało się wczytać udostępnień.",
     "retry": "Spróbuj ponownie"
   },

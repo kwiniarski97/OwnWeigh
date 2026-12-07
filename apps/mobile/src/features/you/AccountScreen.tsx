@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import { Button, Dialog, List, Portal, Text } from 'react-native-paper';
 import * as Application from 'expo-application';
@@ -21,6 +21,8 @@ export function AccountScreen() {
   const [unsynced, setUnsynced] = useState({ pending: 0, rejected: 0 });
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  // Dev only: read once on mount, not on every render.
+  const devCounts = useMemo(() => (isDevBuild() && db ? countLiveRowsByOwner(db) : null), [db]);
 
   if (!account) return <Redirect href="/onboarding/server" />;
 
@@ -88,10 +90,10 @@ export function AccountScreen() {
         <Button mode="text" onPress={() => void trySignOut(false)} disabled={busy}>
           {t('you.account.changeServer')}
         </Button>
-        {isDevBuild() && db ? (
+        {devCounts ? (
           <View style={{ gap: 2 }}>
             <Text variant="labelLarge">{t('you.account.devCounts')}</Text>
-            {countLiveRowsByOwner(db).map((r) => (
+            {devCounts.map((r) => (
               <Text key={r.ownerId} variant="bodySmall">
                 {t('you.account.devCountsRow', { owner: r.ownerId, count: r.rows })}
               </Text>
