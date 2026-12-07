@@ -235,3 +235,8 @@ If `./data` is ever root-owned again: `docker run --rm -v ./data:/data:Z node:24
   - "Udostępniasz" lists only active shares. You can change the categories (at least one must stay ticked) or stop sharing, which asks for confirmation first. "Udostępniają Tobie" is read-only.
   - Sharing needs a connection: offline, the screen says so and the buttons are disabled. Every change is followed by a sync.
   - Development builds show the number of local rows per owner on the Account screen, so a revoke can be checked (counts only, no content).
+- **2026-12-07:** Export (Task 35) is done. Claude's calls:
+  - Ty → Eksport offers JSON (one document) or a ZIP with one CSV per entity plus export.json (11 files). Both hold only your own, non-deleted records, whoever is picked in the person switcher.
+  - Every timestamp keeps its epoch milliseconds and gets an ISO twin column (`createdAtIso` etc.). Internal sync columns are left out.
+  - CSVs are UTF-8 with a BOM, CRLF line endings and RFC 4180 quoting. Text that starts with `=`, `+`, `-`, `@`, a tab or a CR gets a leading `'`, so a spreadsheet won't run it as a formula; numbers are left as they are.
+  - The file goes to the app's cache and opens the Android share sheet. Earlier export files are deleted at the next export, not right after sharing, because the receiving app may still be reading.
