@@ -51,7 +51,8 @@ export function buildItems(rows: ItemRows): TimelineItem[] {
   for (const m of rows.measurements) {
     if (m.deletedAt !== null) continue;
     const session = sessions.get(m.sessionId);
-    if (!session) continue;
+    // Only the session owner's entries: someone else's record could name this session id.
+    if (!session || session.ownerId !== m.ownerId) continue;
     const value = { id: m.id, typeId: m.typeId, valueCm: m.valueCm };
     const existing = groups.get(session.id);
     if (existing) (existing.summary.values as unknown[]).push(value);

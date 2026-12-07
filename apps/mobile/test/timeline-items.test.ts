@@ -80,6 +80,18 @@ describe('buildItems', () => {
     ]);
   });
 
+  it("another owner's entry that names a session is skipped", () => {
+    const items = buildItems({
+      ...empty,
+      sessions: [{ ...row, id: 's', measuredAt: 10 }],
+      measurements: [
+        { ...row, id: 'm1', sessionId: 's', typeId: 't1', valueCm: 80 },
+        { ...row, ownerId: 'intruder', id: 'm2', sessionId: 's', typeId: 't2', valueCm: 1 },
+      ],
+    });
+    expect((items[0].summary.values as { id: string }[]).map((v) => v.id)).toEqual(['m1']);
+  });
+
   it('entry without a visible session is skipped', () => {
     const items = buildItems({
       ...empty,

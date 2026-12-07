@@ -88,6 +88,7 @@ export function useToday(
       .from(measurementEntries)
       .where(
         and(
+          eq(measurementEntries.ownerId, ownerId),
           inArray(measurementEntries.sessionId, sessionIds),
           isNull(measurementEntries.deletedAt),
         ),
