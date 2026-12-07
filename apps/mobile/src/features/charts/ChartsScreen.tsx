@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ScrollView } from 'react-native';
-import { Button } from 'react-native-paper';
+import { Button, Text } from 'react-native-paper';
 import { and, eq, isNull } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { useTranslation } from 'react-i18next';
@@ -15,6 +15,8 @@ import { useViewingPerson } from '../viewing/ViewingPersonContext';
 import { seedWeights } from './dev-seed';
 import { RANGES, rangeStart, type Range } from './ranges';
 import { WeightChart } from './WeightChart';
+import { BmiChart } from './BmiChart';
+import { formatDecimal } from '../../i18n/format';
 import {
   ChartCard,
   ComparisonSection,
@@ -23,7 +25,7 @@ import {
 } from './ChartSections';
 import { PersonSwitcher } from '../../ui/PersonSwitcher';
 import { useVisibility } from '../../sync/status';
-import { comparisonPartner } from './chart-data';
+import { bmiOf, bmiPoints, comparisonPartner, latestBmi } from './chart-data';
 
 function ChartsContent({ db, ownerId, isMe }: { db: AppDb; ownerId: string; isMe: boolean }) {
   const { t } = useTranslation();
@@ -45,7 +47,7 @@ function ChartsContent({ db, ownerId, isMe }: { db: AppDb; ownerId: string; isMe
   );
   const profileQ = useLiveQuery(
     db
-      .select({ goal: profile.goalWeightKg })
+      .select({ goal: profile.goalWeightKg, heightCm: profile.heightCm })
       .from(profile)
       .where(and(eq(profile.id, ownerId), isNull(profile.deletedAt)))
       .limit(1),
@@ -70,6 +72,15 @@ function ChartsContent({ db, ownerId, isMe }: { db: AppDb; ownerId: string; isMe
     const ids = new Set(medIdsQ.data.map((m) => m.id));
     return dosesQ.data.filter((d) => ids.has(d.medicationId));
   }, [medIdsQ.data, dosesQ.data]);
+
+  const height = profileQ.data[0]?.heightCm ?? null;
+  const goal = profileQ.data[0]?.goal ?? null;
+  const bmi = useMemo(
+    () => (height === null ? [] : bmiPoints(weightsQ.data, height)),
+    [weightsQ.data, height],
+  );
+  const goalBmi = height !== null && goal !== null ? bmiOf(goal, height) : null;
+  const currentBmi = height === null ? null : latestBmi(weightsQ.data, height, now);
 
   const from = rangeStart(range, now);
   const loaded = [weightsQ, profileQ, medIdsQ, dosesQ].every(
@@ -117,6 +128,14 @@ function ChartsContent({ db, ownerId, isMe }: { db: AppDb; ownerId: string; isMe
           }))}
         />
       </ChartCard>
+      {bmi.length > 0 ? (
+        <ChartCard title={t('charts.bmiTitle')}>
+          {currentBmi !== null ? (
+            <Text variant="displaySmall">{formatDecimal(currentBmi, 1)}</Text>
+          ) : null}
+          <BmiChart bmi={bmi} goalBmi={goalBmi} from={from} now={now} />
+        </ChartCard>
+      ) : null}
       <MeasurementsSection db={db} ownerId={ownerId} from={from} now={now} />
       <SideEffectsSection db={db} ownerId={ownerId} from={from} now={now} />
       {showComparison ? (
