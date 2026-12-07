@@ -7,7 +7,12 @@ function buildProps(variant: 'development' | 'production') {
     (p): p is [string, Record<string, unknown>] =>
       Array.isArray(p) && p[0] === 'expo-build-properties',
   );
-  return { config, buildProps: entry?.[1] as { android?: { usesCleartextTraffic?: boolean } } };
+  return {
+    config,
+    buildProps: entry?.[1] as {
+      android?: { usesCleartextTraffic?: boolean; minSdkVersion?: number };
+    },
+  };
 }
 
 describe('app config', () => {
@@ -124,6 +129,13 @@ describe('app config', () => {
         'expo-image-picker',
         { microphonePermission: false, photosPermission: false },
       ]);
+    }
+  });
+
+  // Owner decision 2026-12-07: below Android 10 expo-image-picker's camera also needs WRITE_EXTERNAL_STORAGE.
+  it('both: minimum Android 10 (API 29)', () => {
+    for (const v of ['development', 'production'] as const) {
+      expect(buildProps(v).buildProps.android?.minSdkVersion).toBe(29);
     }
   });
 

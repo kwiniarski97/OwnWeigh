@@ -117,6 +117,7 @@ Items marked **(builder's call)** are left to whoever implements. Everything els
 
 **Permissions:** the app must not gain the `READ_MEDIA_*` or storage permissions.
 - **Changed 2026-12-07 (owner decision):** `expo-image-picker`'s `launchCameraAsync` refuses to open the system camera unless `CAMERA` is granted, so the app declares `CAMERA` and asks for it the first time the user picks the camera. The app never uses the camera itself; the photo is still taken by the system camera app. `android.permission.CAMERA` is in the audit allow-list.
+- **Changed 2026-12-07 (owner decision):** the app needs Android 10 (minSdk 29). Below that, `expo-image-picker`'s camera also needs `WRITE_EXTERNAL_STORAGE`, which stays blocked.
 - Configure the picker plugin with no microphone or media-library permissions, and list `RECORD_AUDIO` and `READ_MEDIA_*` in `blockedPermissions`.
 - The release APK audit must pass.
 

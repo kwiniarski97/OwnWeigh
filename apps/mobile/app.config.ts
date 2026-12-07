@@ -108,7 +108,8 @@ export function buildConfig(
       'expo-notifications',
       '@react-native-community/datetimepicker',
       ['expo-image-picker', { microphonePermission: false, photosPermission: false }],
-      ['expo-build-properties', { android: { usesCleartextTraffic: dev } }],
+      // minSdk 29 (Android 10), owner decision 2026-12-07: below it expo-image-picker's camera also needs WRITE_EXTERNAL_STORAGE.
+      ['expo-build-properties', { android: { usesCleartextTraffic: dev, minSdkVersion: 29 } }],
       './plugins/withExactAlarmLegacy.js',
       './plugins/withNoBackup.js',
       // expo-notifications drags in Firebase Cloud Messaging; the app only schedules local notifications.
