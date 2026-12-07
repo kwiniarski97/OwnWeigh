@@ -71,8 +71,11 @@ export function WavyProgress({ progress, width, accessibilityLabel }: Props) {
     rect(-STROKE, 0, inner * Math.max(p.value, 0) + STROKE, HEIGHT),
   );
   const shift = useDerivedValue(() => [{ translateX: -phase.value * WAVELENGTH }]);
-  const waveY = (x: number, ph: number) =>
-    HEIGHT / 2 + AMPLITUDE * Math.sin((2 * Math.PI * (x + ph * WAVELENGTH)) / WAVELENGTH);
+  // Called from derived values, which run on the UI runtime: it must be a worklet itself.
+  const waveY = (x: number, ph: number) => {
+    'worklet';
+    return HEIGHT / 2 + AMPLITUDE * Math.sin((2 * Math.PI * (x + ph * WAVELENGTH)) / WAVELENGTH);
+  };
   const startCy = useDerivedValue(() => waveY(0, phase.value));
   const endCx = useDerivedValue(() => inner * Math.max(p.value, 0));
   const endCy = useDerivedValue(() => waveY(inner * Math.max(p.value, 0), phase.value));

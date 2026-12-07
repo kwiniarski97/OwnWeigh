@@ -32,7 +32,11 @@ const SCALLOP = scallopPath(C, C, 43, 37, 9);
 const CHECK = checkPath(C, C, 34);
 const ROTATION_MS = 20_000;
 const CHECK_HOLD_MS = 1200;
-const clamp01 = (n: number) => Math.min(Math.max(n, 0), 1);
+// Called from derived values and animated styles, which run on the UI runtime: it must be a worklet.
+const clamp01 = (n: number) => {
+  'worklet';
+  return Math.min(Math.max(n, 0), 1);
+};
 
 /**
  * Scalloped countdown badge for the next shot. While upcoming the lobes turn slowly (one turn per
