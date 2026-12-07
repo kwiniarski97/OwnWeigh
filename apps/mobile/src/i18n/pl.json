@@ -307,6 +307,77 @@
       "exactAlarm": "Telefon nie pozwala na dokładne alarmy, więc przypomnienia mogą się spóźniać.",
       "openAlarms": "Otwórz „Alarmy i przypomnienia”",
       "saveFailed": "Nie udało się zapisać przypomnienia."
+    },
+    "list": {
+      "profile": "Profil i cel",
+      "profileHint": "Wzrost, waga na start, cel",
+      "medications": "Leki i dawki",
+      "medicationsHint": "Harmonogram i historia dawek",
+      "measurementTypes": "Rodzaje pomiarów",
+      "measurementTypesHint": "Ukryj lub dodaj miejsca pomiaru",
+      "sharing": "Udostępnianie",
+      "export": "Eksport",
+      "soon": "Wkrótce",
+      "account": "Serwer i konto",
+      "language": "Język"
+    },
+    "profile": {
+      "title": "Profil i cel",
+      "hint": "Zmiana nie dotyczy już zapisanej wagi startowej.",
+      "save": "Zapisz",
+      "saved": "Zapisano."
+    },
+    "medications": {
+      "title": "Leki i dawki",
+      "empty": "Nie dodano jeszcze leku",
+      "emptyBody": "Dodaj lek, a pokażemy harmonogram zastrzyków i przypomnienia.",
+      "add": "Dodaj lek",
+      "addTitle": "Nowy lek",
+      "currentDose": "Obecna dawka: {{dose}}",
+      "noDose": "Brak dawki",
+      "inactive": "Nieaktywny",
+      "markInactive": "Oznacz jako nieaktywny",
+      "markActive": "Przywróć jako aktywny",
+      "edit": "Edytuj nazwę i harmonogram",
+      "editSave": "Zapisz zmiany",
+      "cancel": "Anuluj",
+      "history": "Historia dawek",
+      "changeDose": "Zmień dawkę",
+      "newDose": "Nowa dawka (mg)",
+      "effectiveFrom": "Obowiązuje od",
+      "doseRow": "{{dose}} od {{date}}",
+      "editDose": "Edytuj dawkę",
+      "deleteDose": "Usuń dawkę",
+      "deleteTitle": "Usunąć tę dawkę?",
+      "deleteBody": "Wpis zniknie z historii dawek.",
+      "firstDoseNote": "Pierwszej dawki nie można usunąć.",
+      "saveFailed": "Nie udało się zapisać zmiany. Spróbuj ponownie.",
+      "doseSave": "Zapisz dawkę"
+    },
+    "types": {
+      "title": "Rodzaje pomiarów",
+      "hint": "Ukryty rodzaj znika z ekranu zapisu pomiarów, a dawne wpisy zostają.",
+      "archive": "Ukryj",
+      "restore": "Przywróć",
+      "archived": "Ukryty",
+      "customName": "Nazwa nowego pomiaru",
+      "add": "Dodaj",
+      "nameError": "Wpisz nazwę (do 60 znaków).",
+      "saveFailed": "Nie udało się zapisać zmiany. Spróbuj ponownie.",
+      "customBadge": "Własny"
+    },
+    "account": {
+      "title": "Serwer i konto",
+      "server": "Serwer",
+      "name": "Konto",
+      "sync": "Synchronizacja",
+      "changeServer": "Zmień serwer",
+      "version": "Wersja {{version}}",
+      "appId": "Identyfikator aplikacji: {{id}}"
+    },
+    "language": {
+      "title": "Język",
+      "polish": "Polski"
     }
   },
   "sharing": {},

@@ -1,7 +1,7 @@
 import { doseChangeFields, medicationFields, type Schedule } from '@wr/shared';
-import { eq } from 'drizzle-orm';
-import { insertOwn, updateOwn } from '../../db/repo';
-import { medications, type AppDb } from '../../db/schema';
+import { and, desc, eq, isNull } from 'drizzle-orm';
+import { insertOwn, softDeleteOwn, updateOwn } from '../../db/repo';
+import { doseChanges, medications, type AppDb } from '../../db/schema';
 import { parseDecimal } from '../../i18n/format';
 
 export type MedicationInput = {
@@ -22,7 +22,7 @@ export type MedicationErrors = Partial<
 >;
 
 /** 00:00 local on a YYYY-MM-DD date, in epoch ms. */
-function startOfDay(date: string): number {
+export function startOfDay(date: string): number {
   const [y, m, d] = date.split('-').map(Number) as [number, number, number];
   return new Date(y, m - 1, d, 0, 0, 0, 0).getTime();
 }
@@ -122,4 +122,63 @@ export function validateMedicationForm(
     ok: true,
     value: { name, schedule: form.schedule, startedOn: form.startedOn, doseMg: dose as number },
   };
+}
+
+/** Marks a medication inactive or active again (there is no archived column). */
+export function setMedicationActive(
+  db: AppDb,
+  me: string,
+  id: string,
+  active: boolean,
+  now: number,
+): void {
+  updateMedication(db, me, id, { active }, now);
+}
+
+/** Live dose changes of one medication, newest effective date first. */
+export function listDoseChanges(db: AppDb, medicationId: string) {
+  return db
+    .select()
+    .from(doseChanges)
+    .where(and(eq(doseChanges.medicationId, medicationId), isNull(doseChanges.deletedAt)))
+    .orderBy(desc(doseChanges.effectiveFrom), desc(doseChanges.id))
+    .all();
+}
+
+function getOwnDoseChange(db: AppDb, me: string, id: string) {
+  const row = db.select().from(doseChanges).where(eq(doseChanges.id, id)).limit(1).all()[0];
+  if (!row || row.deletedAt !== null || row.ownerId !== me)
+    throw new Error('dose change row not found');
+  return row;
+}
+
+/** Edits the dose or the effective date of one of my dose changes. */
+export function updateDoseChange(
+  db: AppDb,
+  me: string,
+  id: string,
+  patch: { doseMg?: number; effectiveFrom?: number },
+  now: number,
+): void {
+  getOwnDoseChange(db, me, id);
+  updateOwn(db, 'dose_changes', id, patch, now);
+}
+
+/** Removes one of my dose changes. The earliest one stays: a medication always has a dose. */
+export function deleteDoseChange(db: AppDb, me: string, id: string, now: number): void {
+  db.transaction((tx) => {
+    const row = getOwnDoseChange(tx, me, id);
+    const history = listDoseChanges(tx, row.medicationId);
+    // listDoseChanges is newest first, so the last item is the earliest.
+    if (history[history.length - 1]?.id === id)
+      throw new Error('the earliest dose change cannot be deleted');
+    softDeleteOwn(tx, 'dose_changes', id, now);
+  });
+}
+
+/** Typed dose in mg (decimal comma allowed) -> mg, or null when not a valid dose. */
+export function validateDoseInput(text: string): number | null {
+  const value = parseDecimal(text);
+  if (value === null) return null;
+  return doseChangeFields.doseMg.safeParse(value).success ? value : null;
 }

@@ -1,24 +1,26 @@
 import { useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
-import { Button, Dialog, Portal, Text } from 'react-native-paper';
-import { useRouter } from 'expo-router';
+import { Button, Dialog, List, Portal, Text } from 'react-native-paper';
+import * as Application from 'expo-application';
+import { Redirect, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { useSession } from '../../src/auth/session';
-import { pendingCount, rejectedCount } from '../../src/db/repo';
-import { useAppTheme } from '../../src/theme/theme';
-import { SyncStatusChip } from '../../src/ui/SyncStatusChip';
+import { useSession } from '../../auth/session';
+import { pendingCount, rejectedCount } from '../../db/repo';
+import { useAppTheme } from '../../theme/theme';
+import { SyncStatusChip } from '../../ui/SyncStatusChip';
 
-// Placeholder "Ty" tab: sync chip and sign-out. The You task builds the real tab.
-function YouScreen() {
+export function AccountScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const theme = useAppTheme();
-  const { db, engine, appTooOld, signOut } = useSession();
+  const { account, db, engine, appTooOld, signOut } = useSession();
   const [refreshing, setRefreshing] = useState(false);
   const [dialog, setDialog] = useState(false);
   const [unsynced, setUnsynced] = useState({ pending: 0, rejected: 0 });
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+
+  if (!account) return <Redirect href="/onboarding/server" />;
 
   async function onRefresh() {
     if (!engine || appTooOld) return;
@@ -30,6 +32,7 @@ function YouScreen() {
     }
   }
 
+  // Signing out and changing the server are the same flow: the server step comes next either way.
   async function trySignOut(force: boolean) {
     setBusy(true);
     setFailed(false);
@@ -38,7 +41,10 @@ function YouScreen() {
       if (result === 'has_pending') {
         if (db) setUnsynced({ pending: pendingCount(db), rejected: rejectedCount(db) });
         setDialog(true);
-      } else setDialog(false);
+      } else {
+        setDialog(false);
+        router.replace('/onboarding/server');
+      }
     } catch {
       setDialog(false);
       setFailed(true);
@@ -62,21 +68,30 @@ function YouScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />
         }
       >
-        <View style={{ alignItems: 'flex-start' }}>
+        <Text variant="headlineSmall">{t('you.account.title')}</Text>
+        <List.Item title={t('you.account.server')} description={account.serverUrl} />
+        <List.Item title={t('you.account.name')} description={account.displayName} />
+        <View style={{ alignItems: 'flex-start', gap: 4 }}>
+          <Text variant="labelLarge">{t('you.account.sync')}</Text>
           <SyncStatusChip />
         </View>
-        <Text variant="headlineSmall">{t('you.title')}</Text>
         {failed ? (
           <Text variant="bodyMedium" style={{ color: theme.colors.error }}>
             {t('auth.signOutFailed')}
           </Text>
         ) : null}
-        <Button mode="outlined" onPress={() => router.push('/you/reminders')}>
-          {t('you.reminders.link')}
-        </Button>
         <Button mode="outlined" onPress={() => void trySignOut(false)} disabled={busy}>
           {t('auth.signOut')}
         </Button>
+        <Button mode="text" onPress={() => void trySignOut(false)} disabled={busy}>
+          {t('you.account.changeServer')}
+        </Button>
+        <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+          {t('you.account.version', { version: Application.nativeApplicationVersion ?? '?' })}
+        </Text>
+        <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+          {t('you.account.appId', { id: Application.applicationId ?? '?' })}
+        </Text>
       </ScrollView>
       <Portal>
         <Dialog visible={dialog} onDismiss={() => setDialog(false)}>
@@ -108,5 +123,3 @@ function YouScreen() {
     </>
   );
 }
-
-export default YouScreen;

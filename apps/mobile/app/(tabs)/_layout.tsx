@@ -9,7 +9,7 @@ const ICONS: Record<string, { on: string; off: string }> = {
   index: { on: 'home', off: 'home-outline' },
   timeline: { on: 'text-box', off: 'text-box-outline' },
   charts: { on: 'chart-line', off: 'chart-line-variant' },
-  you: { on: 'account', off: 'account-outline' },
+  'you/index': { on: 'account', off: 'account-outline' },
 };
 
 function TabsLayout() {
@@ -20,7 +20,7 @@ function TabsLayout() {
     index: t('nav.today'),
     timeline: t('nav.timeline'),
     charts: t('nav.charts'),
-    you: t('nav.you'),
+    'you/index': t('nav.you'),
   };
   return (
     <ViewingPersonProvider>
@@ -56,7 +56,7 @@ function TabsLayout() {
         <Tabs.Screen name="index" options={{ title: titles.index }} />
         <Tabs.Screen name="timeline" options={{ title: titles.timeline }} />
         <Tabs.Screen name="charts" options={{ title: titles.charts }} />
-        <Tabs.Screen name="you" options={{ title: titles.you }} />
+        <Tabs.Screen name="you/index" options={{ title: titles['you/index'] }} />
       </Tabs>
     </ViewingPersonProvider>
   );

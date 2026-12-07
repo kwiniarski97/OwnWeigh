@@ -8,6 +8,8 @@ import {
   addCustomType,
   archiveType,
   listActiveTypes,
+  listOwnTypes,
+  restoreType,
   saveMeasurements,
   validateCmInput,
 } from '../src/features/measurements/types-repo';
@@ -119,5 +121,30 @@ describe('types-repo', () => {
   it('validateCmInput uses decimal comma and shared limits', () => {
     expect(validateCmInput('90,5')).toBe(90.5);
     for (const s of ['', 'abc', '0', '-1', '300,1']) expect(validateCmInput(s)).toBeNull();
+  });
+});
+
+describe('restoreType and listOwnTypes', () => {
+  it('restores an archived type of mine', () => {
+    const db = makeTestDb();
+    seedBuiltins(db, me);
+    const id = addCustomType(db, me, 'Łydka', 5);
+    archiveType(db, me, id, 6);
+    expect(listActiveTypes(db, me)).toHaveLength(6);
+    expect(listOwnTypes(db, me)).toHaveLength(7);
+    restoreType(db, me, id, 7);
+    expect(listActiveTypes(db, me)).toHaveLength(7);
+    const row = db.select().from(measurementTypes).where(eq(measurementTypes.id, id)).get()!;
+    expect(row).toMatchObject({ archived: false, updatedAt: 7, dirty: 1 });
+  });
+
+  it('refuses another owner and unknown ids', () => {
+    const db = makeTestDb();
+    seedBuiltins(db, other);
+    const theirs = listOwnTypes(db, other)[0];
+    archiveType(db, other, theirs.id, 2);
+    expect(listOwnTypes(db, me)).toHaveLength(0);
+    expect(() => restoreType(db, me, theirs.id, 3)).toThrow();
+    expect(() => restoreType(db, me, newId(), 3)).toThrow();
   });
 });

@@ -151,3 +151,19 @@ export function updateMeasurementGroup(
     }
   });
 }
+
+/** All my live types, archived ones included, in display order (for the manage screen). */
+export function listOwnTypes(db: AppDb, me: string) {
+  return db
+    .select()
+    .from(measurementTypes)
+    .where(and(eq(measurementTypes.ownerId, me), isNull(measurementTypes.deletedAt)))
+    .orderBy(asc(measurementTypes.sortOrder))
+    .all();
+}
+
+/** Shows one of my archived types in the log sheet again. */
+export function restoreType(db: AppDb, me: string, id: string, now: number): void {
+  if (getOwnType(db, me, id) === null) throw new Error('measurement type not found');
+  updateOwn(db, 'measurement_types', id, { archived: false }, now);
+}

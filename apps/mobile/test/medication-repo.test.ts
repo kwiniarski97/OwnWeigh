@@ -5,6 +5,11 @@ import { applyIncoming, listDirty } from '../src/db/repo';
 import { doseChanges, medications } from '../src/db/schema';
 import {
   changeDose,
+  deleteDoseChange,
+  listDoseChanges,
+  setMedicationActive,
+  updateDoseChange,
+  validateDoseInput,
   createMedication,
   updateMedication,
   validateMedicationForm,
@@ -118,5 +123,92 @@ describe('rows owned by someone else', () => {
   it('refuse unknown ids', () => {
     const db = makeTestDb();
     expect(() => changeDose(db, me, newId(), 0.5, startMs, 2000)).toThrow();
+  });
+});
+
+describe('dose history management', () => {
+  const day = 86_400_000;
+  function seed() {
+    const db = makeTestDb();
+    const medId = createMedication(db, me, input, 1000);
+    const first = db.select().from(doseChanges).all()[0];
+    const secondId = changeDose(db, me, medId, 0.5, startMs + 7 * day, 2000);
+    return { db, medId, first, secondId };
+  }
+
+  it('listDoseChanges returns live changes newest first', () => {
+    const { db, medId, first, secondId } = seed();
+    expect(listDoseChanges(db, medId).map((d) => d.id)).toEqual([secondId, first.id]);
+  });
+
+  it('updateDoseChange edits dose and date and marks the row dirty', () => {
+    const { db, secondId } = seed();
+    updateDoseChange(db, me, secondId, { doseMg: 0.75, effectiveFrom: startMs + 3 * day }, 3000);
+    const row = db
+      .select()
+      .from(doseChanges)
+      .all()
+      .find((d) => d.id === secondId)!;
+    expect(row).toMatchObject({
+      doseMg: 0.75,
+      effectiveFrom: startMs + 3 * day,
+      updatedAt: 3000,
+      dirty: 1,
+    });
+  });
+
+  it('updateDoseChange refuses another owner and an invalid dose', () => {
+    const { db, secondId } = seed();
+    expect(() => updateDoseChange(db, newId(), secondId, { doseMg: 1 }, 3000)).toThrow();
+    expect(() => updateDoseChange(db, me, secondId, { doseMg: -1 }, 3000)).toThrow();
+  });
+
+  it('deleteDoseChange soft-deletes a later change', () => {
+    const { db, medId, first, secondId } = seed();
+    deleteDoseChange(db, me, secondId, 3000);
+    expect(listDoseChanges(db, medId).map((d) => d.id)).toEqual([first.id]);
+    const row = db
+      .select()
+      .from(doseChanges)
+      .all()
+      .find((d) => d.id === secondId)!;
+    expect(row.deletedAt).toBe(3000);
+  });
+
+  it('deleteDoseChange refuses the earliest change and another owner', () => {
+    const { db, first, secondId } = seed();
+    expect(() => deleteDoseChange(db, me, first.id, 3000)).toThrow();
+    expect(() => deleteDoseChange(db, newId(), secondId, 3000)).toThrow();
+  });
+
+  it('after deleting later changes the remaining one is the earliest and stays', () => {
+    const { db, first, secondId } = seed();
+    deleteDoseChange(db, me, secondId, 3000);
+    expect(() => deleteDoseChange(db, me, first.id, 4000)).toThrow();
+  });
+});
+
+describe('setMedicationActive', () => {
+  it('marks inactive and active again', () => {
+    const db = makeTestDb();
+    const id = createMedication(db, me, input, 1000);
+    setMedicationActive(db, me, id, false, 2000);
+    expect(db.select().from(medications).all()[0]).toMatchObject({ active: false, dirty: 1 });
+    setMedicationActive(db, me, id, true, 3000);
+    expect(db.select().from(medications).all()[0]).toMatchObject({ active: true, updatedAt: 3000 });
+  });
+
+  it('refuses another owner', () => {
+    const db = makeTestDb();
+    const id = createMedication(db, me, input, 1000);
+    expect(() => setMedicationActive(db, newId(), id, false, 2000)).toThrow();
+  });
+});
+
+describe('validateDoseInput', () => {
+  it('accepts a decimal comma and rejects zero and text', () => {
+    expect(validateDoseInput('0,5')).toBe(0.5);
+    expect(validateDoseInput('0')).toBeNull();
+    expect(validateDoseInput('abc')).toBeNull();
   });
 });

@@ -54,6 +54,27 @@ describe('saveProfile', () => {
     expect(hasOwnProfile(db, me)).toBe(true);
   });
 
+  it('editing every field updates the profile only and leaves the start weight entry alone', () => {
+    const db = makeTestDb();
+    saveProfile(db, me, input, 1000);
+    saveProfile(
+      db,
+      me,
+      { heightCm: 180, startWeightKg: 95, startDate: '2026-12-01', goalWeightKg: 75 },
+      2000,
+    );
+    expect(db.select().from(profile).all()[0]).toMatchObject({
+      heightCm: 180,
+      startWeightKg: 95,
+      startDate: '2026-12-01',
+      goalWeightKg: 75,
+      dirty: 1,
+    });
+    const weights = db.select().from(weightEntries).all();
+    expect(weights).toHaveLength(1);
+    expect(weights[0]).toMatchObject({ weightKg: 92.4, updatedAt: 1000 });
+  });
+
   it('marks everything dirty for sync', () => {
     const db = makeTestDb();
     saveProfile(db, me, input, 1000);
