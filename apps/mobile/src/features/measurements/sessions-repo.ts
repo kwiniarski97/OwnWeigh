@@ -14,6 +14,8 @@ export type SessionEdit = {
   measuredAt: number;
   addPhotos: NewPhoto[];
   removePhotoIds: string[];
+  /** New pose by attached photo id; photos not mentioned keep theirs. */
+  poses?: Record<string, PhotoPose | null>;
 };
 
 function insertPhotos(
@@ -120,8 +122,12 @@ export function updateMeasurementSession(
       if (removing.has(p.id)) {
         softDeleteOwn(tx, 'photos', p.id, now);
         removedPhotoIds.push(p.id);
-      } else if (edit.measuredAt !== session.measuredAt) {
-        updateOwn(tx, 'photos', p.id, { takenAt: edit.measuredAt }, now);
+      } else {
+        const pose = edit.poses?.[p.id];
+        const patch: { pose?: PhotoPose | null; takenAt?: number } = {};
+        if (pose !== undefined && pose !== p.pose) patch.pose = pose;
+        if (edit.measuredAt !== session.measuredAt) patch.takenAt = edit.measuredAt;
+        if (Object.keys(patch).length > 0) updateOwn(tx, 'photos', p.id, patch, now);
       }
     }
     if (edit.measuredAt !== session.measuredAt)

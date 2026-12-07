@@ -797,25 +797,25 @@ git add apps/mobile && git commit -m "feat(mobile): standalone photo sheet and T
   - New photos stay in staging until save. On save, `commitStagedPhotos`, then the session call, in one synchronous block, then `fs.remove('own', id)` for each `removedPhotoIds`. Cancel discards staged photos.
   - In edit mode, existing photos come from `getOwnSession`. Removing one adds it to `removePhotoIds`; it is deleted only on save.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 - `new session saves values and attached photos together`
 - `editing removes a photo only on save`
 - `cancel discards staged photos and writes nothing`
 
-- [ ] **Step 2: Run them and confirm they fail**
+- [x] **Step 2: Run them and confirm they fail**
 
 Run: `cd apps/mobile && pnpm jest MeasurementsSheet`
 Expected: FAIL
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
-- [ ] **Step 4: Run the tests and confirm they pass**
+- [x] **Step 4: Run the tests and confirm they pass**
 
 Run: the same command as Step 2
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/mobile && git commit -m "feat(mobile): attach photos to measurement sessions"

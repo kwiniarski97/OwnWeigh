@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
 import { HelperText } from 'react-native-paper';
 import { useRouter } from 'expo-router';
@@ -9,14 +9,9 @@ import { DateField, TimeField, toLocalDate } from '../../ui/PickerField';
 import { toEpoch, toTime } from '../log/datetime';
 import { LogSheetFrame } from '../log/LogSheetFrame';
 import type { PhotoFs } from './photo-files';
-import {
-  commitWithWrite,
-  discardStagedPhotos,
-  getOwnPhotoGroup,
-  savePhotos,
-  updatePhotoGroup,
-} from './photo-repo';
+import { commitWithWrite, getOwnPhotoGroup, savePhotos, updatePhotoGroup } from './photo-repo';
 import { PhotoPicker, type PickerPhoto } from './PhotoPicker';
+import { useStagedCaptures } from './use-staged-captures';
 
 /** Standalone photos: new (no editId) or editing the group of my photo `editId`. */
 export function PhotoSheet({ editId }: { editId?: string }) {
@@ -55,18 +50,13 @@ function PhotoForm({
   );
   const [saveFailed, setSaveFailed] = useState(false);
   const inFlight = useRef(false);
-  // Every capture of this form that is still in staging; whatever is left at unmount is discarded.
-  const staged = useRef(new Set<string>());
-  useEffect(() => {
-    const pending = staged.current;
-    return () => discardStagedPhotos(fs, [...pending]);
-  }, [fs]);
+  const staged = useStagedCaptures(fs);
 
   const missing = editId !== undefined && group === null;
   const saveDisabled = items.length === 0 || missing;
 
   function onChange(next: PickerPhoto[]) {
-    for (const p of next) if (!p.saved) staged.current.add(p.id);
+    staged.track(next);
     setItems(next);
   }
 
@@ -98,7 +88,7 @@ function PhotoForm({
           Date.now(),
         ).removedPhotoIds;
       });
-      for (const id of addedIds) staged.current.delete(id);
+      staged.committed(addedIds);
       for (const id of removed) fs.remove('own', id);
       AccessibilityInfo.announceForAccessibility(t('photos.sheet.saved'));
       router.back();

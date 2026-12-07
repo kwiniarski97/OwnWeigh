@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react';
-import { Button, HelperText, TextInput } from 'react-native-paper';
+import { Button, HelperText, Text, TextInput } from 'react-native-paper';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '../../auth/session';
 import type { AppDb } from '../../db/schema';
+import type { PhotoPose } from '@ow/shared';
 import { DateField, TimeField, toLocalDate } from '../../ui/PickerField';
 import {
   getOwnSession,
@@ -12,20 +13,36 @@ import {
 } from '../measurements/sessions-repo';
 import { addCustomType, validateCmInput } from '../measurements/types-repo';
 import { useActiveMeasurementTypes } from '../measurements/use-measurement-types';
+import type { PhotoFs } from '../photos/photo-files';
+import { commitWithWrite } from '../photos/photo-repo';
+import { PhotoPicker, type PickerPhoto } from '../photos/PhotoPicker';
+import { useStagedCaptures } from '../photos/use-staged-captures';
 import { toEpoch, toTime } from './datetime';
 import { LogSheetFrame } from './LogSheetFrame';
 
 export function MeasurementsSheet({ sessionId }: { sessionId?: string }) {
-  const { account, db } = useSession();
-  if (!account || !db) return null;
-  return <MeasurementsForm db={db} me={account.userId} sessionId={sessionId} />;
+  const { account, db, photoFs } = useSession();
+  if (!account || !db || !photoFs) return null;
+  return <MeasurementsForm db={db} fs={photoFs} me={account.userId} sessionId={sessionId} />;
 }
 
 function cmText(cm: number): string {
   return String(cm).replace('.', ',');
 }
 
-function MeasurementsForm({ db, me, sessionId }: { db: AppDb; me: string; sessionId?: string }) {
+const toNew = ({ id, pose, width, height }: PickerPhoto) => ({ id, pose, width, height });
+
+function MeasurementsForm({
+  db,
+  fs,
+  me,
+  sessionId,
+}: {
+  db: AppDb;
+  fs: PhotoFs;
+  me: string;
+  sessionId?: string;
+}) {
   const { t } = useTranslation();
   const router = useRouter();
   const { types } = useActiveMeasurementTypes(db, me);
@@ -39,6 +56,17 @@ function MeasurementsForm({ db, me, sessionId }: { db: AppDb; me: string; sessio
   const [texts, setTexts] = useState<Record<string, string>>(() =>
     Object.fromEntries((group?.entries ?? []).map((e) => [e.typeId, cmText(e.valueCm)])),
   );
+  // Saved photos come from the session; removing one deletes it only on save.
+  const [photoItems, setPhotoItems] = useState<PickerPhoto[]>(() =>
+    (group?.photos ?? []).map((p) => ({
+      id: p.id,
+      pose: p.pose as PhotoPose | null,
+      width: p.width,
+      height: p.height,
+      saved: { ownerId: p.ownerId, fileState: p.fileState },
+    })),
+  );
+  const staged = useStagedCaptures(fs);
   const [adding, setAdding] = useState(false);
   const [newName, setNewName] = useState('');
   const [saveFailed, setSaveFailed] = useState(false);
@@ -56,34 +84,50 @@ function MeasurementsForm({ db, me, sessionId }: { db: AppDb; me: string; sessio
     try {
       const unchanged = group !== null && toLocalDate(now0) === date && toTime(now0) === time;
       const measuredAt = unchanged ? group.session.measuredAt : toEpoch(date, time);
-      if (sessionId !== undefined) {
-        // Cleared fields of types that had a value become deletions.
-        const had = new Set(group?.entries.map((e) => e.typeId));
-        const values = types
-          .filter((x) => filled.includes(x) || had.has(x.id))
-          .map((x) => ({
-            typeId: x.id,
-            valueCm: filled.includes(x) ? (validateCmInput(texts[x.id] ?? '') as number) : null,
-          }));
-        // Photos come to this form with the photo picker (photos plan, Task 14).
-        updateMeasurementSession(
-          db,
-          me,
-          sessionId,
-          { values, measuredAt, addPhotos: [], removePhotoIds: [] },
-          Date.now(),
-        );
-      } else {
-        const values = filled.map((x) => ({
-          typeId: x.id,
-          valueCm: validateCmInput(texts[x.id] ?? '') as number,
-        }));
-        saveMeasurementSession(db, me, values, measuredAt, [], Date.now());
-      }
+      const added = photoItems.filter((p) => !p.saved);
+      const addedIds = added.map((p) => p.id);
+      const removed = commitWithWrite(fs, addedIds, () => write(measuredAt, added));
+      staged.committed(addedIds);
+      for (const id of removed) fs.remove('own', id);
       router.back();
     } catch {
       setSaveFailed(true);
       inFlight.current = false;
+    }
+  }
+
+  /** The DB write of a save; returns the ids of photos it removed. */
+  function write(measuredAt: number, added: PickerPhoto[]): string[] {
+    if (sessionId !== undefined) {
+      // Cleared fields of types that had a value become deletions.
+      const had = new Set(group?.entries.map((e) => e.typeId));
+      const values = types
+        .filter((x) => filled.includes(x) || had.has(x.id))
+        .map((x) => ({
+          typeId: x.id,
+          valueCm: filled.includes(x) ? (validateCmInput(texts[x.id] ?? '') as number) : null,
+        }));
+      const kept = new Set(photoItems.map((p) => p.id));
+      return updateMeasurementSession(
+        db,
+        me,
+        sessionId,
+        {
+          values,
+          measuredAt,
+          addPhotos: added.map(toNew),
+          removePhotoIds: (group?.photos ?? []).filter((p) => !kept.has(p.id)).map((p) => p.id),
+          poses: Object.fromEntries(photoItems.filter((p) => p.saved).map((p) => [p.id, p.pose])),
+        },
+        Date.now(),
+      ).removedPhotoIds;
+    } else {
+      const values = filled.map((x) => ({
+        typeId: x.id,
+        valueCm: validateCmInput(texts[x.id] ?? '') as number,
+      }));
+      saveMeasurementSession(db, me, values, measuredAt, added.map(toNew), Date.now());
+      return [];
     }
   }
 
@@ -148,6 +192,15 @@ function MeasurementsForm({ db, me, sessionId }: { db: AppDb; me: string; sessio
           {t('log.measurements.addCustom')}
         </Button>
       )}
+      <Text variant="titleMedium">{t('measurements.photos.title')}</Text>
+      <PhotoPicker
+        fs={fs}
+        value={photoItems}
+        onChange={(next) => {
+          staged.track(next);
+          setPhotoItems(next);
+        }}
+      />
       <DateField label={t('log.date')} value={date} onChange={setDate} />
       <TimeField label={t('log.time')} value={time} onChange={setTime} />
       <HelperText type="error" visible={saveFailed || missing}>

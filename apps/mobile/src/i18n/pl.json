@@ -576,6 +576,11 @@
     "me": "Ja",
     "switcher": "Czyje dane pokazać"
   },
+  "measurements": {
+    "photos": {
+      "title": "Zdjęcia"
+    }
+  },
   "photos": {
     "settings": {
       "blur": "Rozmywaj zdjęcia",

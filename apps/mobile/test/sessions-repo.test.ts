@@ -205,6 +205,29 @@ describe('sessions-repo', () => {
     expect(countSessionPhotos(db, me, id)).toBe(2);
   });
 
+  it('edit changes the pose of attached photos named in poses', () => {
+    const db = makeTestDb();
+    const a = addType(db, me, 'A');
+    const [p1, p2] = [newPhoto('front'), newPhoto(null)];
+    const id = saveMeasurementSession(db, me, [{ typeId: a, valueCm: 80 }], 100, [p1, p2], 5);
+    updateMeasurementSession(
+      db,
+      me,
+      id,
+      {
+        values: [],
+        measuredAt: 200,
+        addPhotos: [],
+        removePhotoIds: [],
+        poses: { [p1.id]: null, [p2.id]: 'back' },
+      },
+      9,
+    );
+    const byId = (pid: string) => photoRows(db, id).find((p) => p.id === pid);
+    expect(byId(p1.id)).toMatchObject({ pose: null, takenAt: 200, updatedAt: 9 });
+    expect(byId(p2.id)).toMatchObject({ pose: 'back', takenAt: 200 });
+  });
+
   it("clearing every value throws 'no values' and changes nothing", () => {
     const db = makeTestDb();
     const a = addType(db, me, 'A');
