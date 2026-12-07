@@ -33,12 +33,39 @@ const UNUSED_LIBRARY_PERMISSIONS = [
 
 export type Variant = 'development' | 'production';
 
-export function buildConfig(variant: Variant): ExpoConfig {
+const DEFAULT_VERSION = '0.1.0';
+
+// CI sets OW_VERSION (from the git tag, e.g. 1.2.3) and OW_VERSION_CODE (see .github/workflows/mobile.yml).
+// Android installs an update only if its versionCode is not lower, and Obtainium compares the release tag
+// with versionName, so both must follow the tag. Local builds keep the defaults.
+export function releaseVersion(env: Record<string, string | undefined> = process.env): {
+  version: string;
+  versionCode?: number;
+} {
+  const version = env.OW_VERSION || DEFAULT_VERSION;
+  if (!/^\d+\.\d+\.\d+$/.test(version)) {
+    throw new Error(`OW_VERSION must look like 1.2.3, got "${version}"`);
+  }
+  const raw = env.OW_VERSION_CODE;
+  if (!raw) return { version };
+  const versionCode = Number(raw);
+  // 2100000000 is the largest versionCode Google Play accepts; Android itself allows up to 2^31-1.
+  if (!/^\d+$/.test(raw) || versionCode < 1 || versionCode > 2_100_000_000) {
+    throw new Error(`OW_VERSION_CODE must be a positive integer, got "${raw}"`);
+  }
+  return { version, versionCode };
+}
+
+export function buildConfig(
+  variant: Variant,
+  env: Record<string, string | undefined> = process.env,
+): ExpoConfig {
   const dev = variant === 'development';
+  const { version, versionCode } = releaseVersion(env);
   return {
     name: dev ? `${APP_NAME} (dev)` : APP_NAME,
     slug: 'ownweigh',
-    version: '0.1.0',
+    version,
     orientation: 'portrait',
     scheme: dev ? 'ownweigh-dev' : 'ownweigh',
     userInterfaceStyle: 'automatic',
@@ -46,6 +73,7 @@ export function buildConfig(variant: Variant): ExpoConfig {
       // Health data must never leave the phone: no Auto Backup to Google Drive (see plugins/withNoBackup.js).
       allowBackup: false,
       package: dev ? `${APP_ID}.dev` : APP_ID,
+      ...(versionCode ? { versionCode } : {}),
       permissions: [
         'INTERNET',
         'POST_NOTIFICATIONS',

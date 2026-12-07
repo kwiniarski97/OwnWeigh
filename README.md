@@ -12,6 +12,8 @@ The server is a single Docker image (Node 24, SQLite in `/data`, runs as the non
 docker build -f apps/server/Dockerfile -t ownweigh-server .
 ```
 
+Or pull the image CI publishes to GitHub Container Registry (amd64 and arm64) and use `image: ghcr.io/<owner>/ownweigh-server:latest` (or a pinned `:1.2.3`) in the compose file. Pushes to `main` publish `:main`; a `v1.2.3` tag publishes `:1.2.3`, `:1.2` and `:latest` (see [`.github/workflows/server-image.yml`](.github/workflows/server-image.yml)). If the package is private, log in once on the server with a GitHub token that has `read:packages`: `docker login ghcr.io -u <user>`.
+
 Then copy [`.env.example`](.env.example) to `.env` (`cp .env.example .env`) and fill it in, adapt [`docker-compose.example.yml`](docker-compose.example.yml) (it loads `.env` via `env_file`) and run it behind an HTTPS reverse proxy.
 
 ### Configuration
@@ -20,10 +22,10 @@ Then copy [`.env.example`](.env.example) to `.env` (`cp .env.example .env`) and 
 | --------------------- | -------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `OIDC_ISSUER`         | yes      |          | Issuer URL of your OIDC provider (discovery is `<issuer>/.well-known/openid-configuration`).                                                                                                                             |
 | `OIDC_CLIENT_ID`      | yes      |          | Client ID of the public client the app uses.                                                                                                                                                                             |
-| `OIDC_AUDIENCE`       | no       |          | If set, the access token's `aud` must contain it. (Without it, `azp` or `aud` must match `OIDC_CLIENT_ID`.)                                                                                                             |
+| `OIDC_AUDIENCE`       | no       |          | If set, the access token's `aud` must contain it. (Without it, `azp` or `aud` must match `OIDC_CLIENT_ID`.)                                                                                                              |
 | `OIDC_REQUIRED_GROUP` | no       |          | If set, only users whose groups claim contains this value may use the server.                                                                                                                                            |
 | `OIDC_GROUPS_CLAIM`   | no       | `groups` | Name of the claim that lists the user's groups.                                                                                                                                                                          |
-| `PUBLIC_URL`          | yes      |          | The public HTTPS URL users enter in the app. Also listed as the server in the Swagger document at `/api/docs`.                                                                                                          |
+| `PUBLIC_URL`          | yes      |          | The public HTTPS URL users enter in the app. Also listed as the server in the Swagger document at `/api/docs`.                                                                                                           |
 | `PORT`                | no       | `3000`   | Port the server listens on.                                                                                                                                                                                              |
 | `LOG_LEVEL`           | no       | `log`    | `error`, `warn`, `log` or `debug`. Logs never contain tokens or health data.                                                                                                                                             |
 | `DATA_DIR`            | no       | `/data`  | Where the SQLite database lives (the image declares `/data` as a volume).                                                                                                                                                |
@@ -141,6 +143,14 @@ adb install -r apps/mobile/android/app/build/outputs/apk/release/app-release.apk
 `build:apk` regenerates the gitignored `apps/mobile/android` from scratch (`expo prebuild --clean`) in the production variant. The audit prints `AUDIT OK` for the release APK. It fails if any class of Firebase, Sentry, expo-updates or the Google ads SDK is defined in a dex file (judged with `dexdump`, so dangling references do not count), if the string `clients3.google.com` appears, if cleartext traffic is not explicitly off or a network security config is set, if the APK requests a permission outside the allow-list, if it is signed with the debug certificate, or if the embedded app config is not the production variant. Unparseable tool output fails the audit rather than passing it.
 
 The production build refuses `http://` server URLs, so point it at an HTTPS server (your real one, or a dev server behind Caddy with internal TLS).
+
+### Releases from CI (Obtainium)
+
+[`.github/workflows/mobile-apk.yml`](.github/workflows/mobile-apk.yml) does the same build, audit and signing on GitHub. Push a tag (`git tag v1.2.3 && git push origin v1.2.3`) and it attaches `ownweigh-1.2.3.apk` (and its SHA-256) to a GitHub Release. The tag sets `versionName` 1.2.3 and `versionCode` 1002003 (`major*1000000 + minor*1000 + patch`), so every newer tag installs as an update; keep minor and patch below 1000. A manual run of the workflow builds a test APK as a workflow artifact, with no release.
+
+It needs four repository secrets, from the same keystore as local builds (an APK signed with another key cannot update the installed app): `OW_KEYSTORE_BASE64` (`base64 -w0 ~/ownweigh-release.keystore`), `OW_KEYSTORE_PASSWORD`, `OW_KEY_ALIAS` and `OW_KEY_PASSWORD`.
+
+In Obtainium, add the repository URL as a GitHub source. For a private repository, give Obtainium a GitHub token with read access to its contents.
 
 ### What is stripped from the release APK
 

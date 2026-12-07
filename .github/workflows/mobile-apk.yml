@@ -1,0 +1,128 @@
+# Builds the signed production APK, runs the privacy audit, and attaches the APK to a GitHub Release,
+# which is where Obtainium looks for updates (add the repository URL in Obtainium as a GitHub source).
+#
+#   git tag v1.2.3 && git push origin v1.2.3   -> release "v1.2.3" with ownweigh-1.2.3.apk
+#   manual run (workflow_dispatch)              -> APK as a workflow artifact only, no release
+#
+# The version comes from the tag: versionName 1.2.3, versionCode 1002003 (major*1000000 + minor*1000 + patch),
+# so every newer tag installs as an update. Keep minor and patch below 1000.
+#
+# Repository secrets (Settings > Secrets and variables > Actions), the same keystore as local builds:
+#   OW_KEYSTORE_BASE64     base64 -w0 ~/ownweigh-release.keystore
+#   OW_KEYSTORE_PASSWORD
+#   OW_KEY_ALIAS
+#   OW_KEY_PASSWORD
+name: Mobile APK
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+concurrency:
+  group: mobile-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      EXPO_NO_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Version from tag
+        id: version
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            v="${GITHUB_REF_NAME#v}"
+            if ! [[ "$v" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+              echo "::error::Tag $GITHUB_REF_NAME is not vMAJOR.MINOR.PATCH"; exit 1
+            fi
+            major="${BASH_REMATCH[1]}" minor="${BASH_REMATCH[2]}" patch="${BASH_REMATCH[3]}"
+            if [ "$minor" -ge 1000 ] || [ "$patch" -ge 1000 ]; then
+              echo "::error::minor and patch must be below 1000 for the versionCode scheme"; exit 1
+            fi
+            echo "name=$v" >> "$GITHUB_OUTPUT"
+            echo "code=$((10#$major * 1000000 + 10#$minor * 1000 + 10#$patch))" >> "$GITHUB_OUTPUT"
+            echo "file=ownweigh-$v.apk" >> "$GITHUB_OUTPUT"
+          else
+            # Manual test build: app.config.ts defaults, never released.
+            echo "file=ownweigh-${GITHUB_SHA::7}.apk" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Cache Gradle
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Restore keystore
+        env:
+          OW_KEYSTORE_BASE64: ${{ secrets.OW_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$OW_KEYSTORE_BASE64" ]; then
+            echo "::error::Secret OW_KEYSTORE_BASE64 is not set (see the header of this workflow)"; exit 1
+          fi
+          umask 077
+          printf '%s' "$OW_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+
+      - name: Build release APK
+        env:
+          OW_VERSION: ${{ steps.version.outputs.name }}
+          OW_VERSION_CODE: ${{ steps.version.outputs.code }}
+          OW_KEYSTORE_PATH: ${{ runner.temp }}/release.keystore
+          OW_KEYSTORE_PASSWORD: ${{ secrets.OW_KEYSTORE_PASSWORD }}
+          OW_KEY_ALIAS: ${{ secrets.OW_KEY_ALIAS }}
+          OW_KEY_PASSWORD: ${{ secrets.OW_KEY_PASSWORD }}
+        run: pnpm --filter mobile build:apk
+
+      - name: Remove keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.keystore"
+
+      - name: Privacy audit
+        run: apps/mobile/scripts/audit-apk.sh apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+
+      - name: Name the APK
+        env:
+          APK: ${{ steps.version.outputs.file }}
+        run: |
+          mkdir -p dist
+          cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk "dist/$APK"
+          (cd dist && sha256sum "$APK" > "$APK.sha256")
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.version.outputs.file }}
+          path: dist/*
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --title "OwnWeigh $GITHUB_REF_NAME" \
+            --generate-notes \
+            --verify-tag

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildConfig } from '../app.config';
+import { buildConfig, releaseVersion } from '../app.config';
 
 function buildProps(variant: 'development' | 'production') {
   const config = buildConfig(variant);
@@ -99,5 +99,21 @@ describe('app config', () => {
       'me.everything.badger.permission.BADGE_COUNT_WRITE',
     ];
     expect(blocked).toEqual(expect.arrayContaining(expected));
+  });
+
+  it('version: defaults locally, follows OW_VERSION and OW_VERSION_CODE in CI', () => {
+    expect(releaseVersion({})).toEqual({ version: '0.1.0' });
+    const config = buildConfig('production', { OW_VERSION: '1.2.3', OW_VERSION_CODE: '1002003' });
+    expect(config.version).toBe('1.2.3');
+    expect(config.android?.versionCode).toBe(1002003);
+    expect(buildConfig('production', {}).android).not.toHaveProperty('versionCode');
+  });
+
+  it('version: rejects malformed values instead of building a wrong release', () => {
+    expect(() => releaseVersion({ OW_VERSION: 'v1.2.3' })).toThrow(/OW_VERSION/);
+    expect(() => releaseVersion({ OW_VERSION: '1.2' })).toThrow(/OW_VERSION/);
+    expect(() => releaseVersion({ OW_VERSION_CODE: '0' })).toThrow(/OW_VERSION_CODE/);
+    expect(() => releaseVersion({ OW_VERSION_CODE: '12abc' })).toThrow(/OW_VERSION_CODE/);
+    expect(() => releaseVersion({ OW_VERSION_CODE: '2100000001' })).toThrow(/OW_VERSION_CODE/);
   });
 });
