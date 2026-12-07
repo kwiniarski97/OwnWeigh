@@ -245,3 +245,13 @@ If `./data` is ever root-owned again: `docker run --rm -v ./data:/data:Z node:24
   - The button works only after typing "USUŃ" (spaces and letter case ignored).
   - The server is asked first; the phone is wiped only after it confirms. Offline, nothing is deleted and the screen says so.
 - **2026-12-07:** Phase 5 (Tasks 22–36) is done, ahead of the whole-branch review.
+- **2026-12-07:** Phase 5 review fixes. Owner's decisions:
+  - Shot window for short schedules: a shot counts as early up to min(48 h, half the interval) before its slot. Weekly schedules keep 48 h; every 3 days gets 36 h, every 2 days 24 h, daily 12 h. Before this, daily and every-2-days schedules gave shots to the wrong slot and never showed "overdue".
+  - Reminder notifications are hidden on the lock screen (Android channel `reminders-v2`, visibility PRIVATE; the old `reminders` channel is deleted).
+  - Claude's calls in the same fix wave:
+    - Delete account pauses sync and waits for any sync in flight before asking the server, so a racing sync can't re-create the account. Offline or on error, sync resumes.
+    - Sign-out (and delete account) also removes the export files from the cache, cancels scheduled reminders and clears delivered notifications. A start with no account does the same, and tapping an old notification does nothing.
+    - Two dose changes on the same day: the later-created one wins everywhere (Today, prefill, reminders, charts, dose history).
+    - Charts got the person switcher.
+    - A second device that runs the profile step before its first pull keeps your archived measurement types.
+- **2026-12-07:** Phase 5 (Tasks 22–36) is reviewed and fixed. Next is Phase 6 (Task 37).
