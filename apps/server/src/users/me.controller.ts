@@ -17,7 +17,7 @@ export class MeController {
 
   @Delete()
   @HttpCode(204)
-  deleteAccount(@CurrentUser() user: User): void {
-    this.users.deleteAccount(user.id);
+  async deleteAccount(@CurrentUser() user: User): Promise<void> {
+    await this.users.deleteAccount(user.id);
   }
 }

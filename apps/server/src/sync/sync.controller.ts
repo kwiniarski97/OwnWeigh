@@ -17,7 +17,7 @@ export class SyncController {
 
   @Post('push')
   @HttpCode(200)
-  push(@CurrentUser() user: User, @Body() body: unknown): PushResponse {
+  push(@CurrentUser() user: User, @Body() body: unknown): Promise<PushResponse> {
     const { records } = pushRequestSchema.parse(body);
     return this.pushService.push(user, records);
   }

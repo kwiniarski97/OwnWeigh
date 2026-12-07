@@ -229,7 +229,7 @@ git add apps/server && git commit -m "feat(server): photo upload and download en
   - `UsersService.deleteAccount` calls `photoStore.removeOwner(userId)` after its transaction.
   - `PhotosService.onApplicationBootstrap()` runs `photoStore.sweep(...)`. A file is kept only if its owner row exists and a live `photos` record with that id and owner exists. It also deletes leftover `*.tmp-*` files.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 - `photo tombstone accepted by push deletes the file` → upload, push the tombstone, file gone, GET 404
 - `upload after tombstone is 404 and stores nothing` (Review Focus 1) → push the record, push the tombstone, PUT → 404, the owner directory holds no `<id>.jpg`
@@ -238,19 +238,19 @@ git add apps/server && git commit -m "feat(server): photo upload and download en
 - `startup sweep removes orphans and temp files` → create a test app with a fixed `dataDir`, upload one photo, close. Write `photos/<a.id>/<newId()>.jpg`, `photos/<unknownUserId>/x.jpg` and `photos/<a.id>/y.jpg.tmp-1`. Reopen with the same `dataDir`: only the uploaded photo remains.
 - In `logging.e2e.test.ts`: `photo upload logs no image bytes` → upload a JPEG whose middle bytes spell a marker string (e.g. `Buffer.from('SECRETPIXELS')`), even with `LOG_LEVEL: 'debug'`, and assert the captured logs never contain `SECRETPIXELS`. Reuse that file's log capture.
 
-- [ ] **Step 2: Run them and confirm they fail**
+- [x] **Step 2: Run them and confirm they fail**
 
 Run: `pnpm --filter server test -- photo-deletes logging`
 Expected: FAIL (files remain)
 
-- [ ] **Step 3: Implement the behaviour above**
+- [x] **Step 3: Implement the behaviour above**
 
-- [ ] **Step 4: Run the tests and confirm they pass**
+- [x] **Step 4: Run the tests and confirm they pass**
 
 Run: `pnpm --filter server test`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add apps/server && git commit -m "feat(server): delete photo files with tombstones, accounts and orphans"

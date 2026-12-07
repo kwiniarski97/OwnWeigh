@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import type { OnModuleInit } from '@nestjs/common';
@@ -54,5 +54,27 @@ export class PhotoStore implements OnModuleInit {
 
   async removeOwner(ownerId: string): Promise<void> {
     await rm(join(this.root, ownerId), { recursive: true, force: true });
+  }
+
+  /**
+   * Keeps only `<ownerId>/<id>.jpg` files whose owner exists and whose record is live.
+   * Everything else under the root (temp files, strays, unknown owners) is removed.
+   */
+  async sweep(
+    isLive: (ownerId: string, id: string) => boolean,
+    ownerExists: (ownerId: string) => boolean,
+  ): Promise<void> {
+    for (const owner of await readdir(this.root, { withFileTypes: true })) {
+      const ownerPath = join(this.root, owner.name);
+      if (!owner.isDirectory() || !ownerExists(owner.name)) {
+        await rm(ownerPath, { recursive: true, force: true });
+        continue;
+      }
+      for (const f of await readdir(ownerPath, { withFileTypes: true })) {
+        const m = /^(.+)\.jpg$/.exec(f.name);
+        if (f.isFile() && m && isLive(owner.name, m[1] as string)) continue;
+        await rm(join(ownerPath, f.name), { recursive: true, force: true });
+      }
+    }
   }
 }

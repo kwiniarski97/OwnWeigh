@@ -1,9 +1,9 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import { and, eq, isNull } from 'drizzle-orm';
 import { AppException } from '../common/errors';
 import type { AppDb } from '../db/database';
 import { DB } from '../db/db.module';
-import { records, shareCategories, shares } from '../db/schema';
+import { records, shareCategories, shares, users } from '../db/schema';
 import type { User } from '../users/users.service';
 import { PhotoStore } from './photo-store';
 
@@ -22,11 +22,40 @@ export function isJpeg(bytes: Buffer): boolean {
 const notFound = () => new AppException('PHOTO_NOT_FOUND', 404);
 
 @Injectable()
-export class PhotosService {
+export class PhotosService implements OnApplicationBootstrap {
+  private readonly logger = new Logger('PhotosService');
+
   constructor(
     @Inject(DB) private readonly db: AppDb,
     private readonly store: PhotoStore,
   ) {}
+
+  /** Startup sweep: drops files of unknown owners, missing or deleted records, and leftover temp files. */
+  async onApplicationBootstrap(): Promise<void> {
+    const ownerIds = new Set(
+      this.db
+        .select({ id: users.id })
+        .from(users)
+        .all()
+        .map((u) => u.id),
+    );
+    const live = new Set(
+      this.db
+        .select({ id: records.id, ownerId: records.ownerId })
+        .from(records)
+        .where(and(eq(records.entity, 'photos'), isNull(records.deletedAt)))
+        .all()
+        .map((r) => `${r.ownerId}/${r.id}`),
+    );
+    try {
+      await this.store.sweep(
+        (ownerId, id) => live.has(`${ownerId}/${id}`),
+        (ownerId) => ownerIds.has(ownerId),
+      );
+    } catch (e) {
+      this.logger.warn(`photo sweep failed: ${(e as Error).name}`);
+    }
+  }
 
   /** The live `photos` record with this id, or undefined. */
   private live(id: string) {

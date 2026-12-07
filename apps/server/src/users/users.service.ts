@@ -6,6 +6,7 @@ import type { VerifiedClaims } from '../auth/token-verifier';
 import type { AppDb } from '../db/database';
 import { DB } from '../db/db.module';
 import { records, shares, users } from '../db/schema';
+import { PhotoStore } from '../photos/photo-store';
 
 export type User = typeof users.$inferSelect;
 
@@ -14,6 +15,7 @@ export class UsersService {
   constructor(
     @Inject(DB) private readonly db: AppDb,
     @Inject(USERINFO) private readonly userinfo: UserinfoFetcher,
+    private readonly photos: PhotoStore,
   ) {}
 
   private find(iss: string, sub: string): User | undefined {
@@ -74,12 +76,16 @@ export class UsersService {
       .all();
   }
 
-  /** Hard-deletes the user, their records and every share in either direction (categories cascade). */
-  deleteAccount(userId: string): void {
+  /**
+   * Hard-deletes the user, their records and every share in either direction (categories cascade),
+   * then their photo folder. A failed folder removal is left for the startup sweep.
+   */
+  async deleteAccount(userId: string): Promise<void> {
     this.db.transaction((tx) => {
       tx.delete(records).where(eq(records.ownerId, userId)).run();
       tx.delete(shares).where(or(eq(shares.ownerId, userId), eq(shares.recipientId, userId))).run();
       tx.delete(users).where(eq(users.id, userId)).run();
     });
+    await this.photos.removeOwner(userId);
   }
 }
