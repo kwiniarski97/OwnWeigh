@@ -4,6 +4,9 @@ import type { ApiClient } from '../../api/client';
 import { ApiError, OfflineError } from '../../api/errors';
 import { TABLES, type AppDb } from '../../db/schema';
 
+/** What a new share offers preselected: only weight (photos and the rest are opt-in). */
+export const DEFAULT_SHARE_CATEGORIES: Category[] = ['weight'];
+
 export type ShareResult =
   { ok: true; share: ShareDto } | { ok: false; code: ErrorCode | 'offline' };
 

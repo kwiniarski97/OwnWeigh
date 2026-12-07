@@ -889,24 +889,24 @@ git add apps/mobile && git commit -m "feat(mobile): photos on the Timeline with 
 - `CategoryChecks` lists all five `CATEGORIES`. The label key is `sharing.category.photos` "Zdjęcia", with the hint `sharing.category.photosHint` "Także zdjęcia dołączone do pomiarów". Follow the existing key pattern in `CategoryChecks`.
 - `AddShareDialog` keeps its default `['weight']`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 - `new share defaults to weight only; photos is not preselected`
 - `every category has a Polish label` (iterate `CATEGORIES` against `pl.json`)
 
-- [ ] **Step 2: Run them and confirm they fail**
+- [x] **Step 2: Run them and confirm they fail**
 
 Run: `cd apps/mobile && pnpm vitest run test/sharing-flow.test.ts test/i18n.test.ts`
 Expected: FAIL on the missing label
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
-- [ ] **Step 4: Run the tests and confirm they pass**
+- [x] **Step 4: Run the tests and confirm they pass**
 
 Run: the same command as Step 2
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git commit -am "feat(mobile): photos sharing category"

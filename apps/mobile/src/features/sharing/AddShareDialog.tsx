@@ -4,7 +4,7 @@ import type { Category, ShareDto } from '@ow/shared';
 import { useTranslation } from 'react-i18next';
 import type { ApiClient } from '../../api/client';
 import { CategoryChecks } from './CategoryChecks';
-import { addShareFlow } from './share-flow';
+import { addShareFlow, DEFAULT_SHARE_CATEGORIES } from './share-flow';
 
 type Props = {
   visible: boolean;
@@ -17,14 +17,14 @@ type Props = {
 export function AddShareDialog({ visible, api, disabled, onDismiss, onAdded }: Props) {
   const { t } = useTranslation();
   const [email, setEmail] = useState('');
-  const [categories, setCategories] = useState<Category[]>(['weight']);
+  const [categories, setCategories] = useState<Category[]>(() => [...DEFAULT_SHARE_CATEGORIES]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const valid = email.includes('@') && categories.length > 0;
 
   function close() {
     setEmail('');
-    setCategories(['weight']);
+    setCategories([...DEFAULT_SHARE_CATEGORIES]);
     setError(null);
     onDismiss();
   }
@@ -37,7 +37,7 @@ export function AddShareDialog({ visible, api, disabled, onDismiss, onAdded }: P
       const r = await addShareFlow(api, email, categories);
       if (r.ok) {
         setEmail('');
-        setCategories(['weight']);
+        setCategories([...DEFAULT_SHARE_CATEGORIES]);
         onAdded(r.share);
       } else {
         setError(r.code === 'offline' ? t('sharing.needsConnection') : t(`errors.${r.code}`));

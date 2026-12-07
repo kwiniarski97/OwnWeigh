@@ -1,11 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
-import { newId, type ShareDto } from '@ow/shared';
+import { CATEGORIES, newId, type ShareDto } from '@ow/shared';
 import { ApiError, OfflineError } from '../src/api/errors';
-import { addShareFlow, countLiveRowsByOwner } from '../src/features/sharing/share-flow';
+import {
+  addShareFlow,
+  countLiveRowsByOwner,
+  DEFAULT_SHARE_CATEGORIES,
+} from '../src/features/sharing/share-flow';
 import { makeTestDb } from './helpers/test-db';
 import { seedWeights } from '../src/features/charts/dev-seed';
 import { eq } from 'drizzle-orm';
 import { weightEntries } from '../src/db/schema';
+import pl from '../src/i18n/pl.json';
 
 const BOB = '0190a000-0000-7000-8000-000000000001';
 const share: ShareDto = {
@@ -89,5 +94,20 @@ describe('countLiveRowsByOwner', () => {
     db.update(weightEntries).set({ deletedAt: 5 }).where(eq(weightEntries.ownerId, alice)).run();
     const counts = countLiveRowsByOwner(db);
     expect(counts).toEqual([{ ownerId: me, rows: 30 }]);
+  });
+});
+
+describe('share categories', () => {
+  it('new share defaults to weight only; photos is not preselected', () => {
+    expect(DEFAULT_SHARE_CATEGORIES).toEqual(['weight']);
+    expect(CATEGORIES).toContain('photos');
+  });
+
+  it('every category has a Polish label, and photos has a hint', () => {
+    for (const c of CATEGORIES) {
+      expect(pl.sharing.categories[c]).toEqual(expect.any(String));
+      expect(pl.sharing.categories[c]).not.toBe('');
+    }
+    expect(pl.sharing.categories.photosHint).toEqual(expect.any(String));
   });
 });

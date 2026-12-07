@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import { Checkbox } from 'react-native-paper';
+import { Checkbox, HelperText } from 'react-native-paper';
 import { CATEGORIES, type Category } from '@ow/shared';
 import { useTranslation } from 'react-i18next';
 
@@ -11,13 +11,21 @@ export function CategoryChecks({ value, onChange, disabled }: Props) {
   return (
     <View>
       {CATEGORIES.map((c) => (
-        <Checkbox.Item
-          key={c}
-          label={t(`sharing.categories.${c}`)}
-          status={value.includes(c) ? 'checked' : 'unchecked'}
-          disabled={disabled}
-          onPress={() => onChange(value.includes(c) ? value.filter((x) => x !== c) : [...value, c])}
-        />
+        <View key={c}>
+          <Checkbox.Item
+            label={t(`sharing.categories.${c}`)}
+            status={value.includes(c) ? 'checked' : 'unchecked'}
+            disabled={disabled}
+            onPress={() =>
+              onChange(value.includes(c) ? value.filter((x) => x !== c) : [...value, c])
+            }
+          />
+          {c === 'photos' ? (
+            <HelperText type="info" style={{ marginTop: -8 }}>
+              {t('sharing.categories.photosHint')}
+            </HelperText>
+          ) : null}
+        </View>
       ))}
     </View>
   );

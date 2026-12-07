@@ -439,7 +439,9 @@
       "weight": "Waga i profil",
       "measurements": "Pomiary",
       "medication": "Leki i zastrzyki",
-      "notes": "Notatki, samopoczucie i skutki uboczne"
+      "notes": "Notatki, samopoczucie i skutki uboczne",
+      "photos": "Zdjęcia",
+      "photosHint": "Także zdjęcia dołączone do pomiarów"
     },
     "categoriesHint": "Wybierz, co ma być widoczne. Waga obejmuje cały profil: wzrost, wagę startową i cel.",
     "categoriesRequired": "Wybierz co najmniej jeden zakres. Aby wycofać dostęp, użyj „Przestań udostępniać”.",
