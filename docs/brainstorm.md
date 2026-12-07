@@ -223,3 +223,10 @@ If `./data` is ever root-owned again: `docker run --rm -v ./data:/data:Z node:24
   - "Skutki uboczne a dawka" shows weekly bars of the highest severity, with a dose step line on a second axis. The line follows one medicine: the one with the most recent shot. Each week shows the dose in effect at the end of that week, or today for the current week.
   - Porównanie compares you with one person who shares their weight. If you're viewing that person, they're preselected; if several people share, you pick from a list. Both lines start at 0 on the later of the two start dates, and the baseline is each person's last weigh-in on or before that day. The axis reads "Zmiana od startu": higher means less weight, and a gain is plotted below 0 with no negative wording.
   - When the viewed person has no weights, only the Waga card shows the empty message; the other sections still show.
+- **2026-12-07:** The You tab (Task 33) is done. Claude's calls:
+  - The list: Profil i cel, Leki i dawki, Rodzaje pomiarów, Przypomnienia, Udostępnianie, Eksport, Serwer i konto, Język. Udostępnianie and Eksport show "Wkrótce" until Tasks 34 and 35.
+  - Rodzaje pomiarów (added at the owner's request) lists your own types. You can archive a type, restore it, or add a custom one.
+  - Dose history (owner's request) lists dose changes newest first. Each can be edited (dose, date) or deleted, except the earliest one, so a medicine always has a dose. Only your own records can be changed.
+  - A medicine can be marked inactive and turned back on. Inactive medicines get no reminders and no shot prefill.
+  - Editing the profile changes only the profile; the start weigh-in logged during onboarding stays as it was.
+  - "Zmień serwer" signs out with the same unsynced-changes warning, then opens the server step. The Account screen shows the app version and application id in small text (via expo-application).
