@@ -202,11 +202,12 @@ describe('SecurityScreen', () => {
     );
   });
 
-  it('the security hint says photos are encrypted and does not mention the database', () => {
+  it('the security hint says the data and photos are encrypted', () => {
     const hint = pl.you.security.hint.toLowerCase();
+    expect(hint).toContain('dane');
     expect(hint).toContain('zdjęcia');
     expect(hint).toContain('szyfrowane');
-    expect(hint).not.toMatch(/baz|danych|wszystk/);
+    expect(hint).not.toContain('tylko zdjęcia');
   });
 
   it('no other string of the lock claims encryption', () => {

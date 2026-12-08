@@ -1,6 +1,6 @@
 # App lock and local encryption: design
 
-_2026-12-08. Status: approved; step 1 built; step 2 built, device check pending; step 3 not planned yet._
+_2026-12-08. Status: approved; step 1 built; step 2 built, device check pending; step 3 built, device check pending._
 
 ## Intent and why
 
@@ -101,6 +101,15 @@ Android already encrypts app storage with the screen lock and hides it from othe
 - Display uses decrypted view files in `cache/photo-view`, deleted on lock, cold start and sign-out. Cached export files are deleted on lock too.
 - Turning the lock off decrypts every photo first, then deletes the PIN wrap.
 - Known limit: the picker's and camera's own originals sit in the cache in plaintext until capture deletes them.
+
+## Decisions made while planning and building step 3
+
+- SQLCipher via `expo-sqlite`'s `useSQLCipher`. The database key is HKDF-SHA256 of the data key (info `ownweigh-db-v1`), used as a raw key, so no PBKDF2 runs per open.
+- Plain file `ow_<k>.db`, encrypted file `ow_<k>.sdb`. A copy is written to a `.tmp`, opened and checked (integrity, `user_version`, row count of every table), then renamed into place; the old file is deleted only after that. When both exist the lock mode decides which one is kept.
+- Turning the lock off decrypts the database after the photos and before the PIN wrap is deleted, and keeps the encrypted file until the plain one is opened with the lock off, so a failed disable needs no re-encrypt.
+- While an enable or a disable runs, the database stays closed. A failed encrypt at unlock opens the plain file and retries at the next unlock.
+- All account databases on the phone are migrated, not only the active one.
+- While locked the session has no database: an open form loses unsaved input on lock, and a sign-out without force answers "has unsynced changes" (Forgot PIN forces, so it is unaffected).
 
 ## Left to the builder
 

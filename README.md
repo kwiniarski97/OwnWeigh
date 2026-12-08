@@ -157,7 +157,7 @@ In Obtainium, add the repository URL as a GitHub source. For a private repositor
 
 ### What the app lock encrypts
 
-While the app lock is on, the photo files on the phone are encrypted (AES-256-GCM, with a key protected by the PIN). Decrypted copies used for display, and cached export files, are deleted when the app locks, when it starts and at sign-out. Not encrypted: the local database (weights, measurements, medications), photo metadata, and the server's copies of everything. The picker's and camera's own originals sit in the app cache in plaintext until the app has re-encoded and deleted them, which takes seconds; a crash in that window can leave one behind.
+While the app lock is on, the photo files and the local database (weights, measurements, medications, photo metadata) on the phone are encrypted with a key protected by the PIN: photos with AES-256-GCM, the database with SQLCipher. The database is closed while the app is locked. Decrypted copies used for display, and cached export files, are deleted when the app locks, when it starts and at sign-out. Not encrypted: the server's copies of everything. Turning the lock on or off rewrites the files; the old copies are deleted, but flash storage may keep deleted bytes until they are overwritten. While the app is unlocked, the database key also sits in the app's memory as text, which cannot be wiped. The picker's and camera's own originals sit in the app cache in plaintext until the app has re-encoded and deleted them, which takes seconds; a crash in that window can leave one behind.
 
 ### What is stripped from the release APK
 

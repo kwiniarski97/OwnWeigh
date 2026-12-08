@@ -440,7 +440,7 @@
     },
     "security": {
       "title": "Blokada aplikacji",
-      "hint": "Blokada zasłania aplikację przed osobami, które mają Twój odblokowany telefon. Gdy jest włączona, zrzuty ekranu i podgląd w ostatnich aplikacjach są wyłączone. Dopóki blokada jest włączona, zdjęcia na tym telefonie są szyfrowane. Szyfrowane są tylko zdjęcia.",
+      "hint": "Blokada zasłania aplikację przed osobami, które mają Twój odblokowany telefon. Gdy jest włączona, zrzuty ekranu i podgląd w ostatnich aplikacjach są wyłączone, a dane i zdjęcia na tym telefonie są szyfrowane.",
       "enable": "Włącz blokadę",
       "newPin": "Wpisz nowy PIN (6 cyfr)",
       "repeatPin": "Powtórz PIN",
