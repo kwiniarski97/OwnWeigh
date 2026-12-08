@@ -2,6 +2,7 @@ import { getRandomBytes } from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import i18n from 'i18next';
 import { secureStorage } from '../auth/secure-storage';
+import { classifyBioError } from './bio-error';
 import { createVault, type BiometricStore } from './vault';
 
 const BIO_KEY = 'ow.lock.biokey';
@@ -9,9 +10,6 @@ const BIO_KEY = 'ow.lock.biokey';
 function options() {
   return { requireAuthentication: true, authenticationPrompt: i18n.t('lock.biometricPrompt') };
 }
-
-// Transient failures (the user backed out, too many tries, a prompt already open) must not mark the copy dead.
-const TRANSIENT = /cancel|lockout|in progress|foreground/i;
 
 const biometricStore: BiometricStore = {
   available: async () => {
@@ -28,7 +26,7 @@ const biometricStore: BiometricStore = {
       return value === null ? { ok: false, reason: 'unavailable' } : { ok: true, value };
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
-      return { ok: false, reason: TRANSIENT.test(message) ? 'cancelled' : 'unavailable' };
+      return { ok: false, reason: classifyBioError(message) };
     }
   },
   remove: () => SecureStore.deleteItemAsync(BIO_KEY).catch(() => undefined),

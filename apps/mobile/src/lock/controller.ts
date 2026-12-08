@@ -43,6 +43,7 @@ export function createLockController(deps: {
   };
   let key: Uint8Array | null = null;
   let backgroundedAt: number | null = null;
+  let appActive = true;
   let stopAppState: (() => void) | null = null;
   const listeners = new Set<() => void>();
 
@@ -71,6 +72,7 @@ export function createLockController(deps: {
   }
 
   function onAppState(s: 'active' | 'background') {
+    appActive = s === 'active';
     if (state.status !== 'unlocked') return;
     if (s === 'background') {
       backgroundedAt = now();
@@ -84,8 +86,13 @@ export function createLockController(deps: {
 
   function unlockWith(k: Uint8Array) {
     dropKey();
+    // The check can finish after the user left the app; the background event was ignored while locked.
+    if (!appActive && locksOnBackground(state.autoLockMs)) {
+      k.fill(0);
+      return;
+    }
     key = k;
-    backgroundedAt = null;
+    backgroundedAt = appActive ? null : now();
     set({ status: 'unlocked' });
   }
 
@@ -97,7 +104,7 @@ export function createLockController(deps: {
     },
     async init() {
       const enabled = await vault.isEnabled();
-      const settings = enabled ? await refreshSettings() : {};
+      const settings = await refreshSettings();
       stopAppState ??= appState(onAppState);
       set({ ...settings, status: enabled ? 'locked' : 'off' });
     },

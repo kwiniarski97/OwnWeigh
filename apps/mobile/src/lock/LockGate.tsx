@@ -21,6 +21,7 @@ export function LockGate() {
   const [until, setUntil] = useState(0);
   const [seconds, setSeconds] = useState(0);
   const [forgot, setForgot] = useState(false);
+  const [checking, setChecking] = useState(false);
   const prompting = useRef(false);
 
   const visible = lock.status === 'loading' || lock.status === 'locked';
@@ -62,7 +63,8 @@ export function LockGate() {
   }, [locked, bioOn]);
 
   async function onComplete(pin: string) {
-    const r = await lock.unlockWithPin(pin);
+    setChecking(true);
+    const r = await lock.unlockWithPin(pin).finally(() => setChecking(false));
     if (r.ok) {
       setError(null);
       return;
@@ -105,7 +107,7 @@ export function LockGate() {
               <PinPad
                 testID="lock-pad"
                 onComplete={(pin) => void onComplete(pin)}
-                disabled={waiting}
+                disabled={waiting || checking}
                 error={message}
               />
               {bioOn ? (

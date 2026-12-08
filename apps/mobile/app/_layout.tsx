@@ -9,7 +9,7 @@ import { PaperProvider } from 'react-native-paper';
 import { SessionProvider, useSession } from '../src/auth/session';
 import { initI18n } from '../src/i18n';
 import { LockGate } from '../src/lock/LockGate';
-import { LockProvider, useLock } from '../src/lock/LockProvider';
+import { LockProvider } from '../src/lock/LockProvider';
 import { ReminderScheduler } from '../src/reminders/ReminderScheduler';
 import { ownsMedicationIn, shouldHandleTap } from '../src/reminders/tap';
 import { navigationTheme } from '../src/theme/navigation';
@@ -38,20 +38,6 @@ function NotificationTapHandler() {
     }, 0);
     return () => clearTimeout(timer);
   }, [response, loaded, account, db, router]);
-
-  return null;
-}
-
-/** Sync was paused while locked; catch up as soon as the app is unlocked. */
-function SyncOnUnlock() {
-  const { engine } = useSession();
-  const { status } = useLock();
-  const previous = useRef(status);
-
-  useEffect(() => {
-    if (previous.current !== 'unlocked' && status === 'unlocked') void engine?.syncNow();
-    previous.current = status;
-  }, [status, engine]);
 
   return null;
 }
@@ -109,7 +95,6 @@ function RootLayout() {
               <ReminderScheduler />
               <NotificationTapHandler />
               <LockGate />
-              <SyncOnUnlock />
             </SessionProvider>
           </LockProvider>
         </ThemeProvider>

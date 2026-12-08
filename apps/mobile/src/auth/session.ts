@@ -101,6 +101,8 @@ type Active = {
   /** Starts the sync triggers (once); a no-op after stopTriggers. */
   startTriggers: () => void;
   stopTriggers: () => void;
+  /** True once the sync triggers are running, i.e. the cold-start checks have settled. */
+  triggersStarted: () => boolean;
 };
 
 const COLD_START_TIMEOUT_MS = 10_000;
@@ -143,6 +145,7 @@ function activate(
       if (stopped || stop !== null) return;
       stop = startSyncTriggers(engine, { subscribeAppState, subscribeNetwork, shouldSync });
     },
+    triggersStarted: () => stop !== null,
     stopTriggers: () => {
       stopped = true;
       stop?.();
@@ -178,6 +181,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setActive(next);
   }, []);
   const shouldSync = useCallback(() => !tooOldRef.current && !lockRef.current.isLocked(), []);
+  // Sync was paused while locked: catch up after an unlock, under the same gates as the triggers.
+  const lastLockStatus = useRef(lock.status);
+  useEffect(() => {
+    const was = lastLockStatus.current;
+    lastLockStatus.current = lock.status;
+    const a = activeRef.current;
+    if (was === 'locked' && lock.status === 'unlocked' && a?.triggersStarted() && shouldSync()) {
+      void a.engine.syncNow();
+    }
+  }, [lock.status, shouldSync]);
   const markTooOld = useCallback((value: boolean) => {
     tooOldRef.current = value;
     setAppTooOld(value);

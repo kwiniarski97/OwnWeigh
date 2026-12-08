@@ -10,7 +10,7 @@ import {
   type KdfParams,
   type RandomBytes,
 } from './crypto';
-import { NO_ATTEMPTS, parseAttempts, recordFailure, retryAfterMs } from './lockout';
+import { MAX_DELAY_MS, NO_ATTEMPTS, parseAttempts, recordFailure, retryAfterMs } from './lockout';
 
 export type BiometricStore = {
   available(): Promise<boolean>;
@@ -84,10 +84,24 @@ export function createVault(deps: VaultDeps): Vault {
   const writeConfig = (c: Config) => store.setItem(CONFIG_KEY, JSON.stringify(c));
   const readAttempts = async () => parseAttempts(await store.getItem(ATTEMPTS_KEY));
 
-  async function checkPin(pin: string): Promise<PinResult> {
+  // PIN checks run one at a time: a check reads the counter before it writes it back, so overlapping
+  // checks would count as one failure.
+  let queue: Promise<unknown> = Promise.resolve();
+  function checkPin(pin: string): Promise<PinResult> {
+    const run = queue.then(() => checkPinNow(pin));
+    queue = run.catch(() => undefined);
+    return run;
+  }
+
+  async function checkPinNow(pin: string): Promise<PinResult> {
     if (!PIN_PATTERN.test(pin)) return { ok: false, reason: 'invalid_pin', retryAfterMs: 0 };
-    const attempts = await readAttempts();
+    let attempts = await readAttempts();
     const wait = retryAfterMs(attempts, now());
+    if (attempts.lockedUntil - now() > MAX_DELAY_MS) {
+      // The clock was set back: bring the stored deadline within the cap so the delay really ends.
+      attempts = { ...attempts, lockedUntil: now() + MAX_DELAY_MS };
+      await store.setItem(ATTEMPTS_KEY, JSON.stringify(attempts));
+    }
     if (wait > 0) return { ok: false, reason: 'locked_out', retryAfterMs: wait };
     const config = await readConfig();
     const key = config ? await unwrapWithPin(config.pinWrap, pin) : null;

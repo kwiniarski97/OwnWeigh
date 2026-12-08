@@ -202,4 +202,30 @@ describe('lock controller', () => {
     t.controller.dispose();
     expect(t.hasListener()).toBe(false);
   });
+
+  it('an unlock that finishes while the app is in the background still auto-locks on return', async () => {
+    const t = setup();
+    await t.vault.enable('123456');
+    await t.controller.init();
+    t.send('background');
+    await t.controller.unlockWithPin('123456');
+    t.clock.t += 31_000;
+    t.send('active');
+    expect(t.controller.getState().status).toBe('locked');
+  });
+
+  it('an unlock that finishes in the background locks at once with the immediate choice', async () => {
+    const t = await unlocked();
+    await t.controller.setAutoLockMs(0);
+    t.controller.lockNow();
+    t.send('background');
+    await t.controller.unlockWithPin('123456');
+    expect(t.controller.getState().status).toBe('locked');
+  });
+
+  it('init reads bioAvailable even when no lock is set up yet', async () => {
+    const t = setup();
+    await t.controller.init();
+    expect(t.controller.getState()).toMatchObject({ status: 'off', bioAvailable: true });
+  });
 });

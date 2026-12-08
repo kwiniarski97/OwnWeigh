@@ -153,4 +153,14 @@ describe('LockGate', () => {
     expect(mockSession.signOut).not.toHaveBeenCalled();
     expect(mockLock.reset).toHaveBeenCalledTimes(1);
   });
+
+  it('keeps the keys disabled while a PIN check is running', async () => {
+    let finish: (v: unknown) => void = () => undefined;
+    mockLock.unlockWithPin.mockReturnValue(new Promise((r) => (finish = r)));
+    await mount();
+    await enter('111111');
+    expect(prop(find('pin-key-1')!, 'disabled')).toBe(true);
+    await act(async () => finish({ ok: false, reason: 'wrong_pin', retryAfterMs: 0 }));
+    expect(prop(find('pin-key-1')!, 'disabled')).toBeFalsy();
+  });
 });

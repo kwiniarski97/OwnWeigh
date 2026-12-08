@@ -206,4 +206,21 @@ describe('vault', () => {
     await expect(vault.setAutoLockMs(12_345)).rejects.toThrow();
     expect(await vault.getAutoLockMs()).toBe(0);
   });
+
+  it('after a clock set 10 hours back, the user is free again 1 hour of real time later', async () => {
+    const { vault, clock } = setup();
+    await vault.enable('123456');
+    await wrongTimes(vault, 12);
+    clock.t -= 10 * 3_600_000;
+    expect(await vault.unlockWithPin('123456')).toMatchObject({ ok: false, reason: 'locked_out' });
+    clock.t += 3_600_001;
+    expect((await vault.unlockWithPin('123456')).ok).toBe(true);
+  });
+
+  it('PIN checks started together are each counted', async () => {
+    const { vault } = setup();
+    await vault.enable('123456');
+    await Promise.all(Array.from({ length: 5 }, () => vault.unlockWithPin('000000')));
+    expect(await vault.unlockWithPin('123456')).toMatchObject({ ok: false, reason: 'locked_out' });
+  });
 });
