@@ -39,9 +39,11 @@ function setup() {
   };
 }
 
+/** A lock turned on by this version: its photos are marked sealed, so nothing migrates at unlock. */
 async function unlocked() {
   const t = setup();
   await t.vault.enable('123456');
+  await t.vault.markPhotosSealed();
   await t.controller.init();
   await t.controller.unlockWithPin('123456');
   return t;
@@ -273,6 +275,67 @@ describe('lock controller', () => {
       expect(m.calls).toEqual(['encryptAll']);
       expect(m.keys[0]).toEqual(t.controller.getDataKey());
       expect(await t.vault.getMigration()).toBeNull();
+    });
+
+    it('enable marks the photos sealed only once encryptAll has completed', async () => {
+      const t = setup();
+      await t.controller.init();
+      const m = fakeMigrator(t);
+      m.failEncrypt = true;
+      await t.controller.enable('123456');
+      expect(await t.vault.photosSealed()).toBe(false);
+      t.controller.lockNow();
+      m.failEncrypt = false;
+      await t.controller.unlockWithPin('123456');
+      expect(await t.vault.photosSealed()).toBe(true);
+      expect(await t.vault.getMigration()).toBeNull();
+    });
+
+    it('enable with no account active does not mark the photos sealed', async () => {
+      const t = setup();
+      await t.controller.init();
+      await t.controller.enable('123456');
+      expect(await t.vault.photosSealed()).toBe(false);
+    });
+
+    it('a lock that is on with no marker and no flag (step-1 install) encrypts at unlock, then marks', async () => {
+      const t = setup();
+      await t.vault.enable('123456');
+      await t.controller.init();
+      const m = fakeMigrator(t);
+      expect(await t.vault.getMigration()).toBeNull();
+      expect(await t.vault.photosSealed()).toBe(false);
+      await t.controller.unlockWithPin('123456');
+      expect(m.calls).toEqual(['encryptAll']);
+      expect(await t.vault.photosSealed()).toBe(true);
+      expect(await t.vault.getMigration()).toBeNull();
+      // marked: the next unlock runs nothing
+      t.controller.lockNow();
+      await t.controller.unlockWithPin('123456');
+      expect(m.calls).toEqual(['encryptAll']);
+    });
+
+    it('a failing encryptAll for a missing marker leaves it unset and retries at the next unlock', async () => {
+      const t = setup();
+      await t.vault.enable('123456');
+      await t.controller.init();
+      const m = fakeMigrator(t);
+      m.failEncrypt = true;
+      await t.controller.unlockWithPin('123456');
+      expect(await t.vault.photosSealed()).toBe(false);
+      t.controller.lockNow();
+      m.failEncrypt = false;
+      await t.controller.unlockWithPin('123456');
+      expect(m.calls).toEqual(['encryptAll', 'encryptAll']);
+      expect(await t.vault.photosSealed()).toBe(true);
+    });
+
+    it('disable clears the marker with the wrap', async () => {
+      const t = await unlocked();
+      fakeMigrator(t);
+      expect(await t.vault.photosSealed()).toBe(true);
+      expect((await t.controller.disable('123456')).ok).toBe(true);
+      expect(await t.vault.photosSealed()).toBe(false);
     });
 
     it('enable with a throwing encryptAll still enables and keeps the flag', async () => {

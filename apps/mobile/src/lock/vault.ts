@@ -58,11 +58,18 @@ export type Vault = {
   setAutoLockMs(ms: number): Promise<void>;
   getMigration(): Promise<Migration | null>;
   setMigration(m: Migration | null): Promise<void>;
+  /**
+   * True once every photo was sealed under this lock (enable or resume finished encryptAll). A lock that
+   * is on without it (turned on before photos were encrypted) still has to encrypt its photos.
+   */
+  photosSealed(): Promise<boolean>;
+  markPhotosSealed(): Promise<void>;
 };
 
 const CONFIG_KEY = 'ow.lock.config';
 const ATTEMPTS_KEY = 'ow.lock.attempts';
 const MIGRATION_KEY = 'ow.lock.migration';
+const PHOTOS_KEY = 'ow.lock.photos';
 const PIN_PATTERN = /^\d{6}$/;
 
 type Config = { v: 1; autoLockMs: number; pinWrap: string; bio: BioState };
@@ -143,6 +150,7 @@ export function createVault(deps: VaultDeps): Vault {
     await store.deleteItem(CONFIG_KEY);
     await store.deleteItem(ATTEMPTS_KEY);
     await store.deleteItem(MIGRATION_KEY);
+    await store.deleteItem(PHOTOS_KEY);
     await bio.remove();
   }
 
@@ -157,6 +165,8 @@ export function createVault(deps: VaultDeps): Vault {
       const pinWrap = await wrapWithPin(key, pin, randomBytes, kdf, scrypt);
       await bio.remove();
       await store.deleteItem(ATTEMPTS_KEY);
+      // a marker left by a reset that failed halfway must not vouch for photos sealed under the new key
+      await store.deleteItem(PHOTOS_KEY);
       await writeConfig({ v: 1, autoLockMs: DEFAULT_AUTO_LOCK_MS, pinWrap, bio: 'off' });
       return key;
     },
@@ -234,6 +244,14 @@ export function createVault(deps: VaultDeps): Vault {
     async setMigration(m) {
       if (m === null) await store.deleteItem(MIGRATION_KEY);
       else await store.setItem(MIGRATION_KEY, m);
+    },
+
+    async photosSealed() {
+      return (await store.getItem(PHOTOS_KEY)) === '1';
+    },
+
+    async markPhotosSealed() {
+      await store.setItem(PHOTOS_KEY, '1');
     },
   };
 }

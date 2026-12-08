@@ -117,19 +117,23 @@ export function createLockController(deps: {
    * Finishes a migration that a crash or a failure left half done. Runs after an unlock (and when a
    * migrator arrives while unlocked); concurrent callers share one run, and never while an enable or
    * disable is in flight. Either flag means "seal": we are unlocked, so the wrap exists and the lock is
-   * on, and an unfinished disable is retried by the user. A failure keeps the flag for the next unlock.
+   * on, and an unfinished disable is retried by the user. A lock with no photos-sealed marker counts as
+   * 'encrypting' too. A failure keeps the flag (and leaves the marker unset) for the next unlock.
    */
   function resumeMigration(): Promise<void> {
     if (resuming) return resuming;
     if (!canResume()) return Promise.resolve();
     const run = (async () => {
       try {
-        const pending = await vault.getMigration();
+        // No flag but no marker either: the lock was turned on before photos were encrypted.
+        const pending =
+          (await vault.getMigration()) !== null || !(await vault.photosSealed());
         // re-checked after the await: a lock, a disable or an enable may have started meanwhile
         const m = migrator;
         const k = key;
         if (!pending || !canResume() || !m || !k) return;
         m.encryptAll(k);
+        await vault.markPhotosSealed();
         await vault.setMigration(null);
       } catch {
         // retried at the next unlock
@@ -224,6 +228,7 @@ export function createLockController(deps: {
             await vault.setMigration(null); // no account active: no photo files to seal
           else if (sealWith) {
             m.encryptAll(sealWith);
+            await vault.markPhotosSealed();
             await vault.setMigration(null);
           }
           // else: the unlock was refused (app went to the background); the flag stays and the next unlock seals

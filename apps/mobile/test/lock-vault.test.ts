@@ -259,6 +259,23 @@ describe('vault', () => {
     expect(await vault.getMigration()).toBeNull();
   });
 
+  it('photos-sealed marker round-trips as ow.lock.photos = 1; reset and a new enable clear it', async () => {
+    const { vault, store, make } = setup();
+    expect(await vault.photosSealed()).toBe(false);
+    await vault.markPhotosSealed();
+    expect(await store.getItem('ow.lock.photos')).toBe('1');
+    expect(await make().photosSealed()).toBe(true);
+    await vault.reset();
+    expect(await vault.photosSealed()).toBe(false);
+    expect(await store.getItem('ow.lock.photos')).toBeNull();
+    // a marker left by a reset that failed halfway never outlives the next enable
+    await store.setItem('ow.lock.photos', '1');
+    await vault.enable('123456');
+    expect(await vault.photosSealed()).toBe(false);
+    await store.setItem('ow.lock.photos', 'garbage');
+    expect(await vault.photosSealed()).toBe(false);
+  });
+
   it('an unknown stored migration value reads as null', async () => {
     const { vault, store } = setup();
     await store.setItem('ow.lock.migration', 'garbage');
