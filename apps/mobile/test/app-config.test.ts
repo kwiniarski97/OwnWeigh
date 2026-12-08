@@ -158,4 +158,13 @@ describe('app config', () => {
     expect(() => releaseVersion({ OW_VERSION_CODE: '12abc' })).toThrow(/OW_VERSION_CODE/);
     expect(() => releaseVersion({ OW_VERSION_CODE: '2100000001' })).toThrow(/OW_VERSION_CODE/);
   });
+
+  it('expo-sqlite plugin is configured with useSQLCipher', () => {
+    for (const v of ['development', 'production'] as const) {
+      const entry = buildConfig(v).plugins?.find(
+        (p): p is [string, Record<string, unknown>] => Array.isArray(p) && p[0] === 'expo-sqlite',
+      );
+      expect(entry?.[1]).toEqual({ useSQLCipher: true });
+    }
+  });
 });

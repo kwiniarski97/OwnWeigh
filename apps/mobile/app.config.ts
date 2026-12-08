@@ -107,6 +107,8 @@ export function buildConfig(
     plugins: [
       'expo-router',
       'expo-secure-store',
+      // SQLCipher (vendored, OpenSSL): account databases are encrypted while the app lock is on (src/db/open.ts).
+      ['expo-sqlite', { useSQLCipher: true }],
       'expo-web-browser',
       // Local notifications only: no push token, no Firebase file, no icon or sound assets needed.
       'expo-notifications',
