@@ -53,9 +53,12 @@ export function createLockController(deps: {
   let stopAppState: (() => void) | null = null;
   const listeners = new Set<() => void>();
   let migrator: PhotoMigrator | null = null;
+  // One migration at a time: a resume in flight, or an enable/disable (which waits for the resume first).
   let resuming: Promise<void> | null = null;
-  // True once disable has decrypted every photo and until the lock is off: a photo written in that window
-  // must be plaintext, or it would be sealed with a key whose wrap is about to be deleted.
+  let switching = false;
+  // True once disable has decrypted every photo, until the next lock or unlock or until the lock is off,
+  // whatever fails in between: a photo written then must be plaintext, or it could be sealed with a key
+  // whose wrap is about to be (or already was) deleted.
   let photosDecrypted = false;
 
   function set(patch: Partial<LockState>) {
@@ -79,6 +82,7 @@ export function createLockController(deps: {
 
   function lockNow() {
     dropKey();
+    if (!switching) photosDecrypted = false; // a disable in flight keeps it until it ends
     if (state.status === 'unlocked') set({ status: 'locked' });
   }
 
@@ -101,22 +105,30 @@ export function createLockController(deps: {
     return { kind: 'locked' };
   }
 
+  const canResume = () =>
+    !switching &&
+    !photosDecrypted &&
+    migrator !== null &&
+    state.status === 'unlocked' &&
+    key !== null;
+
   /**
-   * Finishes a migration that a crash or a failure left half done. Runs once per unlock (two unlocks at
-   * once share one run); a failure keeps the flag, so the next unlock tries again.
+   * Finishes a migration that a crash or a failure left half done. Runs after an unlock (and when a
+   * migrator arrives while unlocked); concurrent callers share one run, and never while an enable or
+   * disable is in flight. Either flag means "seal": we are unlocked, so the wrap exists and the lock is
+   * on, and an unfinished disable is retried by the user. A failure keeps the flag for the next unlock.
    */
   function resumeMigration(): Promise<void> {
     if (resuming) return resuming;
-    const k = key;
-    if (!migrator || !k) return Promise.resolve();
+    if (!canResume()) return Promise.resolve();
     const run = (async () => {
       try {
         const pending = await vault.getMigration();
+        // re-checked after the await: a lock, a disable or an enable may have started meanwhile
         const m = migrator;
-        // the key may have been dropped (lock) or replaced while the flag was read
-        if (!pending || !m || key !== k) return;
-        if (pending === 'encrypting') m.encryptAll(k);
-        else m.decryptAll(k);
+        const k = key;
+        if (!pending || !canResume() || !m || !k) return;
+        m.encryptAll(k);
         await vault.setMigration(null);
       } catch {
         // retried at the next unlock
@@ -131,6 +143,9 @@ export function createLockController(deps: {
 
   function unlockWith(k: Uint8Array) {
     dropKey();
+    // The wrap still exists (it just unlocked), so sealing is safe again; but not while a disable that
+    // already decrypted may be deleting the wrap.
+    if (!switching) photosDecrypted = false;
     // The check can finish after the user left the app; the background event was ignored while locked.
     if (!appActive && locksOnBackground(state.autoLockMs)) {
       k.fill(0);
@@ -163,6 +178,8 @@ export function createLockController(deps: {
     photoMode,
     setPhotoMigrator(m) {
       migrator = m;
+      // Accounts activate after the unlock: pick up a pending migration now, not at the next unlock.
+      if (m) void resumeMigration();
     },
     lockNow,
 
@@ -185,55 +202,74 @@ export function createLockController(deps: {
     },
 
     async enable(pin) {
-      // The flag goes first, so a crash right after the wrap is saved still encrypts at the next unlock.
-      await vault.setMigration('encrypting');
-      let k: Uint8Array;
+      switching = true;
       try {
-        k = await vault.enable(pin);
-      } catch (e) {
-        await vault.setMigration(null).catch(() => undefined);
-        throw e;
-      }
-      unlockWith(k);
-      try {
-        if (migrator) {
-          // No key when the unlock was refused (app went to the background): the next unlock resumes.
-          if (!key) throw new Error('no key');
-          migrator.encryptAll(key);
+        if (resuming) await resuming;
+        // The flag goes first, so a crash right after the wrap is saved still encrypts at the next unlock.
+        await vault.setMigration('encrypting');
+        let k: Uint8Array;
+        try {
+          k = await vault.enable(pin);
+        } catch (e) {
+          await vault.setMigration(null).catch(() => undefined);
+          throw e;
         }
-        await vault.setMigration(null);
-      } catch {
-        // The lock is on and reads accept mixed files; the flag stays and the next unlock resumes.
+        unlockWith(k);
+        const m = migrator;
+        const sealWith = key;
+        try {
+          if (!m)
+            await vault.setMigration(null); // no account active: no photo files to seal
+          else if (sealWith) {
+            m.encryptAll(sealWith);
+            await vault.setMigration(null);
+          }
+          // else: the unlock was refused (app went to the background); the flag stays and the next unlock seals
+        } catch {
+          // The lock is on and reads accept mixed files; the flag stays and the next unlock resumes.
+        }
+      } finally {
+        switching = false;
       }
       set(await refreshSettings());
     },
 
     async disable(pin) {
-      // Verify the PIN, decrypt every photo, and only then delete the wrap: never the other way round.
-      const r = await vault.unlockWithPin(pin);
-      if (!r.ok) return r;
+      switching = true;
       try {
-        await vault.setMigration('decrypting');
-        // With no migrator no account is active, and sign-out already deleted every photo file.
-        migrator?.decryptAll(r.key);
-        photosDecrypted = true;
-        await vault.setMigration(null);
-        await vault.reset();
-      } catch {
-        // A reset that failed after it deleted the wrap has turned the lock off: going back to sealing
-        // writes would seal photos with a key nothing can recover.
-        const wrapGone = photosDecrypted && !(await vault.isEnabled().catch(() => true));
-        if (!wrapGone) {
-          photosDecrypted = false;
-          r.key.fill(0);
-          return { ok: false, reason: 'error', retryAfterMs: 0 };
+        if (resuming) await resuming;
+        // Verify the PIN, decrypt every photo, and only then delete the wrap: never the other way round.
+        const r = await vault.unlockWithPin(pin);
+        if (!r.ok) return r;
+        try {
+          await vault.setMigration('decrypting');
+          // With no migrator no account is active, and sign-out already deleted every photo file.
+          migrator?.decryptAll(r.key);
+          photosDecrypted = true;
+          // reset also clears the flag; if it fails with the wrap intact, the flag stays 'decrypting'
+          await vault.reset();
+        } catch {
+          // A reset that failed after it deleted the wrap has turned the lock off. photosDecrypted stays
+          // set either way, so nothing is sealed again before the next lock or unlock.
+          const wrapGone =
+            photosDecrypted &&
+            (await vault.isEnabled().then(
+              (enabled) => !enabled,
+              () => false,
+            ));
+          if (!wrapGone) {
+            r.key.fill(0);
+            return { ok: false, reason: 'error', retryAfterMs: 0 };
+          }
         }
+        dropKey();
+        r.key.fill(0);
+        set({ status: 'off', bio: 'off' });
+        photosDecrypted = false;
+        return r;
+      } finally {
+        switching = false;
       }
-      dropKey();
-      r.key.fill(0);
-      set({ status: 'off', bio: 'off' });
-      photosDecrypted = false;
-      return r;
     },
 
     async changePin(oldPin, newPin) {

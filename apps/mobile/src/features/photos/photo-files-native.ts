@@ -24,6 +24,23 @@ export function createNativePhotoFs(accountKey: string): PhotoFs {
 
   const file = (folder: PhotoFolder, id: string, create = false): File =>
     new File(dir(folder, create), `${id}${EXT}`);
+  // A fresh File per use: moveSync repoints the File it is called on at the target.
+  const tmpFile = (folder: PhotoFolder, id: string, create = false): File =>
+    new File(dir(folder, create), `${id}${EXT}${TMP}`);
+
+  /**
+   * Resolves a leftover `<id>.jpg.tmp` from an unfinished replace. With `<id>.jpg` present the .tmp is a
+   * spare (the old file was never deleted) and goes. With `<id>.jpg` missing, the move had already
+   * deleted the target, which happens only after the .tmp was fully written, so the .tmp is the photo
+   * and is renamed into place. No fsync is available in expo-file-system, so a power cut right after a
+   * write can still lose bytes the OS had not flushed; this only covers app kills and thrown errors.
+   */
+  function settleTmp(folder: PhotoFolder, id: string): void {
+    const t = tmpFile(folder, id);
+    if (!t.exists) return;
+    if (file(folder, id).exists) t.delete();
+    else t.moveSync(file(folder, id));
+  }
 
   return {
     exists: (folder, id) => file(folder, id).exists,
@@ -43,22 +60,28 @@ export function createNativePhotoFs(accountKey: string): PhotoFs {
       }
     },
     replace: (folder, id, bytes) => {
-      // Write the new bytes next to the old file, then rename over it: a crash leaves either the old
-      // file or the new one, plus at worst a stray .tmp that list() deletes.
-      // A fresh File per step: moveSync repoints its File at the target, which cleanup must never delete.
-      const tmp = () => new File(dir(folder, true), `${id}${EXT}${TMP}`);
+      // moveSync with overwrite is NOT an atomic rename: iOS and Android both delete the target first,
+      // then move. So the complete .tmp may be the only copy for a moment (and after a crash there);
+      // settleTmp, here and in list(), promotes it instead of deleting it.
+      let written = false;
       try {
-        if (tmp().exists) tmp().delete();
-        const t = tmp();
+        settleTmp(folder, id);
+        const t = tmpFile(folder, id, true);
         t.create();
         t.writeSync(bytes);
+        written = true; // from here on the .tmp is a complete copy of the new bytes
         t.moveSync(file(folder, id), { overwrite: true });
       } catch (e) {
         try {
-          const t = tmp();
-          if (t.exists) t.delete();
+          if (written) settleTmp(folder, id);
+          else if (file(folder, id).exists) {
+            // the target was never touched by this call: the .tmp is a partial write or a spare
+            const t = tmpFile(folder, id);
+            if (t.exists) t.delete();
+          }
+          // target missing and .tmp not ours: it may be the only copy (a promotion that failed); keep it
         } catch {
-          // keep the original failure
+          // keep the original failure; list() settles the .tmp later
         }
         throw e;
       }
@@ -74,17 +97,31 @@ export function createNativePhotoFs(accountKey: string): PhotoFs {
     list: (folder) => {
       const d = dir(folder, false);
       if (!d.exists) return [];
+      const files = d.list().filter((i): i is File => i instanceof File);
+      const names = new Set(files.map((f) => f.name));
       const ids: string[] = [];
-      for (const i of d.list()) {
-        if (!(i instanceof File)) continue;
-        if (i.name.endsWith(`${EXT}${TMP}`)) {
-          // left by a replace that was killed before its rename; the real file is intact
+      for (const f of files) {
+        if (f.name.endsWith(`${EXT}${TMP}`)) {
+          // left by a replace that did not finish (see settleTmp)
+          const id = f.name.slice(0, -(EXT.length + TMP.length));
+          if (names.has(`${id}${EXT}`)) continue; // ids come from the .jpg entry; settled below
           try {
-            i.delete();
+            settleTmp(folder, id);
+            ids.push(id);
           } catch {
             // the next list retries
           }
-        } else if (i.name.endsWith(EXT)) ids.push(i.name.slice(0, -EXT.length));
+        } else if (f.name.endsWith(EXT)) {
+          const id = f.name.slice(0, -EXT.length);
+          ids.push(id);
+          if (names.has(`${id}${EXT}${TMP}`)) {
+            try {
+              settleTmp(folder, id);
+            } catch {
+              // the next list retries
+            }
+          }
+        }
       }
       return ids;
     },

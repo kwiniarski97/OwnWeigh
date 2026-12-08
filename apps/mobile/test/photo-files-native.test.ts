@@ -1,11 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // In-memory stand-in for expo-file-system 58 with its throw rules:
-// delete/moveSync throw on a missing source, moveSync throws on an existing target.
+// delete/moveSync throw on a missing source, moveSync throws on an existing target. Like the real
+// iOS/Android code, an overwrite move deletes the target first and then moves (not atomic);
+// `failAfterTargetDelete` makes the next such move throw between the two steps.
 const mem = vi.hoisted(() => {
   const files = new Map<string, Uint8Array>();
   const dirs = new Set<string>();
   const closed: string[] = [];
+  const faults = { failAfterTargetDelete: 0 };
   const join = (parts: unknown[]) =>
     parts.map((p) => (typeof p === 'string' ? p : (p as { uri: string }).uri)).join('/');
   class Directory {
@@ -69,7 +72,14 @@ const mem = vi.hoisted(() => {
     moveSync(target: File, opts?: { overwrite?: boolean }) {
       const b = files.get(this.uri);
       if (!b) throw new Error('missing source');
-      if (files.has(target.uri) && !opts?.overwrite) throw new Error('target exists');
+      if (files.has(target.uri)) {
+        if (!opts?.overwrite) throw new Error('target exists');
+        files.delete(target.uri);
+        if (faults.failAfterTargetDelete > 0) {
+          faults.failAfterTargetDelete--;
+          throw new Error('move failed after deleting the target');
+        }
+      }
       files.delete(this.uri);
       files.set(target.uri, b);
       this.uri = target.uri;
@@ -79,6 +89,7 @@ const mem = vi.hoisted(() => {
     files,
     dirs,
     closed,
+    faults,
     Directory,
     File,
     Paths: { document: new Directory('doc'), cache: new Directory('cache') },
@@ -104,6 +115,7 @@ describe('createNativePhotoFs', () => {
   beforeEach(() => {
     mem.files.clear();
     mem.dirs.clear();
+    mem.faults.failAfterTargetDelete = 0;
   });
 
   it('move from staging replaces an existing own file', () => {
@@ -179,12 +191,64 @@ describe('createNativePhotoFs', () => {
     expect([...mem.files.keys()]).toEqual(['doc/photos/acc/p.jpg']);
   });
 
-  it('list ignores and deletes stray .tmp files', () => {
+  it('list deletes a .tmp file whose .jpg still exists', () => {
     const fs = createNativePhotoFs('acc');
     fs.write('own', 'p', A);
-    mem.files.set('doc/photos/acc/q.jpg.tmp', B);
+    mem.files.set('doc/photos/acc/p.jpg.tmp', B);
     expect(fs.list('own')).toEqual(['p']);
     expect([...mem.files.keys()]).toEqual(['doc/photos/acc/p.jpg']);
+    expect(Array.from(fs.read('own', 'p'))).toEqual([1]);
+  });
+
+  it('only a .tmp exists: list promotes it and read returns its bytes', () => {
+    const fs = createNativePhotoFs('acc');
+    fs.write('own', 'p', A);
+    mem.files.set('doc/photos/acc/q.jpg.tmp', B); // killed between the target delete and the rename
+    expect(fs.list('own').sort()).toEqual(['p', 'q']);
+    expect([...mem.files.keys()].sort()).toEqual(['doc/photos/acc/p.jpg', 'doc/photos/acc/q.jpg']);
+    expect(Array.from(fs.read('own', 'q'))).toEqual([2]);
+  });
+
+  it('target deleted, then the move threw: the photo is still there after list', () => {
+    const fs = createNativePhotoFs('acc');
+    fs.write('own', 'p', A);
+    mem.faults.failAfterTargetDelete = 1;
+    // replace promotes the complete .tmp itself; either way the new bytes survive
+    expect(() => fs.replace('own', 'p', B)).toThrow('move failed after deleting the target');
+    expect(fs.list('own')).toEqual(['p']);
+    expect(Array.from(fs.read('own', 'p'))).toEqual([2]);
+    expect(mem.files.has('doc/photos/acc/p.jpg.tmp')).toBe(false);
+  });
+
+  it('target deleted, move threw and the promotion failed too: list recovers the .tmp later', () => {
+    const fs = createNativePhotoFs('acc');
+    fs.write('own', 'p', A);
+    mem.faults.failAfterTargetDelete = 1;
+    const moveSync = mem.File.prototype.moveSync;
+    let calls = 0;
+    mem.File.prototype.moveSync = function (this: InstanceType<typeof mem.File>, t, o) {
+      calls++;
+      if (calls === 2) throw new Error('promotion failed');
+      return moveSync.call(this, t, o);
+    };
+    try {
+      expect(() => fs.replace('own', 'p', B)).toThrow('move failed after deleting the target');
+    } finally {
+      mem.File.prototype.moveSync = moveSync;
+    }
+    expect(mem.files.has('doc/photos/acc/p.jpg')).toBe(false);
+    expect(mem.files.has('doc/photos/acc/p.jpg.tmp')).toBe(true); // the only copy was kept
+    expect(fs.list('own')).toEqual(['p']);
+    expect(Array.from(fs.read('own', 'p'))).toEqual([2]);
+  });
+
+  it('replace with only a leftover .tmp (target missing) promotes it first, then replaces', () => {
+    const fs = createNativePhotoFs('acc');
+    fs.write('own', 'x', A); // creates the folder
+    mem.files.set('doc/photos/acc/p.jpg.tmp', A);
+    fs.replace('own', 'p', B);
+    expect(Array.from(fs.read('own', 'p'))).toEqual([2]);
+    expect(mem.files.has('doc/photos/acc/p.jpg.tmp')).toBe(false);
   });
 
   it("removeAllPhotoFolders deletes every account's own, shared and staging files", () => {
