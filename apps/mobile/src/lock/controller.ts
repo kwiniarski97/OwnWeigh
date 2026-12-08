@@ -189,8 +189,7 @@ export function createLockController(deps: {
     const run = (async () => {
       try {
         // No flag but no marker either: the lock was turned on before photos were encrypted.
-        const pending =
-          (await vault.getMigration()) !== null || !(await vault.photosSealed());
+        const pending = (await vault.getMigration()) !== null || !(await vault.photosSealed());
         // re-checked after the await: a lock, a disable or an enable may have started meanwhile
         const m = migrator;
         const k = key;
