@@ -22,6 +22,16 @@ export function subscribeAppState(onActive: () => void): () => void {
   return () => sub.remove();
 }
 
+/** Foreground/background transitions for the app lock. `inactive` (system dialogs, the camera hand-off on iOS) is ignored. */
+export function subscribeAppStateChange(
+  onChange: (s: 'active' | 'background') => void,
+): () => void {
+  const sub = AppState.addEventListener('change', (s) => {
+    if (s === 'active' || s === 'background') onChange(s);
+  });
+  return () => sub.remove();
+}
+
 export function subscribeNetwork(onChange: (connected: boolean) => void): () => void {
   // The first real state is the baseline: prime it so a later reconnect is seen as a transition.
   void getNetworkStateAsync()

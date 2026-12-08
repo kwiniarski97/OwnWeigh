@@ -8,6 +8,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { PaperProvider } from 'react-native-paper';
 import { SessionProvider, useSession } from '../src/auth/session';
 import { initI18n } from '../src/i18n';
+import { LockProvider, useLock } from '../src/lock/LockProvider';
 import { ReminderScheduler } from '../src/reminders/ReminderScheduler';
 import { ownsMedicationIn, shouldHandleTap } from '../src/reminders/tap';
 import { navigationTheme } from '../src/theme/navigation';
@@ -40,6 +41,20 @@ function NotificationTapHandler() {
   return null;
 }
 
+/** Sync was paused while locked; catch up as soon as the app is unlocked. */
+function SyncOnUnlock() {
+  const { engine } = useSession();
+  const { status } = useLock();
+  const previous = useRef(status);
+
+  useEffect(() => {
+    if (previous.current !== 'unlocked' && status === 'unlocked') void engine?.syncNow();
+    previous.current = status;
+  }, [status, engine]);
+
+  return null;
+}
+
 function RootLayout() {
   const [ready, setReady] = useState(false);
   const theme = useAppTheme();
@@ -61,37 +76,40 @@ function RootLayout() {
       <PaperProvider theme={theme}>
         <ThemeProvider value={navigationTheme(theme)}>
           <StatusBar style={theme.dark ? 'light' : 'dark'} />
-          <SessionProvider>
-            <Stack
-              screenOptions={{
-                headerShown: false,
-                contentStyle: { backgroundColor: theme.colors.background },
-              }}
-            >
-              <Stack.Screen
-                name="log/weight"
-                options={{ presentation: 'formSheet', sheetAllowedDetents: 'fitToContents' }}
-              />
-              <Stack.Screen
-                name="log/measurements"
-                options={{ presentation: 'formSheet', sheetAllowedDetents: 'fitToContents' }}
-              />
-              <Stack.Screen
-                name="log/shot"
-                options={{ presentation: 'formSheet', sheetAllowedDetents: 'fitToContents' }}
-              />
-              <Stack.Screen
-                name="log/checkin"
-                options={{ presentation: 'formSheet', sheetAllowedDetents: 'fitToContents' }}
-              />
-              <Stack.Screen
-                name="log/photo"
-                options={{ presentation: 'formSheet', sheetAllowedDetents: 'fitToContents' }}
-              />
-            </Stack>
-            <ReminderScheduler />
-            <NotificationTapHandler />
-          </SessionProvider>
+          <LockProvider>
+            <SessionProvider>
+              <Stack
+                screenOptions={{
+                  headerShown: false,
+                  contentStyle: { backgroundColor: theme.colors.background },
+                }}
+              >
+                <Stack.Screen
+                  name="log/weight"
+                  options={{ presentation: 'formSheet', sheetAllowedDetents: 'fitToContents' }}
+                />
+                <Stack.Screen
+                  name="log/measurements"
+                  options={{ presentation: 'formSheet', sheetAllowedDetents: 'fitToContents' }}
+                />
+                <Stack.Screen
+                  name="log/shot"
+                  options={{ presentation: 'formSheet', sheetAllowedDetents: 'fitToContents' }}
+                />
+                <Stack.Screen
+                  name="log/checkin"
+                  options={{ presentation: 'formSheet', sheetAllowedDetents: 'fitToContents' }}
+                />
+                <Stack.Screen
+                  name="log/photo"
+                  options={{ presentation: 'formSheet', sheetAllowedDetents: 'fitToContents' }}
+                />
+              </Stack>
+              <ReminderScheduler />
+              <NotificationTapHandler />
+              <SyncOnUnlock />
+            </SessionProvider>
+          </LockProvider>
         </ThemeProvider>
       </PaperProvider>
     </GestureHandlerRootView>

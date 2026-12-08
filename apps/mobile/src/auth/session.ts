@@ -39,6 +39,7 @@ import {
 } from './accounts';
 import { refresh, signIn as oidcSignIn, SignInCancelledError } from './oidc';
 import { persistSignIn, signInWhenSignedOut } from './sign-in-flow';
+import { useLock } from '../lock/LockProvider';
 import { secureStorage } from './secure-storage';
 import { memoryStorage, TokenStore, type Tokens } from './token-store';
 
@@ -167,12 +168,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [inProgress, setInProgress] = useState(false);
   const activeRef = useRef<Active | null>(null);
   const tooOldRef = useRef(false);
+  // The sync triggers outlive renders, so they read the latest lock state through a ref.
+  const lock = useLock();
+  const lockRef = useRef(lock);
+  lockRef.current = lock;
 
   const commit = useCallback((next: Active | null) => {
     activeRef.current = next;
     setActive(next);
   }, []);
-  const shouldSync = useCallback(() => !tooOldRef.current, []);
+  const shouldSync = useCallback(() => !tooOldRef.current && !lockRef.current.isLocked(), []);
   const markTooOld = useCallback((value: boolean) => {
     tooOldRef.current = value;
     setAppTooOld(value);

@@ -1,0 +1,40 @@
+import { createContext, useContext, useEffect, useRef, useSyncExternalStore } from 'react';
+import type { ReactNode } from 'react';
+import { subscribeAppStateChange } from '../sync/native-sources';
+import { createLockController, type LockController, type LockState } from './controller';
+import { setSecureWindow } from './screen-capture';
+import { nativeVault } from './vault-native';
+
+export type LockApi = LockState &
+  Omit<LockController, 'getState' | 'subscribe' | 'init' | 'dispose'>;
+
+const LockContext = createContext<LockController | null>(null);
+
+export function LockProvider({ children }: { children: ReactNode }) {
+  const ref = useRef<LockController | null>(null);
+  ref.current ??= createLockController({
+    vault: nativeVault,
+    appState: subscribeAppStateChange,
+    now: Date.now,
+  });
+  const controller = ref.current;
+  const status = useSyncExternalStore(controller.subscribe, () => controller.getState().status);
+
+  useEffect(() => {
+    void controller.init();
+    return () => controller.dispose();
+  }, [controller]);
+
+  useEffect(() => {
+    if (status !== 'loading') setSecureWindow(status !== 'off');
+  }, [status]);
+
+  return <LockContext.Provider value={controller}>{children}</LockContext.Provider>;
+}
+
+export function useLock(): LockApi {
+  const controller = useContext(LockContext);
+  if (!controller) throw new Error('useLock outside LockProvider');
+  const state = useSyncExternalStore(controller.subscribe, controller.getState);
+  return { ...controller, ...state };
+}
