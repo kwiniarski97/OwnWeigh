@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mem = vi.hoisted(() => {
   const files = new Map<string, Uint8Array>();
   const dirs = new Set<string>();
+  const closed: string[] = [];
   const join = (parts: unknown[]) =>
     parts.map((p) => (typeof p === 'string' ? p : (p as { uri: string }).uri)).join('/');
   class Directory {
@@ -49,6 +50,14 @@ const mem = vi.hoisted(() => {
     writeSync(bytes: Uint8Array) {
       files.set(this.uri, bytes.slice());
     }
+    open() {
+      const b = files.get(this.uri);
+      if (!b) throw new Error('missing file');
+      return {
+        readBytesSync: (n: number) => b.slice(0, n),
+        close: () => void closed.push(this.uri),
+      };
+    }
     bytesSync() {
       const b = files.get(this.uri);
       if (!b) throw new Error('missing file');
@@ -69,13 +78,19 @@ const mem = vi.hoisted(() => {
   return {
     files,
     dirs,
+    closed,
     Directory,
     File,
     Paths: { document: new Directory('doc'), cache: new Directory('cache') },
   };
 });
 
-vi.mock('expo-file-system', () => ({ Directory: mem.Directory, File: mem.File, Paths: mem.Paths }));
+vi.mock('expo-file-system', () => ({
+  Directory: mem.Directory,
+  File: mem.File,
+  FileMode: { ReadOnly: 0 },
+  Paths: mem.Paths,
+}));
 
 import {
   createNativePhotoFs,
@@ -98,6 +113,16 @@ describe('createNativePhotoFs', () => {
     fs.move('staging', 'own', 'p');
     expect(Array.from(fs.read('own', 'p'))).toEqual([2]);
     expect(fs.exists('staging', 'p')).toBe(false);
+  });
+
+  it('readHead returns at most the first bytes and closes the handle', () => {
+    const fs = createNativePhotoFs('acc');
+    fs.write('own', 'p', new Uint8Array([1, 2, 3, 4, 5]));
+    fs.write('own', 'short', A);
+    mem.closed.length = 0;
+    expect(Array.from(fs.readHead('own', 'p', 4))).toEqual([1, 2, 3, 4]);
+    expect(Array.from(fs.readHead('own', 'short', 4))).toEqual([1]);
+    expect(mem.closed).toHaveLength(2);
   });
 
   it('a failed move leaves the existing target file alone', () => {

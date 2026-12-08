@@ -21,8 +21,18 @@ export function createNativeViewStore(accountKey: string): ViewStore {
       const d = dir();
       if (!d.exists) d.create({ intermediates: true, idempotent: true });
       const f = file(name);
-      if (!f.exists) f.create();
-      f.writeSync(bytes);
+      try {
+        if (!f.exists) f.create();
+        f.writeSync(bytes);
+      } catch (e) {
+        // a partial view would be reused forever
+        try {
+          if (f.exists) f.delete();
+        } catch {
+          // keep the original failure
+        }
+        throw e;
+      }
     },
     remove: (name) => {
       const f = file(name);

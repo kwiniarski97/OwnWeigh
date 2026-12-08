@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   createEncryptedPhotoFs,
   PhotoLockedError,
@@ -134,6 +134,8 @@ describe('createEncryptedPhotoFs', () => {
     const { fs, views } = setup();
     fs.write('own', 'a', JPEG);
     fs.uri('own', 'a');
+    views.files.set('shared-a.jpg', JPEG);
+    views.files.set('staging-a.jpg', JPEG);
     fs.write('own', 'a', Uint8Array.from([0xff, 0xd8, 0xff, 9]));
     expect(views.files.size).toBe(0);
   });
@@ -142,6 +144,8 @@ describe('createEncryptedPhotoFs', () => {
     const { fs, state, views, inner } = setup();
     fs.write('own', 'a', JPEG);
     fs.uri('own', 'a');
+    views.files.set('shared-a.jpg', JPEG);
+    views.files.set('staging-a.jpg', JPEG);
     state.mode = { kind: 'locked' };
     fs.remove('own', 'a');
     expect(views.files.size).toBe(0);
@@ -163,5 +167,26 @@ describe('createEncryptedPhotoFs', () => {
     state.mode = { kind: 'locked' };
     expect(fs.exists('own', 'a')).toBe(true);
     expect(fs.list('own')).toEqual(['a']);
+  });
+
+  it('uri of a tampered sealed file throws PhotoCryptoError and writes no view', () => {
+    const { fs, inner, views } = setup();
+    fs.write('own', 'a', JPEG);
+    const raw = inner.files.own.get('a')!.slice();
+    raw[raw.length - 1] ^= 1;
+    inner.files.own.set('a', raw);
+    expect(() => fs.uri('own', 'a')).toThrow(PhotoCryptoError);
+    expect(views.files.size).toBe(0);
+  });
+
+  it('uri of a plaintext file in mode off does not read the whole file', () => {
+    const { fs, inner, state } = setup({ kind: 'off' });
+    inner.files.own.set('a', JPEG);
+    const spy = vi.spyOn(inner, 'read');
+    expect(fs.uri('own', 'a')).toBe(inner.uri('own', 'a'));
+    expect(spy).not.toHaveBeenCalled();
+    state.mode = { kind: 'locked' };
+    fs.uri('own', 'a');
+    expect(spy).not.toHaveBeenCalled();
   });
 });

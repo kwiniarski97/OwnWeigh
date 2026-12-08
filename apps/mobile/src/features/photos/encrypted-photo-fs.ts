@@ -32,6 +32,10 @@ export function createEncryptedPhotoFs(deps: {
     for (const folder of FOLDERS) views.remove(viewName(folder, id));
   };
 
+  const MAGIC_BYTES = 4;
+  const sealedOnDisk = (folder: PhotoFolder, id: string) =>
+    isSealed(inner.readHead(folder, id, MAGIC_BYTES));
+
   const open = (id: string, raw: Uint8Array): Uint8Array => {
     const m = mode();
     if (m.kind !== 'key') throw new PhotoLockedError('photo is locked');
@@ -40,15 +44,14 @@ export function createEncryptedPhotoFs(deps: {
 
   return {
     exists: (folder, id) => inner.exists(folder, id),
+    readHead: (folder, id, length) => inner.readHead(folder, id, length),
     list: (folder) => inner.list(folder),
     uri: (folder, id) => {
       if (!inner.exists(folder, id)) return inner.uri(folder, id);
-      const raw = inner.read(folder, id);
-      if (!isSealed(raw)) return inner.uri(folder, id);
-      const m = mode();
-      if (m.kind !== 'key') throw new PhotoLockedError('photo is locked');
+      if (!sealedOnDisk(folder, id)) return inner.uri(folder, id);
       const name = viewName(folder, id);
-      if (!views.exists(name)) views.write(name, openPhoto(aes, m.key, id, raw));
+      if (mode().kind !== 'key') throw new PhotoLockedError('photo is locked');
+      if (!views.exists(name)) views.write(name, open(id, inner.read(folder, id)));
       return views.uri(name);
     },
     write: (folder, id, bytes) => {
@@ -62,8 +65,8 @@ export function createEncryptedPhotoFs(deps: {
       );
     },
     read: (folder, id) => {
-      const raw = inner.read(folder, id);
-      return isSealed(raw) ? open(id, raw) : raw;
+      if (!sealedOnDisk(folder, id)) return inner.read(folder, id);
+      return open(id, inner.read(folder, id));
     },
     move: (from, to, id) => {
       inner.move(from, to, id);

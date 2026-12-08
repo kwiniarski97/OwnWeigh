@@ -1,4 +1,4 @@
-import { Directory, File, Paths } from 'expo-file-system';
+import { Directory, File, FileMode, Paths } from 'expo-file-system';
 import type { PhotoFolder, PhotoFs } from './photo-files';
 
 const EXT = '.jpg';
@@ -32,6 +32,14 @@ export function createNativePhotoFs(accountKey: string): PhotoFs {
       f.writeSync(bytes);
     },
     read: (folder, id) => file(folder, id).bytesSync(),
+    readHead: (folder, id, length) => {
+      const handle = file(folder, id).open(FileMode.ReadOnly);
+      try {
+        return handle.readBytesSync(length);
+      } finally {
+        handle.close();
+      }
+    },
     move: (from, to, id) => {
       // overwrite instead of delete-first: a missing source must not cost the existing target.
       file(from, id).moveSync(file(to, id, true), { overwrite: true });

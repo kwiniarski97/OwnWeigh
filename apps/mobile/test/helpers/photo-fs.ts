@@ -23,6 +23,7 @@ export function makeMemoryPhotoFs(): PhotoFs & {
     uri: (folder, id) => `mem://${folder}/${id}.jpg`,
     write: (folder, id, bytes) => void files[folder].set(id, bytes),
     read,
+    readHead: (folder, id, length) => read(folder, id).slice(0, length),
     move: (from, to, id) => {
       const bytes = read(from, id);
       files[from].delete(id);

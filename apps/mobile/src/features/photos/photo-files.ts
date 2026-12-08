@@ -12,6 +12,8 @@ export type PhotoFs = {
   uri(folder: PhotoFolder, id: string): string;
   write(folder: PhotoFolder, id: string, bytes: Uint8Array): void;
   read(folder: PhotoFolder, id: string): Uint8Array;
+  /** The first `length` bytes (fewer if the file is shorter), without reading the whole file. */
+  readHead(folder: PhotoFolder, id: string, length: number): Uint8Array;
   /** Moves a file between folders (staging → own). */
   move(from: PhotoFolder, to: PhotoFolder, id: string): void;
   /** A missing file is fine. */
