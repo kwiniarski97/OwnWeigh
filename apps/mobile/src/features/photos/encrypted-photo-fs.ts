@@ -42,6 +42,10 @@ export function createEncryptedPhotoFs(deps: {
     return openPhoto(aes, m.key, id, raw);
   };
 
+  /** The bytes to put on disk for a write in mode `off` or `key`. */
+  const stored = (m: Exclude<PhotoKeyMode, { kind: 'locked' }>, id: string, bytes: Uint8Array) =>
+    m.kind === 'key' ? sealPhoto(aes, m.key, id, bytes, randomBytes) : bytes;
+
   return {
     exists: (folder, id) => inner.exists(folder, id),
     readHead: (folder, id, length) => inner.readHead(folder, id, length),
@@ -58,11 +62,13 @@ export function createEncryptedPhotoFs(deps: {
       const m = mode();
       if (m.kind === 'locked') throw new PhotoLockedError('photo is locked');
       dropViews(id);
-      inner.write(
-        folder,
-        id,
-        m.kind === 'key' ? sealPhoto(aes, m.key, id, bytes, randomBytes) : bytes,
-      );
+      inner.write(folder, id, stored(m, id, bytes));
+    },
+    replace: (folder, id, bytes) => {
+      const m = mode();
+      dropViews(id);
+      if (m.kind === 'locked') throw new PhotoLockedError('photo is locked');
+      inner.replace(folder, id, stored(m, id, bytes));
     },
     read: (folder, id) => {
       if (!sealedOnDisk(folder, id)) return inner.read(folder, id);

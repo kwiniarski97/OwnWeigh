@@ -242,4 +242,26 @@ describe('vault', () => {
     }
     expect(await make().unlockWithPin('123456')).toMatchObject({ ok: true });
   });
+
+  it('migration flag round-trips and reset clears it', async () => {
+    const { vault, store, make } = setup();
+    expect(await vault.getMigration()).toBeNull();
+    await vault.setMigration('encrypting');
+    expect(await make().getMigration()).toBe('encrypting');
+    expect(await store.getItem('ow.lock.migration')).toBe('encrypting');
+    await vault.setMigration('decrypting');
+    expect(await vault.getMigration()).toBe('decrypting');
+    await vault.setMigration(null);
+    expect(await vault.getMigration()).toBeNull();
+    expect(await store.getItem('ow.lock.migration')).toBeNull();
+    await vault.setMigration('decrypting');
+    await vault.reset();
+    expect(await vault.getMigration()).toBeNull();
+  });
+
+  it('an unknown stored migration value reads as null', async () => {
+    const { vault, store } = setup();
+    await store.setItem('ow.lock.migration', 'garbage');
+    expect(await vault.getMigration()).toBeNull();
+  });
 });

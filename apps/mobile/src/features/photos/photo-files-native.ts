@@ -3,6 +3,7 @@ import type { PhotoFolder, PhotoFs } from './photo-files';
 import { VIEW_ROOT } from './view-store';
 
 const EXT = '.jpg';
+const TMP = '.tmp';
 
 /**
  * PhotoFs on app-private storage. Only the synchronous File API is used, so a
@@ -41,6 +42,27 @@ export function createNativePhotoFs(accountKey: string): PhotoFs {
         handle.close();
       }
     },
+    replace: (folder, id, bytes) => {
+      // Write the new bytes next to the old file, then rename over it: a crash leaves either the old
+      // file or the new one, plus at worst a stray .tmp that list() deletes.
+      // A fresh File per step: moveSync repoints its File at the target, which cleanup must never delete.
+      const tmp = () => new File(dir(folder, true), `${id}${EXT}${TMP}`);
+      try {
+        if (tmp().exists) tmp().delete();
+        const t = tmp();
+        t.create();
+        t.writeSync(bytes);
+        t.moveSync(file(folder, id), { overwrite: true });
+      } catch (e) {
+        try {
+          const t = tmp();
+          if (t.exists) t.delete();
+        } catch {
+          // keep the original failure
+        }
+        throw e;
+      }
+    },
     move: (from, to, id) => {
       // overwrite instead of delete-first: a missing source must not cost the existing target.
       file(from, id).moveSync(file(to, id, true), { overwrite: true });
@@ -52,10 +74,19 @@ export function createNativePhotoFs(accountKey: string): PhotoFs {
     list: (folder) => {
       const d = dir(folder, false);
       if (!d.exists) return [];
-      return d
-        .list()
-        .filter((i): i is File => i instanceof File && i.name.endsWith(EXT))
-        .map((f) => f.name.slice(0, -EXT.length));
+      const ids: string[] = [];
+      for (const i of d.list()) {
+        if (!(i instanceof File)) continue;
+        if (i.name.endsWith(`${EXT}${TMP}`)) {
+          // left by a replace that was killed before its rename; the real file is intact
+          try {
+            i.delete();
+          } catch {
+            // the next list retries
+          }
+        } else if (i.name.endsWith(EXT)) ids.push(i.name.slice(0, -EXT.length));
+      }
+      return ids;
     },
     removeAll: () => {
       for (const folder of Object.keys(dirs) as PhotoFolder[]) {

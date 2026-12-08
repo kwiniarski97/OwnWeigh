@@ -39,6 +39,8 @@ export type PinResult =
 export type BioResult =
   { ok: true; key: Uint8Array } | { ok: false; reason: 'cancelled' | 'unavailable' };
 export type BioState = 'off' | 'on' | 'broken';
+/** A photo migration that was started and not finished (crash resume). */
+export type Migration = 'encrypting' | 'decrypting';
 
 export type Vault = {
   isEnabled(): Promise<boolean>;
@@ -54,10 +56,13 @@ export type Vault = {
   disableBiometrics(): Promise<void>;
   getAutoLockMs(): Promise<number>;
   setAutoLockMs(ms: number): Promise<void>;
+  getMigration(): Promise<Migration | null>;
+  setMigration(m: Migration | null): Promise<void>;
 };
 
 const CONFIG_KEY = 'ow.lock.config';
 const ATTEMPTS_KEY = 'ow.lock.attempts';
+const MIGRATION_KEY = 'ow.lock.migration';
 const PIN_PATTERN = /^\d{6}$/;
 
 type Config = { v: 1; autoLockMs: number; pinWrap: string; bio: BioState };
@@ -130,6 +135,7 @@ export function createVault(deps: VaultDeps): Vault {
   async function clearAll() {
     await store.deleteItem(CONFIG_KEY);
     await store.deleteItem(ATTEMPTS_KEY);
+    await store.deleteItem(MIGRATION_KEY);
     await bio.remove();
   }
 
@@ -211,6 +217,16 @@ export function createVault(deps: VaultDeps): Vault {
         throw new Error('invalid_auto_lock');
       const config = await readConfig();
       if (config) await writeConfig({ ...config, autoLockMs: ms });
+    },
+
+    async getMigration() {
+      const m = await store.getItem(MIGRATION_KEY);
+      return m === 'encrypting' || m === 'decrypting' ? m : null;
+    },
+
+    async setMigration(m) {
+      if (m === null) await store.deleteItem(MIGRATION_KEY);
+      else await store.setItem(MIGRATION_KEY, m);
     },
   };
 }

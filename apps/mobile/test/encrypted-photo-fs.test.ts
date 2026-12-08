@@ -189,4 +189,27 @@ describe('createEncryptedPhotoFs', () => {
     fs.uri('own', 'a');
     expect(spy).not.toHaveBeenCalled();
   });
+
+  it('replace seals in mode key, stays plaintext in mode off, throws when locked, and drops views', () => {
+    const { fs, inner, views, state } = setup();
+    inner.files.own.set('a', JPEG);
+    views.write('own-a.jpg', JPEG);
+    views.write('staging-a.jpg', JPEG);
+    fs.replace('own', 'a', JPEG);
+    expect(new TextDecoder().decode(inner.files.own.get('a')!.subarray(0, 4))).toBe('OWP1');
+    expect(fs.read('own', 'a')).toEqual(JPEG);
+    expect(views.files.size).toBe(0);
+    state.mode = { kind: 'off' };
+    views.write('own-a.jpg', JPEG);
+    fs.replace('own', 'a', JPEG);
+    expect(inner.files.own.get('a')).toEqual(JPEG);
+    expect(views.files.size).toBe(0);
+    state.mode = { kind: 'locked' };
+    views.write('own-a.jpg', JPEG);
+    expect(() => fs.replace('own', 'a', Uint8Array.from([0xff, 0xd8, 0xff, 9]))).toThrow(
+      PhotoLockedError,
+    );
+    expect(inner.files.own.get('a')).toEqual(JPEG);
+    expect(views.files.size).toBe(0);
+  });
 });

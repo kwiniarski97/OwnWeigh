@@ -14,6 +14,11 @@ export type PhotoFs = {
   read(folder: PhotoFolder, id: string): Uint8Array;
   /** The first `length` bytes (fewer if the file is shorter), without reading the whole file. */
   readHead(folder: PhotoFolder, id: string, length: number): Uint8Array;
+  /**
+   * Overwrites an existing file with new bytes without ever leaving it missing or half-written: the old
+   * bytes stay until the new ones are complete. Used by the lock migrations.
+   */
+  replace(folder: PhotoFolder, id: string, bytes: Uint8Array): void;
   /** Moves a file between folders (staging → own). */
   move(from: PhotoFolder, to: PhotoFolder, id: string): void;
   /** A missing file is fine. */

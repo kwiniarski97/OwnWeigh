@@ -22,6 +22,7 @@ export function makeMemoryPhotoFs(): PhotoFs & {
     exists: (folder, id) => files[folder].has(id),
     uri: (folder, id) => `mem://${folder}/${id}.jpg`,
     write: (folder, id, bytes) => void files[folder].set(id, bytes),
+    replace: (folder, id, bytes) => void files[folder].set(id, bytes),
     read,
     readHead: (folder, id, length) => read(folder, id).slice(0, length),
     move: (from, to, id) => {

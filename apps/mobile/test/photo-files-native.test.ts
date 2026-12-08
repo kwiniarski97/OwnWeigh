@@ -146,6 +146,47 @@ describe('createNativePhotoFs', () => {
     expect(other.list('own')).toEqual(['c']);
   });
 
+  it('replace swaps the bytes through a .tmp file and leaves no .tmp behind', () => {
+    const fs = createNativePhotoFs('acc');
+    fs.write('own', 'p', A);
+    fs.replace('own', 'p', B);
+    expect(Array.from(fs.read('own', 'p'))).toEqual([2]);
+    expect([...mem.files.keys()]).toEqual(['doc/photos/acc/p.jpg']);
+  });
+
+  it('replace over a leftover .tmp file still works', () => {
+    const fs = createNativePhotoFs('acc');
+    fs.write('own', 'p', A);
+    mem.files.set('doc/photos/acc/p.jpg.tmp', new Uint8Array([9, 9, 9]));
+    fs.replace('own', 'p', B);
+    expect(Array.from(fs.read('own', 'p'))).toEqual([2]);
+    expect(mem.files.has('doc/photos/acc/p.jpg.tmp')).toBe(false);
+  });
+
+  it('a failed replace keeps the old file and removes the .tmp file', () => {
+    const fs = createNativePhotoFs('acc');
+    fs.write('own', 'p', A);
+    const moveSync = mem.File.prototype.moveSync;
+    mem.File.prototype.moveSync = () => {
+      throw new Error('disk full');
+    };
+    try {
+      expect(() => fs.replace('own', 'p', B)).toThrow('disk full');
+    } finally {
+      mem.File.prototype.moveSync = moveSync;
+    }
+    expect(Array.from(fs.read('own', 'p'))).toEqual([1]);
+    expect([...mem.files.keys()]).toEqual(['doc/photos/acc/p.jpg']);
+  });
+
+  it('list ignores and deletes stray .tmp files', () => {
+    const fs = createNativePhotoFs('acc');
+    fs.write('own', 'p', A);
+    mem.files.set('doc/photos/acc/q.jpg.tmp', B);
+    expect(fs.list('own')).toEqual(['p']);
+    expect([...mem.files.keys()]).toEqual(['doc/photos/acc/p.jpg']);
+  });
+
   it("removeAllPhotoFolders deletes every account's own, shared and staging files", () => {
     const fs = createNativePhotoFs('acc');
     const other = createNativePhotoFs('other');

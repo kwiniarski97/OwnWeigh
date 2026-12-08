@@ -223,6 +223,252 @@ describe('lock controller', () => {
     expect(t.controller.getState().status).toBe('locked');
   });
 
+  describe('photo key mode and migrations', () => {
+    function fakeMigrator(t: ReturnType<typeof setup>) {
+      const calls: string[] = [];
+      const keys: Uint8Array[] = [];
+      const m = {
+        calls,
+        keys,
+        failEncrypt: false,
+        failDecrypt: false,
+        encryptAll(key: Uint8Array) {
+          calls.push('encryptAll');
+          keys.push(key.slice());
+          if (m.failEncrypt) throw new Error('disk full');
+        },
+        decryptAll(key: Uint8Array) {
+          calls.push('decryptAll');
+          keys.push(key.slice());
+          if (m.failDecrypt) throw new Error('disk full');
+        },
+      };
+      const reset = t.vault.reset;
+      t.vault.reset = async () => {
+        calls.push('vault.reset');
+        await reset();
+      };
+      t.controller.setPhotoMigrator(m);
+      return m;
+    }
+
+    it('enable runs encryptAll with the data key and clears the flag', async () => {
+      const t = setup();
+      await t.controller.init();
+      const m = fakeMigrator(t);
+      await t.controller.enable('123456');
+      expect(m.calls).toEqual(['encryptAll']);
+      expect(m.keys[0]).toEqual(t.controller.getDataKey());
+      expect(await t.vault.getMigration()).toBeNull();
+    });
+
+    it('enable with a throwing encryptAll still enables and keeps the flag', async () => {
+      const t = setup();
+      await t.controller.init();
+      const m = fakeMigrator(t);
+      m.failEncrypt = true;
+      await t.controller.enable('123456');
+      expect(t.controller.getState().status).toBe('unlocked');
+      expect(await t.vault.isEnabled()).toBe(true);
+      expect(await t.vault.getMigration()).toBe('encrypting');
+    });
+
+    it('the next unlock resumes a pending migration', async () => {
+      const t = setup();
+      await t.controller.init();
+      const m = fakeMigrator(t);
+      m.failEncrypt = true;
+      await t.controller.enable('123456');
+      const key = t.controller.getDataKey()!.slice();
+      t.controller.lockNow();
+      m.failEncrypt = false;
+      m.calls.length = 0;
+      m.keys.length = 0;
+      await t.controller.unlockWithPin('123456');
+      expect(m.calls).toEqual(['encryptAll']);
+      expect(m.keys[0]).toEqual(key);
+      expect(await t.vault.getMigration()).toBeNull();
+      // nothing pending: the next unlock runs nothing
+      t.controller.lockNow();
+      await t.controller.unlockWithPin('123456');
+      expect(m.calls).toEqual(['encryptAll']);
+    });
+
+    it('a pending decrypt is resumed by a biometric unlock', async () => {
+      const t = await unlocked();
+      expect(await t.controller.enableBiometrics()).toBe(true);
+      const m = fakeMigrator(t);
+      await t.vault.setMigration('decrypting');
+      t.controller.lockNow();
+      await t.controller.unlockWithBiometrics();
+      expect(m.calls).toEqual(['decryptAll']);
+      expect(await t.vault.getMigration()).toBeNull();
+    });
+
+    it('a failing resume is swallowed, keeps the flag and is retried at the next unlock', async () => {
+      const t = setup();
+      await t.vault.enable('123456');
+      await t.vault.setMigration('encrypting');
+      await t.controller.init();
+      const m = fakeMigrator(t);
+      m.failEncrypt = true;
+      expect((await t.controller.unlockWithPin('123456')).ok).toBe(true);
+      expect(t.controller.getState().status).toBe('unlocked');
+      expect(await t.vault.getMigration()).toBe('encrypting');
+      t.controller.lockNow();
+      m.failEncrypt = false;
+      await t.controller.unlockWithPin('123456');
+      expect(m.calls).toEqual(['encryptAll', 'encryptAll']);
+      expect(await t.vault.getMigration()).toBeNull();
+    });
+
+    it('two unlocks at once resume the migration only once', async () => {
+      const t = await unlocked();
+      expect(await t.controller.enableBiometrics()).toBe(true);
+      const m = fakeMigrator(t);
+      await t.vault.setMigration('encrypting');
+      t.controller.lockNow();
+      await Promise.all([
+        t.controller.unlockWithBiometrics(),
+        t.controller.unlockWithBiometrics(),
+        t.controller.unlockWithPin('123456'),
+      ]);
+      expect(m.calls).toEqual(['encryptAll']);
+    });
+
+    it('disable decrypts before the wrap is deleted', async () => {
+      const t = await unlocked();
+      const m = fakeMigrator(t);
+      let flagDuringDecrypt: string | null = null;
+      const decryptAll = m.decryptAll;
+      m.decryptAll = (key) => {
+        void t.vault.getMigration().then((f) => (flagDuringDecrypt = f));
+        decryptAll(key);
+      };
+      const r = await t.controller.disable('123456');
+      expect(r.ok).toBe(true);
+      expect(m.calls).toEqual(['decryptAll', 'vault.reset']);
+      expect(flagDuringDecrypt).toBe('decrypting');
+      expect(await t.vault.getMigration()).toBeNull();
+      expect(await t.vault.isEnabled()).toBe(false);
+      expect(t.controller.getState().status).toBe('off');
+      expect(t.controller.getDataKey()).toBeNull();
+    });
+
+    it('disable with a throwing decryptAll returns reason error, status stays unlocked, wrap kept', async () => {
+      const t = await unlocked();
+      const m = fakeMigrator(t);
+      m.failDecrypt = true;
+      expect(await t.controller.disable('123456')).toEqual({
+        ok: false,
+        reason: 'error',
+        retryAfterMs: 0,
+      });
+      expect(m.calls).toEqual(['decryptAll']);
+      expect(t.controller.getState().status).toBe('unlocked');
+      expect(t.controller.getDataKey()).toHaveLength(32);
+      expect(t.controller.photoMode().kind).toBe('key');
+      expect(await t.vault.isEnabled()).toBe(true);
+      expect(await t.vault.getMigration()).toBe('decrypting');
+      m.failDecrypt = false;
+      expect((await t.controller.disable('123456')).ok).toBe(true);
+      expect(t.controller.getState().status).toBe('off');
+    });
+
+    it('disable with a failing wrap delete returns reason error and keeps the lock', async () => {
+      const t = await unlocked();
+      const m = fakeMigrator(t);
+      t.vault.reset = async () => {
+        throw new Error('keystore');
+      };
+      expect(await t.controller.disable('123456')).toMatchObject({ ok: false, reason: 'error' });
+      expect(m.calls).toEqual(['decryptAll']);
+      expect(t.controller.getState().status).toBe('unlocked');
+      expect(t.controller.photoMode().kind).toBe('key');
+    });
+
+    it('a reset that deleted the wrap and then failed still ends off, never back to sealing', async () => {
+      const t = await unlocked();
+      const m = fakeMigrator(t);
+      const reset = t.vault.reset;
+      t.vault.reset = async () => {
+        await reset();
+        throw new Error('bio remove failed');
+      };
+      expect((await t.controller.disable('123456')).ok).toBe(true);
+      expect(m.calls).toEqual(['decryptAll', 'vault.reset']);
+      expect(t.controller.getState().status).toBe('off');
+      expect(t.controller.photoMode()).toEqual({ kind: 'off' });
+    });
+
+    it('photo writes between the decrypt and the wrap delete are plaintext', async () => {
+      const t = await unlocked();
+      const m = fakeMigrator(t);
+      const modes: string[] = [];
+      const setMigration = t.vault.setMigration;
+      t.vault.setMigration = async (f) => {
+        modes.push(t.controller.photoMode().kind);
+        await setMigration(f);
+      };
+      const reset = t.vault.reset;
+      t.vault.reset = async () => {
+        modes.push(t.controller.photoMode().kind);
+        await reset();
+      };
+      await t.controller.disable('123456');
+      expect(m.calls).toEqual(['decryptAll', 'vault.reset']);
+      // before the decrypt: key (decryptAll still converts what is written); after it: off
+      expect(modes).toEqual(['key', 'off', 'off']);
+    });
+
+    it('a wrong PIN on disable decrypts nothing', async () => {
+      const t = await unlocked();
+      const m = fakeMigrator(t);
+      expect(await t.controller.disable('000000')).toMatchObject({
+        ok: false,
+        reason: 'wrong_pin',
+      });
+      expect(m.calls).toEqual([]);
+      expect(await t.vault.getMigration()).toBeNull();
+      expect(await t.vault.isEnabled()).toBe(true);
+    });
+
+    it('disable with no migrator still sets and clears the flag and turns the lock off', async () => {
+      const t = await unlocked();
+      const seen: (string | null)[] = [];
+      const setMigration = t.vault.setMigration;
+      t.vault.setMigration = async (m) => {
+        seen.push(m);
+        await setMigration(m);
+      };
+      expect((await t.controller.disable('123456')).ok).toBe(true);
+      expect(seen).toEqual(['decrypting', null]);
+      expect(t.controller.getState().status).toBe('off');
+    });
+
+    it('photoMode follows status (off, locked, key)', async () => {
+      const t = setup();
+      await t.vault.enable('123456');
+      expect(t.controller.photoMode()).toEqual({ kind: 'locked' }); // loading
+      await t.controller.init();
+      expect(t.controller.photoMode()).toEqual({ kind: 'locked' });
+      await t.controller.unlockWithPin('123456');
+      const mode = t.controller.photoMode();
+      expect(mode.kind).toBe('key');
+      expect(mode.kind === 'key' && mode.key).toBe(t.controller.getDataKey());
+      expect((await t.controller.disable('123456')).ok).toBe(true);
+      expect(t.controller.photoMode()).toEqual({ kind: 'off' });
+    });
+
+    it('locked controller never exposes a key in photoMode', async () => {
+      const t = await unlocked();
+      t.controller.lockNow();
+      expect(t.controller.photoMode()).toEqual({ kind: 'locked' });
+      expect(await t.controller.unlockWithPin('000000')).toMatchObject({ ok: false });
+      expect(t.controller.photoMode()).toEqual({ kind: 'locked' });
+    });
+  });
+
   it('init reads bioAvailable even when no lock is set up yet', async () => {
     const t = setup();
     await t.controller.init();
