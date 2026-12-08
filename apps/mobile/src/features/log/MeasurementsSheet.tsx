@@ -148,6 +148,7 @@ function MeasurementsForm({
       title={t(sessionId === undefined ? 'log.measurements.title' : 'log.measurements.editTitle')}
       onSave={onSave}
       saveDisabled={saveDisabled}
+      deleteEntry={sessionId === undefined ? undefined : { kind: 'measurement', id: sessionId }}
     >
       {types.map((type) => {
         const text = texts[type.id] ?? '';

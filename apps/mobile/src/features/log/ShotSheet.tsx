@@ -159,6 +159,7 @@ function ShotForm({ db, me, medicationId, header, edit }: FormProps) {
       title={t(edit ? 'log.shot.editTitle' : 'log.shot.title')}
       onSave={onSave}
       saveDisabled={valid === null}
+      deleteEntry={edit ? { kind: 'shot', id: edit.id } : undefined}
     >
       {header}
       <TextInput

@@ -90,6 +90,9 @@ function WeightForm({ db, me, editId }: { db: AppDb; me: string; editId?: string
       title={t(editId === undefined ? 'log.weight.title' : 'log.weight.editTitle')}
       onSave={onSave}
       saveDisabled={valid === null || !initial.found}
+      deleteEntry={
+        editId === undefined || !initial.found ? undefined : { kind: 'weight', id: editId }
+      }
     >
       <TextInput
         testID="weight-input"

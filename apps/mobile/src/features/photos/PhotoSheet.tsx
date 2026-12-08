@@ -119,6 +119,7 @@ function PhotoForm({
       title={t(editId === undefined ? 'photos.sheet.title' : 'photos.sheet.editTitle')}
       onSave={onSave}
       saveDisabled={saveDisabled}
+      deleteEntry={editId === undefined || missing ? undefined : { kind: 'photo', id: editId }}
     >
       <PhotoPicker
         fs={fs}

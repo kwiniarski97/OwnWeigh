@@ -111,6 +111,57 @@ describe('buildItems', () => {
   });
 });
 
+describe('buildItems summaries', () => {
+  it('weight carries the rounded change against the previous live weigh-in', () => {
+    const items = buildItems({
+      ...empty,
+      weights: [
+        { ...row, id: 'w3', measuredAt: 30, weightKg: 81.8, note: null },
+        { ...row, id: 'w1', measuredAt: 10, weightKg: 82.4, note: null },
+        { ...row, id: 'w2', measuredAt: 20, weightKg: 99, note: null, deletedAt: 1 },
+        { ...row, id: 'x1', ownerId: 'other', measuredAt: 15, weightKg: 70, note: null },
+      ],
+    });
+    const delta = (id: string) => items.find((i) => i.id === id)!.summary.deltaKg;
+    expect(delta('w1')).toBeNull();
+    expect(delta('w3')).toBe(-0.6);
+    expect(delta('x1')).toBeNull();
+  });
+
+  it('dose change carries the previous dose of the same medication', () => {
+    const items = buildItems({
+      ...empty,
+      doseChanges: [
+        { ...row, id: 'd2', medicationId: 'a', doseMg: 0.5, effectiveFrom: 20 },
+        { ...row, id: 'd1', medicationId: 'a', doseMg: 0.25, effectiveFrom: 10 },
+        { ...row, id: 'e1', medicationId: 'b', doseMg: 2, effectiveFrom: 15 },
+        { ...row, id: 'd0', medicationId: 'a', doseMg: 9, effectiveFrom: 5, deletedAt: 1 },
+      ],
+    });
+    const prev = (id: string) => items.find((i) => i.id === id)!.summary.previousDoseMg;
+    expect(prev('d1')).toBeNull();
+    expect(prev('d2')).toBe(0.25);
+    expect(prev('e1')).toBeNull();
+  });
+
+  it('check-in lists its live side effects only', () => {
+    const items = buildItems({
+      ...empty,
+      checkins: [{ ...row, id: 'c1', at: 10, mood: 3, note: null }],
+      sideEffects: [
+        { ...row, id: 'e1', checkinId: 'c1', tag: 'nausea', customName: null },
+        { ...row, id: 'e2', checkinId: 'c1', tag: 'custom', customName: 'Swędzenie' },
+        { ...row, id: 'e3', checkinId: 'c1', tag: 'fatigue', customName: null, deletedAt: 1 },
+        { ...row, id: 'e4', checkinId: 'c2', tag: 'headache', customName: null },
+      ],
+    });
+    expect(items[0].summary.sideEffects).toEqual([
+      { tag: 'nausea', customName: null },
+      { tag: 'custom', customName: 'Swędzenie' },
+    ]);
+  });
+});
+
 const local = (d: number, h: number, min = 0) => new Date(2026, 11, d, h, min).getTime();
 const ALL = new Set(['weight', 'measurement', 'shot', 'checkin', 'dose_change', 'photo'] as const);
 const shot = (id: string, takenAt: number) => ({

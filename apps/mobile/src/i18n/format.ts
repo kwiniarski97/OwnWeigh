@@ -106,3 +106,41 @@ export function formatEntryAge(then: number, now: number, lng: string = DEFAULT_
     ? formatTimeAgo(then, now, lng)
     : formatDaysAgo(then, now, lng);
 }
+
+/** "−0,6 kg" / "+1,2 kg" with a real minus sign; the caller handles a zero change. */
+export function formatKgDelta(deltaKg: number, lng: string = DEFAULT_LANGUAGE): string {
+  return `${deltaKg < 0 ? '\u2212' : '+'}${formatKg(Math.abs(deltaKg), lng)}`;
+}
+
+/** "0,25 → 0,5 mg" for a dose change; just "0,5 mg" when there is no previous dose. */
+export function formatDoseChange(
+  previousMg: number | null,
+  mg: number,
+  lng: string = DEFAULT_LANGUAGE,
+): string {
+  return previousMg === null
+    ? formatMg(mg, lng)
+    : `${number(lng, previousMg, 0, 2)} \u2192 ${formatMg(mg, lng)}`;
+}
+
+/**
+ * Section heading for a day: "Dziś", "Wczoraj", otherwise "pon., 7 grudnia", with the year only
+ * when it is not the current one.
+ */
+export function formatDayHeading(d: Date, now: number, lng: string = DEFAULT_LANGUAGE): string {
+  const days = calendarDaysBetween(d.getTime(), now);
+  const today = new Date(now);
+  const sameDay =
+    d.getFullYear() === today.getFullYear() &&
+    d.getMonth() === today.getMonth() &&
+    d.getDate() === today.getDate();
+  const upper = (text: string) => text.charAt(0).toLocaleUpperCase(lng) + text.slice(1);
+  if (sameDay) return upper(i18n.t('common.dayToday', { lng }));
+  if (days === 1 && d.getTime() < now) return upper(i18n.t('common.dayYesterday', { lng }));
+  return new Intl.DateTimeFormat(lng, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'long',
+    ...(d.getFullYear() === today.getFullYear() ? {} : { year: 'numeric' as const }),
+  }).format(d);
+}

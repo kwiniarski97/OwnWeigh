@@ -5,11 +5,14 @@ import Animated from 'react-native-reanimated';
 import { Button, Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { useEntering } from '../../theme/entering';
+import { DeleteEntryButton, type DeletableEntry } from './DeleteEntryButton';
 
 type Props = {
   title: string;
   onSave: () => void;
   saveDisabled: boolean;
+  /** Set when editing one of my existing entries: adds a Delete action under Save. */
+  deleteEntry?: DeletableEntry;
   children: ReactNode;
 };
 
@@ -28,7 +31,7 @@ function useKeyboardTop(): number | null {
 }
 
 /** Shared layout of the log sheets: title, fields, save button. */
-export function LogSheetFrame({ title, onSave, saveDisabled, children }: Props) {
+export function LogSheetFrame({ title, onSave, saveDisabled, deleteEntry, children }: Props) {
   const { t } = useTranslation();
   const entering = useEntering();
   const { height } = useWindowDimensions();
@@ -49,6 +52,7 @@ export function LogSheetFrame({ title, onSave, saveDisabled, children }: Props) 
       <Button mode="contained" testID="log-save" onPress={onSave} disabled={saveDisabled}>
         {t('common.save')}
       </Button>
+      {deleteEntry ? <DeleteEntryButton entry={deleteEntry} /> : null}
     </Animated.ScrollView>
   );
 }

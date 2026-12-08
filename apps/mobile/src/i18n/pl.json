@@ -257,7 +257,8 @@
     },
     "emptyFiltered": {
       "title": "Nic nie pasuje do filtrów",
-      "body": "Włącz więcej rodzajów wpisów, aby je zobaczyć."
+      "body": "Żaden wpis nie jest takiego rodzaju.",
+      "action": "Pokaż wszystko"
     },
     "filter": {
       "label": "Rodzaje wpisów",
@@ -273,24 +274,22 @@
       "photo_few": "{{count}} zdjęcia",
       "photo_many": "{{count}} zdjęć",
       "photo_other": "{{count}} zdjęcia",
-      "weight": "Waga: {{value}}",
-      "measurement": "Pomiary: {{list}}",
       "measurementValue": "{{name}} {{value}}",
       "measurementUnknown": "pomiar",
-      "shot": "Zastrzyk: {{dose}}, {{site}}",
+      "moreValues": "+{{n}}",
       "unknownSite": "nieznane miejsce",
-      "checkin": "Nastrój: {{mood}} z 5",
-      "doseChange": "Nowa dawka: {{dose}}",
-      "actions": "Wpis z {{time}}: {{summary}}"
+      "checkin": "{{label}}, {{mood}} z 5",
+      "weightSame": "bez zmian",
+      "doseChangeNew": "Nowa dawka",
+      "a11y": "{{kind}}: {{title}}. {{supporting}}",
+      "hint": "Dotknij, aby edytować. Przytrzymaj, aby usunąć.",
+      "deleteAction": "Usuń wpis"
     },
-    "menu": {
-      "title": "Wpis",
-      "edit": "Edytuj",
-      "delete": "Usuń"
-    },
+    "readOnly": "Tylko podgląd",
     "confirm": {
       "title": "Usunąć ten wpis?",
-      "body": "Zniknie też z urządzeń osób, którym udostępniasz dane. Tego nie można cofnąć."
+      "body": "Zniknie też z urządzeń osób, którym udostępniasz dane.",
+      "bodyFinal": "Zniknie też z urządzeń osób, którym udostępniasz dane. Tego nie można cofnąć."
     },
     "delete": {
       "withPhotos_one": "Usuniesz też {{count}} zdjęcie.",
@@ -299,6 +298,15 @@
       "withPhotos_other": "Usuniesz też {{count}} zdjęcia."
     },
     "deleteFailed": "Nie udało się usunąć. Spróbuj ponownie.",
+    "deleted": "Usunięto",
+    "undo": "Cofnij",
+    "syncFailed": "Nie udało się zsynchronizować",
+    "retry": "Ponów",
+    "loadError": {
+      "title": "Nie udało się wczytać wpisów",
+      "body": "Dane na telefonie nie są dostępne. Spróbuj ponownie.",
+      "action": "Spróbuj ponownie"
+    },
     "otherEmpty": "{{name}} nie ma jeszcze wpisów do pokazania."
   },
   "charts": {

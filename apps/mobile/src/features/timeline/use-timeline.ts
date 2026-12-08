@@ -6,14 +6,16 @@ import {
   measurementEntries,
   measurementSessions,
   measurementTypes,
+  medications,
   photos,
   shots,
+  sideEffects,
   weightEntries,
   type AppDb,
 } from '../../db/schema';
 import type { ItemRows } from './items';
 
-/** Live rows of every kind for one owner (deleted ones are skipped by buildItems), plus their type names. */
+/** Live rows of every kind for one owner (deleted ones are skipped by buildItems), plus type, side effect and medication names. */
 export function useTimelineRows(db: AppDb, ownerId: string) {
   const w = useLiveQuery(
     db.select().from(weightEntries).where(eq(weightEntries.ownerId, ownerId)),
@@ -42,7 +44,14 @@ export function useTimelineRows(db: AppDb, ownerId: string) {
       .where(and(eq(measurementTypes.ownerId, ownerId))),
     [ownerId],
   );
-  const all = [w, ms, ph, m, s, c, d, types];
+  const se = useLiveQuery(
+    db.select().from(sideEffects).where(eq(sideEffects.ownerId, ownerId)),
+    [ownerId],
+  );
+  const meds = useLiveQuery(db.select().from(medications).where(eq(medications.ownerId, ownerId)), [
+    ownerId,
+  ]);
+  const all = [w, ms, ph, m, s, c, d, types, se, meds];
   const rows: ItemRows = {
     weights: w.data,
     sessions: ms.data,
@@ -51,10 +60,13 @@ export function useTimelineRows(db: AppDb, ownerId: string) {
     shots: s.data,
     checkins: c.data,
     doseChanges: d.data,
+    sideEffects: se.data,
   };
   return {
     rows,
     types: types.data,
+    medications: meds.data,
+    error: all.find((q) => q.error)?.error ?? null,
     loaded: all.every((q) => !q.error && q.updatedAt !== undefined),
   };
 }

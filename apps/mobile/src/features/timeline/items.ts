@@ -43,7 +43,11 @@ export type ItemRows = {
   })[];
   checkins: (Row & { at: number; mood: number; note: string | null })[];
   doseChanges: (Row & { medicationId: string; doseMg: number; effectiveFrom: number })[];
+  /** Optional: only the timeline lists check-in side effects. */
+  sideEffects?: (Row & { checkinId: string; tag: string; customName: string | null })[];
 };
+
+export type SideEffectSummary = { tag: string; customName: string | null };
 
 const POSE_ORDER = ['front', 'side', 'back'];
 
@@ -65,8 +69,15 @@ function byPose(a: PhotoSummary, b: PhotoSummary): number {
  */
 export function buildItems(rows: ItemRows): TimelineItem[] {
   const items: TimelineItem[] = [];
-  for (const w of rows.weights) {
-    if (w.deletedAt !== null) continue;
+  // Change against the previous (older) live weigh-in of the same owner, rounded as shown (0.1 kg).
+  const lastWeight = new Map<string, number>();
+  const liveWeights = rows.weights
+    .filter((w) => w.deletedAt === null)
+    .sort((a, b) => a.measuredAt - b.measuredAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  for (const w of liveWeights) {
+    const before = lastWeight.get(w.ownerId);
+    lastWeight.set(w.ownerId, w.weightKg);
+    const raw = before === undefined ? null : Math.round((w.weightKg - before) * 10) / 10;
     items.push({
       key: `weight:${w.id}`,
       kind: 'weight',
@@ -74,7 +85,7 @@ export function buildItems(rows: ItemRows): TimelineItem[] {
       ownerId: w.ownerId,
       entity: 'weight_entries',
       id: w.id,
-      summary: { weightKg: w.weightKg, note: w.note },
+      summary: { weightKg: w.weightKg, deltaKg: raw === null ? null : raw + 0, note: w.note },
     });
   }
   const sessions = new Map(rows.sessions.filter((x) => x.deletedAt === null).map((x) => [x.id, x]));
@@ -149,6 +160,14 @@ export function buildItems(rows: ItemRows): TimelineItem[] {
       summary: { medicationId: s.medicationId, doseMg: s.doseMg, site: s.site, note: s.note },
     });
   }
+  const effectsByCheckin = new Map<string, SideEffectSummary[]>();
+  for (const e of rows.sideEffects ?? []) {
+    if (e.deletedAt !== null) continue;
+    const key = `${e.ownerId}:${e.checkinId}`;
+    const list = effectsByCheckin.get(key) ?? [];
+    list.push({ tag: e.tag, customName: e.customName });
+    effectsByCheckin.set(key, list);
+  }
   for (const c of rows.checkins) {
     if (c.deletedAt !== null) continue;
     items.push({
@@ -158,11 +177,22 @@ export function buildItems(rows: ItemRows): TimelineItem[] {
       ownerId: c.ownerId,
       entity: 'checkins',
       id: c.id,
-      summary: { mood: c.mood, note: c.note },
+      summary: {
+        mood: c.mood,
+        note: c.note,
+        sideEffects: effectsByCheckin.get(`${c.ownerId}:${c.id}`) ?? [],
+      },
     });
   }
-  for (const d of rows.doseChanges) {
-    if (d.deletedAt !== null) continue;
+  // The dose before each change, for the same owner and medication.
+  const lastDose = new Map<string, number>();
+  const liveChanges = rows.doseChanges
+    .filter((d) => d.deletedAt === null)
+    .sort((a, b) => a.effectiveFrom - b.effectiveFrom || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  for (const d of liveChanges) {
+    const medKey = `${d.ownerId}:${d.medicationId}`;
+    const previousDoseMg = lastDose.get(medKey) ?? null;
+    lastDose.set(medKey, d.doseMg);
     items.push({
       key: `dose_change:${d.id}`,
       kind: 'dose_change',
@@ -170,7 +200,7 @@ export function buildItems(rows: ItemRows): TimelineItem[] {
       ownerId: d.ownerId,
       entity: 'dose_changes',
       id: d.id,
-      summary: { medicationId: d.medicationId, doseMg: d.doseMg },
+      summary: { medicationId: d.medicationId, doseMg: d.doseMg, previousDoseMg },
     });
   }
   return items.sort((a, b) => a.at - b.at);

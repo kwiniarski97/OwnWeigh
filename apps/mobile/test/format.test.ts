@@ -3,7 +3,10 @@ import {
   formatDecimal,
   formatCm,
   formatDate,
+  formatDayHeading,
   formatDayMonth,
+  formatDoseChange,
+  formatKgDelta,
   formatKg,
   formatMg,
   formatRelativeDays,
@@ -88,5 +91,24 @@ describe('formatDecimal', () => {
   it('uses the Polish decimal comma', () => {
     expect(formatDecimal(98.5, 1)).toBe('98,5');
     expect(formatDecimal(98.4, 0)).toBe('98');
+  });
+});
+
+describe('timeline formatting', () => {
+  it('formats kg deltas with a real minus sign', () => {
+    expect(formatKgDelta(-0.6)).toBe('−0,6 kg');
+    expect(formatKgDelta(1.2)).toBe('+1,2 kg');
+  });
+  it('shows the previous dose of a dose change when there is one', () => {
+    expect(formatDoseChange(0.25, 0.5)).toBe('0,25 → 0,5 mg');
+    expect(formatDoseChange(null, 0.5)).toBe('0,5 mg');
+  });
+  it('headlines days as today, yesterday, weekday and date, year only when not current', async () => {
+    await initI18n('pl');
+    const now = new Date(2026, 11, 8, 15, 0).getTime();
+    expect(formatDayHeading(new Date(2026, 11, 8), now)).toBe('Dziś');
+    expect(formatDayHeading(new Date(2026, 11, 7), now)).toBe('Wczoraj');
+    expect(formatDayHeading(new Date(2026, 11, 5), now)).toBe('sob., 5 grudnia');
+    expect(formatDayHeading(new Date(2025, 11, 5), now)).toBe('pt., 5 grudnia 2025');
   });
 });

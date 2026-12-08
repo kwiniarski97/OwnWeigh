@@ -120,7 +120,14 @@ function CheckinForm({ db, me, editId }: { db: AppDb; me: string; editId?: strin
   }
 
   return (
-    <LogSheetFrame title={t('log.checkin.title')} onSave={onSave} saveDisabled={saveDisabled}>
+    <LogSheetFrame
+      title={t('log.checkin.title')}
+      onSave={onSave}
+      saveDisabled={saveDisabled}
+      deleteEntry={
+        editId === undefined || !initial.found ? undefined : { kind: 'checkin', id: editId }
+      }
+    >
       <Text variant="labelLarge">{t('log.checkin.mood')}</Text>
       <ButtonGroup
         wrap
