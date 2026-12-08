@@ -1,0 +1,40 @@
+# Real sign-in on a cleared app: server address, then the Keycloak page in Chrome.
+# The profile arrives with the first sync, so the app goes straight to Today.
+appId: pl.ownweigh.app.dev
+---
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible: 'Wpisz adres serwera OwnWeigh, z którego korzystasz.'
+    timeout: 30000
+- tapOn:
+    text: 'Adres serwera'
+    index: 1
+- inputText: 'http://localhost:3000'
+- hideKeyboard
+- takeScreenshot: onboarding-server
+- tapOn: 'Dalej'
+- extendedWaitUntil:
+    visible: 'Zaloguj się'
+    timeout: 20000
+- takeScreenshot: onboarding-signin
+- tapOn: 'Zaloguj się'
+- extendedWaitUntil:
+    visible:
+      id: 'username'
+    timeout: 60000
+- tapOn:
+    id: 'username'
+- inputText: 'alice'
+- tapOn:
+    id: 'password'
+- inputText: 'dev-password'
+# The keyboard covers the Sign In button; Enter submits the form.
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: 'Dziś'
+    timeout: 60000
+# The Enter key left Android's touch mode; a touch on the empty left padding brings it back, so no
+# card takes keyboard focus (and scrolls the screen to itself) on the next launch.
+- tapOn:
+    point: '3%,50%'

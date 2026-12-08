@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Saving a task snapshot reads a GPU buffer on the CPU, which aborts system_server on this
+         emulator (no read_color_buffer_dma). The app's task is hidden by the sign-in browser. -->
+    <bool name="config_disableTaskSnapshots">true</bool>
+</resources>

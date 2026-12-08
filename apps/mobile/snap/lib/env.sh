@@ -26,6 +26,7 @@ SNAP_PASSES="font-1.0 font-1.3 anim"
 SNAP_ANIM_FLOWS="today log"
 
 SNAP_APP_ID=pl.ownweigh.app.dev
+SNAP_OVERLAY_PKG=pl.ownweigh.snap.notasksnapshots
 
 ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
 SNAP_SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"

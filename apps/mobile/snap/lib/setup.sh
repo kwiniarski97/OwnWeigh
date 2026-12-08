@@ -57,6 +57,26 @@ disk.dataPartition.size=6G
 EOF
   fi
   snap_log "AVD $SNAP_AVD ready"
+
+  overlay_build
+  snap_log "overlay $SNAP_CACHE/notasksnapshots.apk ready"
+}
+
+# The resource overlay that switches task snapshots off on the ow-snap emulator (see emulator.sh).
+overlay_build() {
+  local bt apk="$SNAP_CACHE/notasksnapshots.apk" work="$SNAP_CACHE/overlay-build"
+  [ -f "$apk" ] && return 0
+  bt="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 | sort -V | tail -n1)"
+  rm -rf "$work"
+  mkdir -p "$work"
+  "$bt/aapt2" compile --dir "$SNAP_DIR/overlay/res" -o "$work/res.zip"
+  "$bt/aapt2" link -o "$work/unsigned.apk" -I "$ANDROID_HOME/platforms/android-37.0/android.jar" \
+    --manifest "$SNAP_DIR/overlay/AndroidManifest.xml" --min-sdk-version 29 --target-sdk-version 37 \
+    "$work/res.zip"
+  keytool -genkeypair -keystore "$work/key.jks" -storepass ow-snap -keypass ow-snap -alias snap \
+    -keyalg RSA -keysize 2048 -validity 10000 -dname CN=ow-snap >/dev/null 2>&1
+  "$bt/apksigner" sign --ks "$work/key.jks" --ks-pass pass:ow-snap --out "$apk" "$work/unsigned.apk"
+  rm -rf "$work"
 }
 
 snap_check_tools() {
@@ -64,6 +84,7 @@ snap_check_tools() {
   [ "$(maestro_installed_version)" = "$SNAP_MAESTRO_VERSION" ] || missing+=("maestro $SNAP_MAESTRO_VERSION")
   [ "$(image_installed_revision)" = "$SNAP_IMAGE_REVISION" ] || missing+=("system image $SNAP_IMAGE rev $SNAP_IMAGE_REVISION")
   [ -d "$SNAP_AVD_DIR" ] || missing+=("AVD $SNAP_AVD")
+  [ -f "$SNAP_CACHE/notasksnapshots.apk" ] || missing+=("overlay $SNAP_CACHE/notasksnapshots.apk")
   local tool
   for tool in docker jq magick adb; do
     command -v "$tool" >/dev/null || missing+=("$tool")

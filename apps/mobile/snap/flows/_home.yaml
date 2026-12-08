@@ -1,0 +1,10 @@
+# Launch the (already signed-in) app and wait for the Today tab.
+appId: pl.ownweigh.app.dev
+---
+- launchApp
+- extendedWaitUntil:
+    visible: 'Dziś'
+    timeout: 15000
+# A touch on the empty left padding keeps Android in touch mode (no keyboard-focus highlight).
+- tapOn:
+    point: '3%,50%'
