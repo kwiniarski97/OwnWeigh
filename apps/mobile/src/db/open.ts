@@ -46,7 +46,17 @@ export function openAccountDb(accountKey: string, dataKey: Uint8Array | null): A
       enableChangeListener: true,
     });
     const raw = drizzle(sqlite, { schema, casing: 'snake_case' });
-    migrateSync(raw, migrations);
+    try {
+      migrateSync(raw, migrations);
+    } catch (e) {
+      // not cached, so nothing else would ever close it
+      try {
+        sqlite.closeSync();
+      } catch {
+        // already closed
+      }
+      throw e;
+    }
     const db = raw as unknown as AppDb;
     open.set(accountKey, { sqlite, db, keyed });
     return db;

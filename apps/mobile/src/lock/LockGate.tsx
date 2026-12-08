@@ -7,6 +7,7 @@ import { useAppTheme } from '../theme/theme';
 import { Dialog } from '../ui/Dialog';
 import { useLock } from './LockProvider';
 import { PinPad } from './PinPad';
+import type { PinResult } from './vault';
 
 /**
  * Covers the whole app while the lock is on and not unlocked. A native Modal, so it also sits above formSheets.
@@ -44,6 +45,8 @@ export function LockGate() {
     prompting.current = true;
     try {
       await lock.unlockWithBiometrics();
+    } catch {
+      // the PIN always works; the button and the next return to the app try again
     } finally {
       prompting.current = false;
     }
@@ -64,7 +67,11 @@ export function LockGate() {
 
   async function onComplete(pin: string) {
     setChecking(true);
-    const r = await lock.unlockWithPin(pin).finally(() => setChecking(false));
+    // A store that cannot be read is not a wrong PIN: say the check failed and keep the pad usable.
+    const r = await lock
+      .unlockWithPin(pin)
+      .catch((): PinResult => ({ ok: false, reason: 'error', retryAfterMs: 0 }))
+      .finally(() => setChecking(false));
     if (r.ok) {
       setError(null);
       return;
@@ -81,7 +88,9 @@ export function LockGate() {
 
   async function confirmForgot() {
     setForgot(false);
-    if (account) await signOut({ force: true });
+    // Sign-out runs every step even when one fails, then rethrows: the account is gone either way, and
+    // a failed step (left for the next sign-out to clean up) must not keep the user behind the gate.
+    if (account) await signOut({ force: true }).catch(() => undefined);
     await lock.reset();
   }
 

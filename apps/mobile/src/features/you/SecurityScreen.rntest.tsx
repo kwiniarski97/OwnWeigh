@@ -110,6 +110,37 @@ describe('SecurityScreen', () => {
     expect(mockLock.enableBiometrics).toHaveBeenCalledTimes(1);
   });
 
+  it('an enable that throws shows you.security.failed and frees the pad', async () => {
+    mockLock.status = 'off';
+    mockLock.enable.mockRejectedValue(new Error('keystore'));
+    await mount();
+    await press('sec-enable');
+    await enter('000123');
+    await enter('000123');
+    expect(texts()).toContain('you.security.failed');
+    expect(texts()).not.toContain('you.security.bioOfferTitle');
+    expect(prop(find('pin-key-1')!, 'disabled')).toBeFalsy();
+  });
+
+  it('a disable that throws shows you.security.failed and frees the pad', async () => {
+    mockLock.disable.mockRejectedValue(new Error('store unreadable'));
+    await mount();
+    await press('sec-disable');
+    await enter('111111');
+    expect(texts()).toContain('you.security.failed');
+    expect(prop(find('pin-key-1')!, 'disabled')).toBeFalsy();
+  });
+
+  it('the biometric switch can still be turned off when the sensor is unavailable', async () => {
+    mockLock.bio = 'on';
+    mockLock.bioAvailable = false;
+    await mount();
+    expect(prop(find('sec-bio')!, 'disabled')).toBe(false);
+    mockLock.bio = 'off';
+    await mount();
+    expect(prop(find('sec-bio')!, 'disabled')).toBe(true);
+  });
+
   it('mismatched entries call nothing and show you.security.pinMismatch', async () => {
     mockLock.status = 'off';
     await mount();

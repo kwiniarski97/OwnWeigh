@@ -155,6 +155,23 @@ describe('LockGate', () => {
     expect(mockLock.reset).toHaveBeenCalledTimes(1);
   });
 
+  it('a PIN check that throws shows lock.checkFailed and frees the keys', async () => {
+    mockLock.unlockWithPin.mockRejectedValue(new Error('store unreadable'));
+    await mount();
+    await enter('111111');
+    expect(texts()).toContain('lock.checkFailed');
+    expect(prop(find('pin-key-1')!, 'disabled')).toBeFalsy();
+  });
+
+  it('forgot PIN still resets the lock when the sign-out throws', async () => {
+    mockSession.account = { userId: 'u' };
+    mockSession.signOut.mockRejectedValue(new Error('could not delete a database file'));
+    await mount();
+    await pressAsync('lock-forgot');
+    await pressAsync('lock-forgot-confirm');
+    expect(mockLock.reset).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps the keys disabled while a PIN check is running', async () => {
     let finish: (v: unknown) => void = () => undefined;
     mockLock.unlockWithPin.mockReturnValue(new Promise((r) => (finish = r)));

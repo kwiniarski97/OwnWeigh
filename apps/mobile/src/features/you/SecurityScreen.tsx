@@ -56,7 +56,8 @@ function PinDialog({
       return;
     }
     setBusy(true);
-    const failure = await onSubmit(next);
+    // A failure that is not a PIN result (a store or key error) gets a generic message, never a stuck pad.
+    const failure = await onSubmit(next).catch(() => t('you.security.failed'));
     setBusy(false);
     if (failure) {
       setPins([]);
@@ -143,8 +144,14 @@ export function SecurityScreen() {
               <Switch
                 testID="sec-bio"
                 value={lock.bio === 'on'}
-                disabled={!lock.bioAvailable}
-                onValueChange={(v) => void (v ? lock.enableBiometrics() : lock.disableBiometrics())}
+                // turning it off needs no sensor; only turning it on does
+                disabled={!lock.bioAvailable && lock.bio !== 'on'}
+                onValueChange={(v) =>
+                  // a failure leaves the switch showing the stored state
+                  void (v ? lock.enableBiometrics() : lock.disableBiometrics()).catch(
+                    () => undefined,
+                  )
+                }
               />
             )}
           />
@@ -195,7 +202,7 @@ export function SecurityScreen() {
                 right={(p) => (ms === lock.autoLockMs ? <List.Icon {...p} icon="check" /> : null)}
                 onPress={() => {
                   setPickAutoLock(false);
-                  void lock.setAutoLockMs(ms);
+                  void lock.setAutoLockMs(ms).catch(() => undefined);
                 }}
               />
             ))}
@@ -212,7 +219,7 @@ export function SecurityScreen() {
               testID="sec-bio-offer-yes"
               onPress={() => {
                 setOfferBio(false);
-                void lock.enableBiometrics();
+                void lock.enableBiometrics().catch(() => undefined);
               }}
             >
               {t('you.security.enableAction')}
