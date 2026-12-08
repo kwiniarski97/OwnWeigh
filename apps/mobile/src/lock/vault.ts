@@ -1,0 +1,189 @@
+import type { KeyValueStorage } from '../auth/token-store';
+import { AUTO_LOCK_CHOICES_MS, DEFAULT_AUTO_LOCK_MS } from './auto-lock';
+import {
+  DEFAULT_KDF,
+  fromBase64,
+  generateDataKey,
+  toBase64,
+  unwrapWithPin,
+  wrapWithPin,
+  type KdfParams,
+  type RandomBytes,
+} from './crypto';
+import { NO_ATTEMPTS, parseAttempts, recordFailure, retryAfterMs } from './lockout';
+
+export type BiometricStore = {
+  available(): Promise<boolean>;
+  save(valueB64: string): Promise<void>;
+  read(): Promise<{ ok: true; value: string } | { ok: false; reason: 'cancelled' | 'unavailable' }>;
+  remove(): Promise<void>;
+};
+
+export type VaultDeps = {
+  store: KeyValueStorage;
+  bio: BiometricStore;
+  randomBytes: RandomBytes;
+  now: () => number;
+  kdf?: KdfParams;
+};
+
+export type PinResult =
+  | { ok: true; key: Uint8Array }
+  | { ok: false; reason: 'wrong_pin' | 'locked_out' | 'invalid_pin'; retryAfterMs: number };
+export type BioResult =
+  { ok: true; key: Uint8Array } | { ok: false; reason: 'cancelled' | 'unavailable' };
+export type BioState = 'off' | 'on' | 'broken';
+
+export type Vault = {
+  isEnabled(): Promise<boolean>;
+  enable(pin: string): Promise<Uint8Array>;
+  unlockWithPin(pin: string): Promise<PinResult>;
+  unlockWithBiometrics(): Promise<BioResult>;
+  changePin(oldPin: string, newPin: string): Promise<PinResult>;
+  disable(pin: string): Promise<PinResult>;
+  reset(): Promise<void>;
+  bioState(): Promise<BioState>;
+  bioAvailable(): Promise<boolean>;
+  enableBiometrics(key: Uint8Array): Promise<boolean>;
+  disableBiometrics(): Promise<void>;
+  getAutoLockMs(): Promise<number>;
+  setAutoLockMs(ms: number): Promise<void>;
+};
+
+const CONFIG_KEY = 'ow.lock.config';
+const ATTEMPTS_KEY = 'ow.lock.attempts';
+const PIN_PATTERN = /^\d{6}$/;
+
+type Config = { v: 1; autoLockMs: number; pinWrap: string; bio: BioState };
+
+function parseConfig(raw: string | null): Config | null {
+  if (!raw) return null;
+  try {
+    const c = JSON.parse(raw);
+    if (c?.v === 1 && typeof c.pinWrap === 'string') {
+      return {
+        v: 1,
+        pinWrap: c.pinWrap,
+        autoLockMs: (AUTO_LOCK_CHOICES_MS as readonly number[]).includes(c.autoLockMs)
+          ? c.autoLockMs
+          : DEFAULT_AUTO_LOCK_MS,
+        bio: c.bio === 'on' || c.bio === 'broken' ? c.bio : 'off',
+      };
+    }
+  } catch {
+    // fall through
+  }
+  return null;
+}
+
+export function createVault(deps: VaultDeps): Vault {
+  const { store, bio, randomBytes, now } = deps;
+  const kdf = deps.kdf ?? DEFAULT_KDF;
+
+  const readConfig = async () => parseConfig(await store.getItem(CONFIG_KEY));
+  const writeConfig = (c: Config) => store.setItem(CONFIG_KEY, JSON.stringify(c));
+  const readAttempts = async () => parseAttempts(await store.getItem(ATTEMPTS_KEY));
+
+  async function checkPin(pin: string): Promise<PinResult> {
+    if (!PIN_PATTERN.test(pin)) return { ok: false, reason: 'invalid_pin', retryAfterMs: 0 };
+    const attempts = await readAttempts();
+    const wait = retryAfterMs(attempts, now());
+    if (wait > 0) return { ok: false, reason: 'locked_out', retryAfterMs: wait };
+    const config = await readConfig();
+    const key = config ? await unwrapWithPin(config.pinWrap, pin) : null;
+    if (!key) {
+      const next = recordFailure(attempts, now());
+      await store.setItem(ATTEMPTS_KEY, JSON.stringify(next));
+      return { ok: false, reason: 'wrong_pin', retryAfterMs: retryAfterMs(next, now()) };
+    }
+    if (attempts !== NO_ATTEMPTS) await store.deleteItem(ATTEMPTS_KEY);
+    return { ok: true, key };
+  }
+
+  async function clearAll() {
+    await store.deleteItem(CONFIG_KEY);
+    await store.deleteItem(ATTEMPTS_KEY);
+    await bio.remove();
+  }
+
+  return {
+    async isEnabled() {
+      return (await readConfig()) !== null;
+    },
+
+    async enable(pin) {
+      if (!PIN_PATTERN.test(pin)) throw new Error('invalid_pin');
+      const key = generateDataKey(randomBytes);
+      const pinWrap = await wrapWithPin(key, pin, randomBytes, kdf);
+      await bio.remove();
+      await store.deleteItem(ATTEMPTS_KEY);
+      await writeConfig({ v: 1, autoLockMs: DEFAULT_AUTO_LOCK_MS, pinWrap, bio: 'off' });
+      return key;
+    },
+
+    unlockWithPin: checkPin,
+
+    async unlockWithBiometrics() {
+      const config = await readConfig();
+      if (!config || config.bio === 'off') return { ok: false, reason: 'unavailable' };
+      const r = await bio.read();
+      if (r.ok) return { ok: true, key: fromBase64(r.value) };
+      if (r.reason === 'unavailable') await writeConfig({ ...config, bio: 'broken' });
+      return { ok: false, reason: r.reason };
+    },
+
+    async changePin(oldPin, newPin) {
+      if (!PIN_PATTERN.test(newPin)) return { ok: false, reason: 'invalid_pin', retryAfterMs: 0 };
+      const r = await checkPin(oldPin);
+      if (!r.ok) return r;
+      const config = await readConfig();
+      if (!config) return { ok: false, reason: 'wrong_pin', retryAfterMs: 0 };
+      const pinWrap = await wrapWithPin(r.key, newPin, randomBytes, kdf);
+      await writeConfig({ ...config, pinWrap });
+      return r;
+    },
+
+    async disable(pin) {
+      const r = await checkPin(pin);
+      if (r.ok) await clearAll();
+      return r;
+    },
+
+    reset: clearAll,
+
+    async bioState() {
+      return (await readConfig())?.bio ?? 'off';
+    },
+
+    bioAvailable: () => bio.available(),
+
+    async enableBiometrics(key) {
+      const config = await readConfig();
+      if (!config || !(await bio.available())) return false;
+      try {
+        await bio.save(toBase64(key));
+      } catch {
+        return false;
+      }
+      await writeConfig({ ...config, bio: 'on' });
+      return true;
+    },
+
+    async disableBiometrics() {
+      await bio.remove();
+      const config = await readConfig();
+      if (config) await writeConfig({ ...config, bio: 'off' });
+    },
+
+    async getAutoLockMs() {
+      return (await readConfig())?.autoLockMs ?? DEFAULT_AUTO_LOCK_MS;
+    },
+
+    async setAutoLockMs(ms) {
+      if (!(AUTO_LOCK_CHOICES_MS as readonly number[]).includes(ms))
+        throw new Error('invalid_auto_lock');
+      const config = await readConfig();
+      if (config) await writeConfig({ ...config, autoLockMs: ms });
+    },
+  };
+}
