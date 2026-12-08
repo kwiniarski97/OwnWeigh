@@ -1,0 +1,67 @@
+import { gcm } from '@noble/ciphers/aes.js';
+import { scryptAsync } from '@noble/hashes/scrypt.js';
+
+export type KdfParams = { N: number; r: number; p: number };
+export type RandomBytes = (n: number) => Uint8Array;
+
+// scrypt cost for the PIN key. A 6-digit PIN has only a million values, so the cost is what slows a guesser who can run code in the app; the Keystore-held wrap is the main barrier. Tune on a real phone to about one second (never below 2 ** 13): measured <time> on <device>.
+export const DEFAULT_KDF: KdfParams = { N: 2 ** 14, r: 8, p: 1 };
+
+const NONCE_BYTES = 12;
+const SALT_BYTES = 16;
+const KEY_BYTES = 32;
+const TAG_BYTES = 16;
+
+export function toBase64(b: Uint8Array): string {
+  let s = '';
+  for (const byte of b) s += String.fromCharCode(byte);
+  return btoa(s);
+}
+
+export function fromBase64(s: string): Uint8Array {
+  const bin = atob(s);
+  return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+}
+
+export function generateDataKey(randomBytes: RandomBytes): Uint8Array {
+  return randomBytes(KEY_BYTES);
+}
+
+function deriveKey(pin: string, salt: Uint8Array, kdf: KdfParams): Promise<Uint8Array> {
+  return scryptAsync(new TextEncoder().encode(pin), salt, {
+    ...kdf,
+    dkLen: KEY_BYTES,
+    asyncTick: 10,
+  });
+}
+
+export async function wrapWithPin(
+  dataKey: Uint8Array,
+  pin: string,
+  randomBytes: RandomBytes,
+  kdf: KdfParams = DEFAULT_KDF,
+): Promise<string> {
+  const salt = randomBytes(SALT_BYTES);
+  const nonce = randomBytes(NONCE_BYTES);
+  const key = await deriveKey(pin, salt, kdf);
+  const sealed = gcm(key, nonce).encrypt(dataKey);
+  const blob = new Uint8Array(nonce.length + sealed.length);
+  blob.set(nonce, 0);
+  blob.set(sealed, nonce.length);
+  return JSON.stringify({ v: 1, kdf, salt: toBase64(salt), blob: toBase64(blob) });
+}
+
+export async function unwrapWithPin(wrapped: string, pin: string): Promise<Uint8Array | null> {
+  try {
+    const w = JSON.parse(wrapped);
+    if (w?.v !== 1 || typeof w.salt !== 'string' || typeof w.blob !== 'string') return null;
+    const { N, r, p } = w.kdf ?? {};
+    if (![N, r, p].every((n) => Number.isInteger(n) && n > 0)) return null;
+    const blob = fromBase64(w.blob);
+    if (blob.length < NONCE_BYTES + TAG_BYTES) return null;
+    const key = await deriveKey(pin, fromBase64(w.salt), { N, r, p });
+    return gcm(key, blob.subarray(0, NONCE_BYTES)).decrypt(blob.subarray(NONCE_BYTES));
+  } catch {
+    return null;
+  }
+}
