@@ -28,3 +28,6 @@ expo-env.d.ts
 google-services.json
 GoogleService-Info.plist
 credentials.json
+
+# Design critique and comparison snapshots (may contain real data)
+apps/mobile/.impeccable/
