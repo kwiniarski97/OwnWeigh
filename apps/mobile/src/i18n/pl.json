@@ -336,6 +336,8 @@
     "seed": "Dodaj przykładowe dane (dev)",
     "noMeasurementsInRange": "Brak tego pomiaru w wybranym zakresie.",
     "measurementsTitle": "Pomiary",
+    "measurementsAll": "Wszystkie",
+    "measurementsAllSummary": "Wykres: wszystkie pomiary, {{count}} rodzajów.",
     "measurementsEmpty": "Gdy zapiszesz pomiary ciała, zobaczysz je tutaj.",
     "measurementTypeLabel": "Rodzaj pomiaru",
     "measurementSummary": "Wykres: {{name}}, {{count}} pomiarów, ostatni {{last}}.",

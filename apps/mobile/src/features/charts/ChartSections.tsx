@@ -17,13 +17,13 @@ import {
   weightEntries,
   type AppDb,
 } from '../../db/schema';
-import { formatDate } from '../../i18n/format';
+import { formatCm, formatDate } from '../../i18n/format';
 import { useAppTheme } from '../../theme/theme';
 import { ButtonGroup } from '../../ui/ButtonGroup';
 import { useVisibility } from '../../sync/status';
 import {
   buildComparison,
-  buildMeasurementSeries,
+  buildMeasurementRows,
   entriesWithTime,
   chooseMedication,
   comparisonPartner,
@@ -32,6 +32,7 @@ import {
 } from './chart-data';
 import { ComparisonChart } from './ComparisonChart';
 import { MeasurementChart } from './MeasurementChart';
+import { seriesColor } from './series-colors';
 import { SideEffectsChart } from './SideEffectsChart';
 
 export function ChartCard({ title, children }: { title: string; children: ReactNode }) {
@@ -62,10 +63,15 @@ function Muted({ text }: { text: string }) {
   );
 }
 
+function ColorDot({ color }: { color: string }) {
+  return <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: color }} />;
+}
+
 /** The viewed person's body measurements: pick a type, see it over the range. */
 export function MeasurementsSection({ db, ownerId, from, now }: SectionProps) {
   const { t } = useTranslation();
-  const [picked, setPicked] = useState<string | null>(null);
+  const theme = useAppTheme();
+  const [picked, setPicked] = useState<string>('all');
   const typesQ = useLiveQuery(
     db.select().from(measurementTypes).where(eq(measurementTypes.ownerId, ownerId)),
     [ownerId],
@@ -94,10 +100,18 @@ export function MeasurementsSection({ db, ownerId, from, now }: SectionProps) {
     () => pickMeasurementTypes(typesQ.data, entries, ownerId),
     [typesQ.data, entries, ownerId],
   );
-  const selected = types.find((x) => x.id === picked) ?? types[0];
-  const points = useMemo(
-    () => (selected ? buildMeasurementSeries(entries, selected.id, from, now) : []),
-    [entries, selected, from, now],
+  // A picked type that vanished (archived, deleted) falls back to "all".
+  const selected = types.find((x) => x.id === picked);
+  const shown = useMemo(() => (selected ? [selected] : types), [selected, types]);
+  const rows = useMemo(
+    () =>
+      buildMeasurementRows(
+        entries,
+        shown.map((x) => x.id),
+        from,
+        now,
+      ),
+    [entries, shown, from, now],
   );
   const loaded = [typesQ, sessionsQ, rawEntriesQ].every(
     (q) => !q.error && q.updatedAt !== undefined,
@@ -105,10 +119,17 @@ export function MeasurementsSection({ db, ownerId, from, now }: SectionProps) {
   if (!loaded) return null;
   const nameOf = (x: { key: string | null; customName: string | null }) =>
     x.key !== null ? t(`measurement.${x.key}`) : (x.customName ?? '');
+  const summaryLabel = selected
+    ? t('charts.measurementSummary', {
+        name: nameOf(selected),
+        count: rows.length,
+        last: formatCm(rows[rows.length - 1]?.[selected.id] ?? 0),
+      })
+    : t('charts.measurementsAllSummary', { count: shown.length });
 
   return (
     <ChartCard title={t('charts.measurementsTitle')}>
-      {selected ? (
+      {types.length > 0 ? (
         <>
           <ScrollView
             horizontal
@@ -116,18 +137,32 @@ export function MeasurementsSection({ db, ownerId, from, now }: SectionProps) {
             accessibilityLabel={t('charts.measurementTypeLabel')}
             contentContainerStyle={{ gap: 8 }}
           >
-            {types.map((x) => (
+            <Chip selected={!selected} showSelectedOverlay onPress={() => setPicked('all')}>
+              {t('charts.measurementsAll')}
+            </Chip>
+            {types.map((x, i) => (
               <Chip
                 key={x.id}
-                selected={x.id === selected.id}
+                selected={x.id === selected?.id}
                 showSelectedOverlay
                 onPress={() => setPicked(x.id)}
+                icon={() => <ColorDot color={seriesColor(theme, i)} />}
               >
                 {nameOf(x)}
               </Chip>
             ))}
           </ScrollView>
-          <MeasurementChart points={points} from={from} now={now} name={nameOf(selected)} />
+          <MeasurementChart
+            rows={rows}
+            series={shown.map((x) => ({
+              typeId: x.id,
+              name: nameOf(x),
+              color: seriesColor(theme, types.indexOf(x)),
+            }))}
+            from={from}
+            now={now}
+            summaryLabel={summaryLabel}
+          />
         </>
       ) : (
         <Muted text={t('charts.measurementsEmpty')} />
