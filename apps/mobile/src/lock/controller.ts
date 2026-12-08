@@ -23,6 +23,7 @@ export type LockController = {
   photoMode(): PhotoKeyMode;
   /** The active account's migrator, or null when no account is active. */
   setPhotoMigrator(m: PhotoMigrator | null): void;
+  getPhotoMigrator(): PhotoMigrator | null;
   lockNow(): void;
   unlockWithPin(pin: string): Promise<PinResult>;
   unlockWithBiometrics(): Promise<BioResult>;
@@ -181,6 +182,7 @@ export function createLockController(deps: {
       // Accounts activate after the unlock: pick up a pending migration now, not at the next unlock.
       if (m) void resumeMigration();
     },
+    getPhotoMigrator: () => migrator,
     lockNow,
 
     async unlockWithPin(pin) {

@@ -19,6 +19,7 @@ function setup() {
   const lock = {
     photoMode: () => state.mode,
     setPhotoMigrator: vi.fn((m: PhotoMigrator | null) => void (state.migrator = m)),
+    getPhotoMigrator: () => state.migrator,
   };
   const photos = attachAccountPhotos({
     inner,
@@ -90,5 +91,22 @@ describe('account photos', () => {
     photos.release();
     photos.release();
     expect(lock.setPhotoMigrator).toHaveBeenCalledTimes(2); // attach + one release
+  });
+
+  it('a late release of an old account leaves the next account migrator in place', () => {
+    const { inner, views, state, lock, photos: first } = setup();
+    const second = attachAccountPhotos({
+      inner,
+      views,
+      aes: nobleAes,
+      randomBytes: (n) => new Uint8Array(n).fill(3),
+      lock,
+    });
+    const secondMigrator = state.migrator;
+    expect(secondMigrator).not.toBeNull();
+    first.release();
+    expect(state.migrator).toBe(secondMigrator);
+    second.release();
+    expect(state.migrator).toBeNull();
   });
 });

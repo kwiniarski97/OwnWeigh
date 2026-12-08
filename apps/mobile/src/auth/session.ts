@@ -133,7 +133,7 @@ function activate(
   api: ApiClient,
   tokens: TokenStore,
   shouldSync: () => boolean,
-  lock: Pick<LockController, 'photoMode' | 'setPhotoMigrator'>,
+  lock: Pick<LockController, 'photoMode' | 'setPhotoMigrator' | 'getPhotoMigrator'>,
 ): Active {
   const db = openAccountDb(key);
   const inner = createNativePhotoFs(key);

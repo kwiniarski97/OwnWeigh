@@ -23,7 +23,7 @@ export function attachAccountPhotos(deps: {
   views: ViewStore;
   aes: Aes;
   randomBytes: RandomBytes;
-  lock: Pick<LockController, 'photoMode' | 'setPhotoMigrator'>;
+  lock: Pick<LockController, 'photoMode' | 'setPhotoMigrator' | 'getPhotoMigrator'>;
 }): AccountPhotos {
   const { inner, views, aes, randomBytes, lock } = deps;
   const fs = createEncryptedPhotoFs({
@@ -34,14 +34,16 @@ export function attachAccountPhotos(deps: {
     views,
   });
   // The migrator gets the raw folders: it decides itself which files to seal or open.
-  lock.setPhotoMigrator(createPhotoMigrator({ inner, aes, randomBytes, views }));
+  const migrator = createPhotoMigrator({ inner, aes, randomBytes, views });
+  lock.setPhotoMigrator(migrator);
   let released = false;
   return {
     fs,
     release: () => {
       if (released) return;
       released = true;
-      lock.setPhotoMigrator(null);
+      // Compare and clear: a late release must not unregister the next account's migrator.
+      if (lock.getPhotoMigrator() === migrator) lock.setPhotoMigrator(null);
     },
   };
 }
