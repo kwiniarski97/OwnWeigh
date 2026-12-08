@@ -371,6 +371,12 @@ importers:
       jest-expo:
         specifier: ~58.0.16
         version: 58.0.16(@babel/core@7.29.17(supports-color@7.2.0))(@react-native/jest-preset@0.88.1(@babel/core@7.29.17(supports-color@7.2.0))(react@19.3.0)(supports-color@7.2.0))(@types/react@19.3.3)(expo@58.1.1)(jest@30.5.2(@types/node@26.6.11)(supports-color@7.2.0))(react-native@0.88.1(@babel/core@7.29.17(supports-color@7.2.0))(@react-native/metro-config@0.88.1(@babel/core@7.29.17(supports-color@7.2.0))(supports-color@7.2.0))(@types/react@19.3.3)(react@19.3.0)(supports-color@7.2.0))(react@19.3.0)(supports-color@7.2.0)
+      tsx:
+        specifier: ^4.23.15
+        version: 4.23.15
+      uuid:
+        specifier: ^14.0.3
+        version: 14.0.3
 
   apps/server:
     dependencies:

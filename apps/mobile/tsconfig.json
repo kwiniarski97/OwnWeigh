@@ -5,5 +5,5 @@
     "noEmit": true,
     "types": ["jest", "node"]
   },
-  "include": ["app", "src", "test", "*.ts", ".expo/types/**/*.ts", "expo-env.d.ts"]
+  "include": ["app", "src", "test", "snap", "*.ts", ".expo/types/**/*.ts", "expo-env.d.ts"]
 }
