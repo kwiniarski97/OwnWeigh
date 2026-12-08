@@ -221,6 +221,8 @@ export function createLockController(deps: {
           throw e;
         }
         unlockWith(k);
+        // Refused (the app went to the background under "immediately"): the wrap exists, so the lock is on.
+        if (!key) set({ status: 'locked' });
         const m = migrator;
         const sealWith = key;
         try {
@@ -271,7 +273,8 @@ export function createLockController(deps: {
         }
         dropKey();
         r.key.fill(0);
-        set({ status: 'off', bio: 'off' });
+        // The config holding the auto-lock choice is gone; a stale "immediately" must not refuse the next enable.
+        set({ status: 'off', bio: 'off', autoLockMs: DEFAULT_AUTO_LOCK_MS });
         photosDecrypted = false;
         return r;
       } finally {
@@ -305,7 +308,7 @@ export function createLockController(deps: {
     async reset() {
       await vault.reset();
       dropKey();
-      set({ status: 'off', bio: 'off' });
+      set({ status: 'off', bio: 'off', autoLockMs: DEFAULT_AUTO_LOCK_MS });
     },
   };
 }

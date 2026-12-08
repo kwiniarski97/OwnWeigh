@@ -225,6 +225,32 @@ describe('lock controller', () => {
     expect(t.controller.getState().status).toBe('locked');
   });
 
+  it('an enable whose unlock is refused (app in the background, immediate) ends locked, not off', async () => {
+    const t = setup();
+    await t.controller.init();
+    await t.controller.setAutoLockMs(0);
+    t.send('background');
+    await t.controller.enable('123456');
+    expect(await t.vault.isEnabled()).toBe(true);
+    expect(t.controller.getState().status).toBe('locked');
+    expect(t.controller.getDataKey()).toBeNull();
+  });
+
+  it('disable and reset restore the default auto-lock, so a stale immediate never applies', async () => {
+    const t = await unlocked();
+    await t.controller.setAutoLockMs(0);
+    expect((await t.controller.disable('123456')).ok).toBe(true);
+    expect(t.controller.getState().autoLockMs).toBe(30_000);
+    t.send('background');
+    await t.controller.enable('123456');
+    expect(t.controller.getState().status).toBe('unlocked');
+
+    const r = await unlocked();
+    await r.controller.setAutoLockMs(0);
+    await r.controller.reset();
+    expect(r.controller.getState().autoLockMs).toBe(30_000);
+  });
+
   describe('photo key mode and migrations', () => {
     function fakeMigrator(t: ReturnType<typeof setup>) {
       const calls: string[] = [];
