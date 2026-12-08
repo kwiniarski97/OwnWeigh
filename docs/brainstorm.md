@@ -50,6 +50,7 @@ A simple Android app to track weight loss.
 | 2026-12-06 | **Voice: neutral and factual.** Numbers and trends without praise or judgment; no streaks or celebrations. |
 | 2026-12-06 | **Exact alarms on** for reminders (`USE_EXACT_ALARM`). No store release for now: the APK is only built locally and sideloaded. |
 | 2026-12-07 | **The app is named OwnWeigh**, written that way wherever people see it; lowercase `ownweigh` in ids, addresses and file names (replacing the working name Weight Record), in spite of the similar YourOwnWeigh project, because the app is only for the two of us and sideloaded for now. Renaming it in the code is a separate, planned task. |
+| 2026-12-08 | **App lock with PIN and biometrics, plus local encryption of the database and photos (SQLCipher, encrypted photo files), in three steps:** 1. lock and keys, 2. photos, 3. database. Reason: nude progress photos must be hidden from people with access to the unlocked phone and protected if the phone's contents are extracted. Design: `docs/superpowers/specs/2026-12-08-app-lock-design.md`. **Step 1 is built (code and tests, 2026-12-08); still to do on a real phone:** the checklist in Task 9 of `docs/superpowers/plans/2026-12-08-app-lock-step1-lock-and-keys.md` and the scrypt benchmark that sets `DEFAULT_KDF` (starts at N=2^14). Nothing is encrypted until steps 2 and 3. |
 
 ## Roadmap, as currently understood
 
