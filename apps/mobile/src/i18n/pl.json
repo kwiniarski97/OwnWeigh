@@ -646,5 +646,17 @@
       "editTitle": "Edytuj zdjęcia",
       "saved": "Zapisano zdjęcia"
     }
+  },
+  "lock": {
+    "title": "Odblokuj OwnWeigh",
+    "biometricPrompt": "Odblokuj OwnWeigh",
+    "useBiometrics": "Użyj odcisku palca lub twarzy",
+    "wrongPin": "Nieprawidłowy PIN",
+    "tryAgainIn": "Spróbuj ponownie za {{seconds}} s",
+    "forgot": "Nie pamiętam PIN-u",
+    "forgotTitle": "Zresetować blokadę?",
+    "forgotBody": "Nie ma sposobu na odzyskanie PIN-u. Wylogujemy Cię i usuniemy dane z tego telefonu, w tym zdjęcia. Zmiany, które nie zostały jeszcze wysłane na serwer, przepadną. Po zalogowaniu pobierzemy wszystko z serwera.",
+    "forgotConfirm": "Wyloguj i usuń dane",
+    "cancel": "Anuluj"
   }
 }

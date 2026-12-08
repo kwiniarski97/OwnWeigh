@@ -8,6 +8,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { PaperProvider } from 'react-native-paper';
 import { SessionProvider, useSession } from '../src/auth/session';
 import { initI18n } from '../src/i18n';
+import { LockGate } from '../src/lock/LockGate';
 import { LockProvider, useLock } from '../src/lock/LockProvider';
 import { ReminderScheduler } from '../src/reminders/ReminderScheduler';
 import { ownsMedicationIn, shouldHandleTap } from '../src/reminders/tap';
@@ -107,6 +108,7 @@ function RootLayout() {
               </Stack>
               <ReminderScheduler />
               <NotificationTapHandler />
+              <LockGate />
               <SyncOnUnlock />
             </SessionProvider>
           </LockProvider>
