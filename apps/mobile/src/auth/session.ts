@@ -135,7 +135,7 @@ function activate(
   shouldSync: () => boolean,
   lock: Pick<LockController, 'photoMode' | 'setPhotoMigrator' | 'getPhotoMigrator'>,
 ): Active {
-  const db = openAccountDb(key);
+  const db = openAccountDb(key, null);
   const inner = createNativePhotoFs(key);
   // listing and removing need no key, so this works while locked too
   clearStaging(inner);
