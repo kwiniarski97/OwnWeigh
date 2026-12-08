@@ -5,6 +5,7 @@ import { Dialog } from '../../ui/Dialog';
 import { Redirect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '../../auth/session';
+import { useLock } from '../../lock/LockProvider';
 import { missingOwnPhotoCount } from '../../export/build';
 import { shareExport, type ExportKind } from '../../export/share';
 import { ensureOwnPhotoFiles } from '../photos/ensure-file';
@@ -14,6 +15,7 @@ export function ExportScreen() {
   const { t } = useTranslation();
   const theme = useAppTheme();
   const { account, db, photoFs, api } = useSession();
+  const { holdWhile } = useLock();
   const [busy, setBusy] = useState<ExportKind | null>(null);
   const [failed, setFailed] = useState(false);
   const [missing, setMissing] = useState(0);
@@ -39,7 +41,7 @@ export function ExportScreen() {
         }
       }
       // A ZIP already fetched its photos above (a second pass would only retry the failures).
-      await shareExport(db, me, kind, { fs, ensureOwn: () => Promise.resolve() });
+      await shareExport(db, me, kind, { fs, ensureOwn: () => Promise.resolve(), hold: holdWhile });
     } catch {
       setFailed(true);
     } finally {

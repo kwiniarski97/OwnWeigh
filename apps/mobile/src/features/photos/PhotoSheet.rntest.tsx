@@ -22,7 +22,9 @@ jest.mock('../../auth/session', () => ({
   useSession: () => ({ account: { userId: mockMe }, db: mockDb.current, photoFs: mockFs.current }),
 }));
 jest.mock('./blur-setting', () => ({ useBlurSetting: () => [false, jest.fn()] }));
-jest.mock('../../lock/LockProvider', () => ({ useLock: () => ({ status: 'off' }) }));
+jest.mock('../../lock/LockProvider', () => ({
+  useLock: () => ({ status: 'off', viewsEpoch: 0, holdWhile: <T,>(p: Promise<T>) => p }),
+}));
 jest.mock('./use-photo-file', () => ({
   usePhotoFile: () => ({ state: 'ready', uri: 'file:///photo.jpg' }),
 }));

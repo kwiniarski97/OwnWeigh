@@ -45,6 +45,7 @@ export function PhotoPicker({
   onTakenAt?: (takenAt: number) => void;
 }) {
   const { t } = useTranslation();
+  const { holdWhile } = useLock();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<'permissionDenied' | 'failed' | null>(null);
   const mounted = useRef(true);
@@ -67,9 +68,14 @@ export function PhotoPicker({
     onBusyChange?.(true);
     setError(null);
     try {
-      const added = await capturePhotos(nativeCaptureDeps, fs, source, (at) => {
-        if (mounted.current) onTakenAt?.(at);
-      });
+      // The camera and the gallery put the app in the background: a hold keeps that from locking it
+      // (and the staging write from failing). The hold also covers the re-encode and the write, since the
+      // pick can resolve before the app reports it is active again.
+      const added = await holdWhile(
+        capturePhotos(nativeCaptureDeps, fs, source, (at) => {
+          if (mounted.current) onTakenAt?.(at);
+        }),
+      );
       if (!mounted.current) {
         // The form closed while the picker was open: nothing will commit these.
         discardStagedPhotos(

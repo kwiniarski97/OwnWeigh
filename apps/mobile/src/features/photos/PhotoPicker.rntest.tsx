@@ -11,6 +11,7 @@ const mockLock = {
   status: 'unlocked' as LockStatus,
   viewsEpoch: 0,
   listeners: new Set<() => void>(),
+  holdWhile: jest.fn(<T,>(p: Promise<T>) => p),
 };
 jest.mock('../../lock/LockProvider', () => {
   const subscribe = (l: () => void) => {
@@ -21,13 +22,17 @@ jest.mock('../../lock/LockProvider', () => {
     useLock: () => ({
       status: mockUseSyncExternalStore(subscribe, () => mockLock.status),
       viewsEpoch: mockUseSyncExternalStore(subscribe, () => mockLock.viewsEpoch),
+      holdWhile: mockLock.holdWhile,
     }),
   };
 });
 jest.mock('./blur-setting', () => ({ useBlurSetting: () => [false, jest.fn()] }));
 // saved photos only (PhotoThumb); this test is about staged captures
 jest.mock('./use-photo-file', () => ({ usePhotoFile: () => ({ state: 'loading' }) }));
-jest.mock('./capture-native', () => ({ nativeCaptureDeps: {} }));
+const mockPick = jest.fn(() => Promise.resolve([]));
+jest.mock('./capture-native', () => ({
+  nativeCaptureDeps: { pick: () => mockPick() },
+}));
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (k: string, o?: Record<string, string>) => (o ? `${k}:${JSON.stringify(o)}` : k),
@@ -80,6 +85,34 @@ afterEach(() => {
 });
 
 describe('PhotoPicker', () => {
+  it('the camera pick runs inside the lock hold', async () => {
+    mockLock.holdWhile.mockClear();
+    const { fs } = makeLockedFs();
+    root = createRoot();
+    act(() =>
+      root.render(
+        <PaperProvider>
+          <PhotoPicker fs={fs} value={[]} onChange={() => undefined} />
+        </PaperProvider>,
+      ),
+    );
+    const camera = root.container.queryAll((n) => n.props.testID === 'photo-add-camera')[0];
+    // walk up from the host node to the component that handles the press
+    let fiber = camera.unstable_fiber as {
+      memoizedProps?: Record<string, unknown>;
+      return?: unknown;
+    } | null;
+    while (fiber && typeof fiber.memoizedProps?.onPress !== 'function')
+      fiber = fiber.return as typeof fiber;
+    await act(async () => {
+      (fiber!.memoizedProps!.onPress as () => void)();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(mockPick).toHaveBeenCalledTimes(1);
+    expect(mockLock.holdWhile).toHaveBeenCalledTimes(1);
+    expect(mockLock.holdWhile.mock.calls[0][0]).toBeInstanceOf(Promise);
+  });
+
   it('staged thumbnails re-resolve their uri after a views purge while unlocked', () => {
     mockLock.status = 'unlocked';
     const { fs, purgeViews } = makeLockedFs();

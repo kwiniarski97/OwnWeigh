@@ -20,6 +20,8 @@ export type ExportDeps = {
   fs: PhotoFs;
   /** Best-effort download of my photos still on the server only; runs before a ZIP is written. */
   ensureOwn: () => Promise<void>;
+  /** The lock's holdWhile: the share sheet puts the app in the background, which must not lock or purge. */
+  hold: <T>(p: Promise<T>) => Promise<T>;
 };
 
 /** Writes the signed-in user's export to the cache directory and opens the system share sheet. JSON has metadata only. */
@@ -53,5 +55,5 @@ export async function shareExport(
       handle.close();
     }
   }
-  await shareAsync(file.uri, { mimeType: MIME[kind] });
+  await deps.hold(shareAsync(file.uri, { mimeType: MIME[kind] }));
 }
