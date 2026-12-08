@@ -23,7 +23,7 @@ function GroupButton({ item, index, count, selectedKey }: ItemProps) {
   const first = index === 0;
   const last = index === count - 1;
   const selected = item.key === selectedKey;
-  const fg = selected ? theme.colors.onPrimary : theme.colors.onSurfaceVariant;
+  const fg = selected ? theme.colors.onPrimary : theme.colors.onSecondaryContainer;
   return (
     <AnimatedPressable
       onPress={item.onPress}
@@ -32,7 +32,7 @@ function GroupButton({ item, index, count, selectedKey }: ItemProps) {
       accessibilityRole="button"
       accessibilityLabel={item.label}
       accessibilityState={selectedKey === undefined ? undefined : { selected }}
-      android_ripple={{ color: theme.colors.onSurface + '22' }}
+      android_ripple={{ color: theme.colors.onSecondaryContainer + '22' }}
       style={[
         {
           flex: 1,
@@ -41,7 +41,7 @@ function GroupButton({ item, index, count, selectedKey }: ItemProps) {
           justifyContent: 'center',
           gap: 2,
           paddingHorizontal: 4,
-          backgroundColor: selected ? theme.colors.primary : theme.colors.surfaceVariant,
+          backgroundColor: selected ? theme.colors.primary : theme.colors.secondaryContainer,
           borderTopLeftRadius: first ? 32 : 8,
           borderBottomLeftRadius: first ? 32 : 8,
           borderTopRightRadius: last ? 32 : 8,
@@ -74,14 +74,14 @@ export function minItemWidth(labels: string[]): number {
   const longest = Math.max(0, ...labels.flatMap((l) => l.split(/\s+/)).map((w) => w.length));
   return longest * CHAR_WIDTH + ITEM_CHROME;
 }
-const WRAP_PER_ROW = 3;
 /** Screen padding on the screens that use a group; the width until the first layout. */
 const FALLBACK_INSET = 48;
 
 /**
  * Connected quick-action buttons: fully rounded outer corners, small radii between neighbours.
  * With `wrap`, a group whose items get too narrow for their labels (many items, large system font
- * scale, narrow screen) reflows into rows (3 + 2 for five items) so words never break mid-word;
+ * scale, narrow screen) reflows into two balanced rows (2 + 2 for four items, 3 + 2 for five) so
+ * words never break mid-word;
  * without it the group always stays one row.
  */
 type Props = { items: ButtonGroupItem[]; label: string; selectedKey?: string; wrap?: boolean };
@@ -92,7 +92,7 @@ export function ButtonGroup({ items, label, selectedKey, wrap = false }: Props) 
   const available = measured ?? windowWidth - FALLBACK_INSET;
   const tooNarrow =
     available / items.length / fontScale < minItemWidth(items.map((item) => item.label));
-  const perRow = wrap && tooNarrow ? WRAP_PER_ROW : items.length;
+  const perRow = wrap && tooNarrow ? Math.ceil(items.length / 2) : items.length;
   const rows: ButtonGroupItem[][] = [];
   for (let i = 0; i < items.length; i += perRow) rows.push(items.slice(i, i + perRow));
   return (

@@ -113,7 +113,8 @@ export function CookieBadge(props: Props) {
   }, [props.celebrateKey, progress]);
   useEffect(() => () => cancelAnimation(progress), [progress]);
 
-  const fill = theme.colors.tertiaryContainer;
+  // Solid tertiary: the badge sits on the shot card's tertiaryContainer and must stand out from it.
+  const fill = theme.colors.tertiary;
   const unit = props.state === 'upcoming' ? props.unit : 'days';
   const unitText = t(unit === 'days' ? 'today.shot.dayUnit' : 'today.shot.hourUnit', {
     count: props.state === 'upcoming' ? props.count : 0,
@@ -152,15 +153,15 @@ export function CookieBadge(props: Props) {
       <Animated.View style={[{ alignItems: 'center' }, textStyle]}>
         {props.state === 'upcoming' ? (
           <>
-            <Text variant="headlineMedium" style={{ color: theme.colors.onTertiaryContainer }}>
+            <Text variant="headlineMedium" style={{ color: theme.colors.onTertiary }}>
               {props.count}
             </Text>
-            <Text variant="labelMedium" style={{ color: theme.colors.onTertiaryContainer }}>
+            <Text variant="labelMedium" style={{ color: theme.colors.onTertiary }}>
               {unitText}
             </Text>
           </>
         ) : (
-          <Text variant="titleMedium" style={{ color: theme.colors.onTertiaryContainer }}>
+          <Text variant="titleMedium" style={{ color: theme.colors.onTertiary }}>
             {t('today.shot.overdueBadge')}
           </Text>
         )}

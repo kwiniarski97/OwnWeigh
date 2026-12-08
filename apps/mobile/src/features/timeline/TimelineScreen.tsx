@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { RefreshControl, SectionList, View } from 'react-native';
-import { Button, Chip, Icon, List, Portal, Text, TouchableRipple } from 'react-native-paper';
+import { Button, Chip, List, Portal, Text, TouchableRipple } from 'react-native-paper';
 import { Dialog } from '../../ui/Dialog';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -18,17 +18,9 @@ import { deleteOwnItem } from './delete-item';
 import { buildTimeline, type PhotoSummary, type TimelineItem, type TimelineKind } from './items';
 import { useTimelineRows } from './use-timeline';
 import { useScreenTop } from '../../ui/ScreenScrollView';
+import { KindTile } from '../../ui/KindTile';
 
 const KINDS: TimelineKind[] = ['weight', 'measurement', 'shot', 'checkin', 'dose_change', 'photo'];
-
-const KIND_ICON: Record<TimelineKind, string> = {
-  weight: 'scale-bathroom',
-  measurement: 'tape-measure',
-  shot: 'needle',
-  checkin: 'emoticon-happy-outline',
-  dose_change: 'arrow-up-bold-circle-outline',
-  photo: 'camera-outline',
-};
 
 type TypeNames = Map<string, string>;
 
@@ -225,22 +217,7 @@ function TimelineContent() {
                 paddingVertical: 10,
               }}
             >
-              <View
-                style={{
-                  width: 40,
-                  height: 40,
-                  borderRadius: 14,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  backgroundColor: theme.colors.primaryContainer,
-                }}
-              >
-                <Icon
-                  source={KIND_ICON[item.kind]}
-                  size={20}
-                  color={theme.colors.onPrimaryContainer}
-                />
-              </View>
+              <KindTile kind={item.kind} />
               <View style={{ flex: 1 }}>
                 <Text variant="bodyLarge">{summary}</Text>
                 <Text variant="bodySmall" style={muted}>

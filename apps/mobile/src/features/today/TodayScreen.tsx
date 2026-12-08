@@ -20,6 +20,7 @@ import { useAppTheme } from '../../theme/theme';
 import { ButtonGroup } from '../../ui/ButtonGroup';
 import { CookieBadge } from '../../ui/CookieBadge';
 import { EmptyState } from '../../ui/EmptyState';
+import { KindTile } from '../../ui/KindTile';
 import { PersonSwitcher } from '../../ui/PersonSwitcher';
 import { RejectedChangesNotice } from '../../ui/RejectedChangesNotice';
 import { ScreenScrollView } from '../../ui/ScreenScrollView';
@@ -41,15 +42,6 @@ const LOG_ROUTES = {
   measurements: '/log/measurements',
   photo: '/log/photo',
 } as const;
-
-const KIND_ICON: Record<TimelineItem['kind'], string> = {
-  weight: 'scale-bathroom',
-  measurement: 'tape-measure',
-  shot: 'needle',
-  checkin: 'emoticon-happy-outline',
-  dose_change: 'arrow-up-bold-circle-outline',
-  photo: 'camera-outline',
-};
 
 const EDIT_ROUTES = {
   weight: '/log/weight',
@@ -117,18 +109,7 @@ function LatestRow({ item, now, canEdit }: { item: TimelineItem; now: number; ca
       style={{ borderRadius: 16 }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56 }}>
-        <View
-          style={{
-            width: 40,
-            height: 40,
-            borderRadius: 14,
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: theme.colors.elevation.level3,
-          }}
-        >
-          <Icon source={KIND_ICON[item.kind]} size={20} color={theme.colors.onSurfaceVariant} />
-        </View>
+        <KindTile kind={item.kind} />
         <View style={{ flex: 1 }}>
           <Text variant="bodyLarge">{title}</Text>
           <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
@@ -217,6 +198,8 @@ function TodayContent() {
   }
   const otherName = visibility.find((v) => v.ownerId === ownerId)?.displayName ?? '';
   const muted = { color: theme.colors.onSurfaceVariant };
+  // Text on the shot card's tertiaryContainer surface.
+  const onCard = { color: theme.colors.onTertiaryContainer };
   const shotDue = shot ? shotDueByToday(shot.status, now) : false;
   const doseText = shot
     ? shot.doseMg === null
@@ -294,51 +277,64 @@ function TodayContent() {
         <Animated.View
           entering={entering}
           layout={layout}
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 16,
-            padding: 16,
-            borderRadius: 28,
-            backgroundColor: theme.colors.elevation.level2,
-          }}
+          style={{ borderRadius: 28, backgroundColor: theme.colors.tertiaryContainer }}
         >
-          {shot.status.state === 'overdue' ? (
-            <CookieBadge state="overdue" celebrateKey={celebrateKey} />
-          ) : (
-            <CookieBadge
-              state="upcoming"
-              celebrateKey={celebrateKey}
-              {...shotCountdown(shot.status.slot, now)}
-            />
-          )}
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text variant="labelLarge" style={muted}>
-              {shot.status.state === 'overdue'
-                ? t('today.shot.overdueTitle')
-                : t('today.shot.next')}
-            </Text>
-            <Text variant="titleMedium">{formatWeekdayTime(shot.status.slot)}</Text>
-            <Text variant="bodyMedium" style={muted}>
-              {isMe
-                ? t('today.shot.doseSite', { dose: doseText, site: t(`site.${shot.site}`) })
-                : doseText}
-            </Text>
-            {isMe && shotDue ? (
-              <Button
-                mode="outlined"
-                compact
-                onPress={() => logShot(shot.medicationId)}
-                accessibilityHint={
-                  shot.status.state === 'overdue' ? t('today.shot.overdueHint') : undefined
-                }
-                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                style={{ alignSelf: 'flex-start', marginTop: 10 }}
-              >
-                {t('today.shot.log')}
-              </Button>
-            ) : null}
-          </View>
+          {/* The whole card logs a shot (mine only): the quick row has no shot button, so this is
+              the way to log one early or late, not just on the due day. */}
+          <TouchableRipple
+            disabled={!isMe}
+            onPress={() => logShot(shot.medicationId)}
+            accessibilityRole={isMe ? 'button' : undefined}
+            accessibilityHint={isMe ? t('today.shot.cardHint') : undefined}
+            borderless
+            style={{ borderRadius: 28 }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, padding: 16 }}>
+              {shot.status.state === 'overdue' ? (
+                <CookieBadge state="overdue" celebrateKey={celebrateKey} />
+              ) : (
+                <CookieBadge
+                  state="upcoming"
+                  celebrateKey={celebrateKey}
+                  {...shotCountdown(shot.status.slot, now)}
+                />
+              )}
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text variant="labelLarge" style={onCard}>
+                  {shot.status.state === 'overdue'
+                    ? t('today.shot.overdueTitle')
+                    : t('today.shot.next')}
+                </Text>
+                <Text variant="titleMedium" style={onCard}>
+                  {formatWeekdayTime(shot.status.slot)}
+                </Text>
+                <Text variant="bodyMedium" style={onCard}>
+                  {isMe
+                    ? t('today.shot.doseSite', { dose: doseText, site: t(`site.${shot.site}`) })
+                    : doseText}
+                </Text>
+                {isMe && shotDue ? (
+                  <Button
+                    mode="contained"
+                    buttonColor={theme.colors.tertiary}
+                    textColor={theme.colors.onTertiary}
+                    compact
+                    onPress={() => logShot(shot.medicationId)}
+                    accessibilityHint={
+                      shot.status.state === 'overdue' ? t('today.shot.overdueHint') : undefined
+                    }
+                    hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                    style={{ alignSelf: 'flex-start', marginTop: 10 }}
+                  >
+                    {t('today.shot.log')}
+                  </Button>
+                ) : null}
+              </View>
+              {isMe && !shotDue ? (
+                <Icon source="chevron-right" size={24} color={theme.colors.onTertiaryContainer} />
+              ) : null}
+            </View>
+          </TouchableRipple>
         </Animated.View>
       ) : null}
       {isMe ? (
@@ -348,7 +344,6 @@ function TodayContent() {
             label={t('today.quick.label')}
             items={[
               { key: 'weight', label: t('today.quick.weight'), icon: 'scale-bathroom' },
-              { key: 'shot', label: t('today.quick.shot'), icon: 'needle' },
               { key: 'checkin', label: t('today.quick.checkin'), icon: 'emoticon-happy-outline' },
               { key: 'measurements', label: t('today.quick.measurements'), icon: 'tape-measure' },
               { key: 'photo', label: t('today.quick.photo'), icon: 'camera-outline' },

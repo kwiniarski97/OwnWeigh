@@ -132,6 +132,7 @@
       "overdueHint": "Zapisz go, kiedy zechcesz.",
       "doseSite": "{{dose}} · {{site}}",
       "log": "Zapisz zastrzyk",
+      "cardHint": "Otwiera zapis zastrzyku",
       "doseUnknown": "Dawka nieustalona",
       "overdueBadge": "Czeka",
       "dayUnit_one": "dzień",
@@ -174,7 +175,6 @@
     },
     "quick": {
       "weight": "Waga",
-      "shot": "Zastrzyk",
       "checkin": "Nastrój",
       "measurements": "Pomiary",
       "photo": "Zdjęcie",
