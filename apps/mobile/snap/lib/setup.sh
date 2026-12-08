@@ -6,33 +6,33 @@ maestro_installed_version() {
   "$SNAP_MAESTRO" --version 2>/dev/null | tail -n1
 }
 
-image_dir() { echo "$ANDROID_HOME/$(echo "$SNAP_IMAGE" | tr ';' '/')"; }
-
 image_installed_revision() {
   # package.xml holds the revision sdkmanager reports (source.properties can lag behind).
   local xml
-  xml="$(image_dir)/package.xml"
+  xml="$SNAP_IMAGE_DIR/package.xml"
   [ -f "$xml" ] && sed -n 's:.*<revision><major>\([0-9]*\)</major>.*:\1:p' "$xml"
 }
 
 snap_setup() {
   if [ "$(maestro_installed_version)" != "$SNAP_MAESTRO_VERSION" ]; then
-    snap_log "installing Maestro $SNAP_MAESTRO_VERSION into ~/.maestro"
+    snap_log "installing Maestro $SNAP_MAESTRO_VERSION into $SNAP_MAESTRO_HOME/.maestro"
     local tmp
     tmp="$(mktemp -d)"
     curl -fsSL -o "$tmp/maestro.zip" \
       "https://github.com/mobile-dev-inc/maestro/releases/download/cli-$SNAP_MAESTRO_VERSION/maestro.zip"
     unzip -q "$tmp/maestro.zip" -d "$tmp"
-    rm -rf "$HOME/.maestro/bin" "$HOME/.maestro/lib"
-    mkdir -p "$HOME/.maestro"
-    cp -r "$tmp/maestro/bin" "$tmp/maestro/lib" "$HOME/.maestro/"
+    rm -rf "$SNAP_MAESTRO_HOME/.maestro/bin" "$SNAP_MAESTRO_HOME/.maestro/lib"
+    mkdir -p "$SNAP_MAESTRO_HOME/.maestro"
+    cp -r "$tmp/maestro/bin" "$tmp/maestro/lib" "$SNAP_MAESTRO_HOME/.maestro/"
     rm -rf "$tmp"
   fi
   snap_log "Maestro $(maestro_installed_version)"
 
   if [ -z "$(image_installed_revision)" ]; then
-    snap_log "installing $SNAP_IMAGE"
-    "$SNAP_SDKMANAGER" --install "$SNAP_IMAGE" < <(yes) >/dev/null
+    snap_log "installing $SNAP_IMAGE into $SNAP_SDK_ROOT"
+    # Its own SDK root, so the main SDK stays as it is (sdkmanager may add the emulator package there too).
+    mkdir -p "$SNAP_SDK_ROOT"
+    "$SNAP_SDKMANAGER" --sdk_root="$SNAP_SDK_ROOT" --install "$SNAP_IMAGE" < <(yes) >/dev/null
   fi
   local rev
   rev="$(image_installed_revision)"
@@ -43,18 +43,12 @@ snap_setup() {
   snap_log "system image revision $rev"
 
   if [ ! -d "$SNAP_AVD_DIR" ]; then
-    snap_log "creating AVD $SNAP_AVD"
-    echo no | "$SNAP_AVDMANAGER" create avd -n "$SNAP_AVD" -k "$SNAP_IMAGE" -d "$SNAP_DEVICE" >/dev/null
-    local cfg="$SNAP_AVD_DIR/config.ini"
-    sed -i -E '/^(hw\.lcd\.density|hw\.lcd\.width|hw\.lcd\.height|hw\.keyboard|hw\.ramSize|disk\.dataPartition\.size)=/d' "$cfg"
-    cat >>"$cfg" <<EOF
-hw.lcd.density=480
-hw.lcd.width=1080
-hw.lcd.height=2400
-hw.keyboard=no
-hw.ramSize=4096
-disk.dataPartition.size=6G
-EOF
+    # Written by hand: avdmanager only sees images in the main SDK.
+    snap_log "creating AVD $SNAP_AVD in $ANDROID_AVD_HOME"
+    mkdir -p "$SNAP_AVD_DIR"
+    cp "$SNAP_DIR/avd-config.ini" "$SNAP_AVD_DIR/config.ini"
+    printf 'avd.ini.encoding=UTF-8\npath=%s\npath.rel=avd/%s.avd\ntarget=android-0\n' \
+      "$SNAP_AVD_DIR" "$SNAP_AVD" >"$ANDROID_AVD_HOME/$SNAP_AVD.ini"
   fi
   snap_log "AVD $SNAP_AVD ready"
 

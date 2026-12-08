@@ -34,7 +34,5 @@ appId: pl.ownweigh.app.dev
 - extendedWaitUntil:
     visible: 'Dziś'
     timeout: 60000
-# The Enter key left Android's touch mode; a touch on the empty left padding brings it back, so no
-# card takes keyboard focus (and scrolls the screen to itself) on the next launch.
-- tapOn:
-    point: '3%,50%'
+# The Enter key leaves Android's touch mode; the runner restores it before each flow
+# (emulator_touch_mode in lib/emulator.sh).

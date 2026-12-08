@@ -15,7 +15,7 @@ emulator_boot() {
     snap_log "booting $SNAP_AVD on $SNAP_SERIAL (headless)"
     # -writable-system keeps the overlay installed below in /product (on this AVD only).
     nohup "$SNAP_EMULATOR" -avd "$SNAP_AVD" -port "$SNAP_PORT" -no-window -no-audio -no-boot-anim \
-      -no-snapshot-save -writable-system -gpu "$SNAP_GPU" >"$SNAP_CACHE/emulator.log" 2>&1 &
+      -no-snapshot-save -writable-system -gpu "$SNAP_GPU" -sysdir "$SNAP_IMAGE_DIR" >"$SNAP_CACHE/emulator.log" 2>&1 &
     local pid=$! i
     for i in $(seq 1 180); do
       emulator_is_booted && break
@@ -78,7 +78,15 @@ emulator_services_up() {
 }
 
 emulator_root() {
-  sadb root >/dev/null
+  # Right after a fast cold boot adbd can still be starting and refuse ("unable to connect for
+  # root: closed"); try again for a while.
+  local i
+  for i in $(seq 1 15); do
+    sadb root >/dev/null 2>&1 && break
+    [ "$i" = 15 ] && { snap_log "adb root failed on $SNAP_SERIAL"; return 1; }
+    sleep 2
+    sadb wait-for-device
+  done
   sleep 2
   sadb wait-for-device
   # Twice, a few seconds apart: right after boot the framework can still restart.
@@ -96,10 +104,12 @@ emulator_set_clock() {
 emulator_prepare() {
   local scale="$1" anim="$2" animv=0
   [ "$anim" = on ] && animv=1
-  # Transition and animator scales always stay 1: React Native reports "reduce motion" when the
-  # transition scale is 0, and the app's Reanimated entering animations then stay on their first
-  # frame (blank, shifted Today sections). "off" only stops window animations; flows wait for the
-  # app's animations to end before each shot. "on" keeps everything and catches animations mid-way.
+  # Transition and animator scales always stay 1. Android's reduce motion (transition scale 0)
+  # would stop the app's looping shapes, but the app reads that setting asynchronously, and a card
+  # that mounts first can keep the first frame of its entering animation (a blank quick-action row,
+  # seen intermittently). So "off" only stops window animations: flows wait for the app's
+  # animations to end before each shot, and the shapes that never stop are masked (diff/masks.ts).
+  # "on" keeps everything and catches animations mid-way (look-only shots).
   sadb shell settings put global auto_time 0
   sadb shell settings put global auto_time_zone 0
   sadb shell service call alarm 3 s16 "$SNAP_TZ" >/dev/null
@@ -112,15 +122,25 @@ emulator_prepare() {
 
   sadb shell settings put global sysui_demo_allowed 1
   local demo='am broadcast -a com.android.systemui.demo -e command'
+  # Exit first: re-entering keeps the old icons, and each network command adds another.
+  sadb shell "$demo exit" >/dev/null
+  sleep 1
   sadb shell "$demo enter" >/dev/null
   sadb shell "$demo clock -e hhmm 1000" >/dev/null
   sadb shell "$demo battery -e level 100 -e plugged false" >/dev/null
-  sadb shell "$demo network -e wifi show -e level 4 -e mobile hide" >/dev/null
+  sadb shell "$demo network -e wifi show -e level 4 -e fully true -e mobile hide" >/dev/null
   sadb shell "$demo notifications -e visible false" >/dev/null
 
   sadb reverse tcp:8080 tcp:8080 >/dev/null
   sadb reverse tcp:3000 tcp:3000 >/dev/null
   emulator_set_clock
+}
+
+# A key press (the Enter that submits sign-in, a hidden keyboard) takes Android out of touch mode,
+# and the next launch then gives the first card keyboard focus and scrolls to it. Maestro's taps
+# don't bring touch mode back; a real touch on the status bar does, without opening the shade.
+emulator_touch_mode() {
+  sadb shell input tap 540 15
 }
 
 # emulator_screenshot <file.png>: taken on the host from the emulator's display, for manual checks

@@ -114,6 +114,44 @@ describe('compareRun', () => {
     expect(failed(results)).toBe(true);
   });
 
+  it('pixels inside a mask (baseline or current) are not compared', () => {
+    const block: Block = { x: 10, y: 10, w: 20, h: 20, color: [0, 0, 0] };
+    writePng(join(base, 'font-1.0/today-main.png'));
+    writePng(join(out, 'font-1.0/today-main.png'), 100, 100, block);
+    writeFileSync(
+      join(out, 'font-1.0/today-main.mask.json'),
+      JSON.stringify([{ x1: 8, y1: 8, x2: 32, y2: 32 }]),
+    );
+    expect(compareRun(base, out, full(['today']))[0]).toMatchObject({ status: 'same', ratio: 0 });
+
+    // The same mask kept with the baseline also counts.
+    writePng(join(out, 'font-1.0/other-main.png'), 100, 100, block);
+    writePng(join(base, 'font-1.0/other-main.png'));
+    writeFileSync(
+      join(base, 'font-1.0/other-main.mask.json'),
+      JSON.stringify([{ x1: 8, y1: 8, x2: 32, y2: 32 }]),
+    );
+    const other = compareRun(base, out, full(['other']));
+    expect(other[0]).toMatchObject({ status: 'same' });
+  });
+
+  it('a change outside the mask is still changed', () => {
+    writePng(join(base, 'font-1.0/today-main.png'));
+    writePng(join(out, 'font-1.0/today-main.png'), 100, 100, {
+      x: 60,
+      y: 60,
+      w: 20,
+      h: 20,
+      color: [0, 0, 0],
+    });
+    writeFileSync(
+      join(out, 'font-1.0/today-main.mask.json'),
+      JSON.stringify([{ x1: 0, y1: 0, x2: 30, y2: 30 }]),
+    );
+    expect(compareRun(base, out, full(['today']))[0]).toMatchObject({ status: 'changed' });
+    expect(existsSync(join(out, 'diff/font-1.0/today-main.png'))).toBe(true);
+  });
+
   it('look-only pass changes never fail', () => {
     writePng(join(base, 'anim/today-main.png'));
     writePng(join(out, 'anim/today-main.png'), 100, 100, {
@@ -198,6 +236,17 @@ describe('updateBaselines', () => {
     const changed = updateBaselines(base, out, full(['today']));
     expect(readdirSync(join(base, 'font-1.0'))).toEqual(['today-main.png']);
     expect(changed.sort()).toEqual(['font-1.0/timeline-old.png', 'font-1.0/today-old.png']);
+  });
+
+  it('update carries mask files with their shots and drops stale ones', () => {
+    writePng(join(out, 'font-1.0/today-main.png'));
+    writeFileSync(join(out, 'font-1.0/today-main.mask.json'), '[{"x1":0,"y1":0,"x2":5,"y2":5}]');
+    writePng(join(base, 'font-1.0/today-scrolled.png'));
+    writePng(join(out, 'font-1.0/today-scrolled.png'));
+    writeFileSync(join(base, 'font-1.0/today-scrolled.mask.json'), '[]');
+    updateBaselines(base, out, full(['today']));
+    expect(existsSync(join(base, 'font-1.0/today-main.mask.json'))).toBe(true);
+    expect(existsSync(join(base, 'font-1.0/today-scrolled.mask.json'))).toBe(false);
   });
 
   it('creates the baseline folders when there are none', () => {

@@ -23,6 +23,9 @@ SNAP_USER=alice
 SNAP_PASSWORD=dev-password
 
 SNAP_PASSES="font-1.0 font-1.3 anim"
+# testIDs of parts that never stop moving; their bounds are masked out of the comparison
+# (see diff/masks.ts).
+SNAP_LIVE_IDS="cookie-badge wavy-progress"
 SNAP_ANIM_FLOWS="today log"
 
 SNAP_APP_ID=pl.ownweigh.app.dev
@@ -32,8 +35,19 @@ ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
 SNAP_SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
 SNAP_AVDMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager"
 SNAP_EMULATOR="$ANDROID_HOME/emulator/emulator"
-SNAP_MAESTRO="$HOME/.maestro/bin/maestro"
-SNAP_AVD_DIR="${ANDROID_AVD_HOME:-$HOME/.android/avd}/$SNAP_AVD.avd"
+
+# Everything setup downloads or creates lives in the git-ignored .tools/, never in $HOME:
+#   .tools/home/.maestro  Maestro, with its state (Java's user.home points at .tools/home)
+#   .tools/avd/           the ow-snap AVD (ANDROID_AVD_HOME, read only by these scripts)
+#   .tools/sdk/           the system image, passed to the emulator with -sysdir
+SNAP_TOOLS="$SNAP_DIR/.tools"
+SNAP_SDK_ROOT="$SNAP_TOOLS/sdk"
+SNAP_IMAGE_DIR="$SNAP_SDK_ROOT/$(echo "$SNAP_IMAGE" | tr ';' '/')"
+SNAP_MAESTRO_HOME="$SNAP_TOOLS/home"
+SNAP_MAESTRO="$SNAP_MAESTRO_HOME/.maestro/bin/maestro"
+export MAESTRO_OPTS="-Duser.home=$SNAP_MAESTRO_HOME"
+export ANDROID_AVD_HOME="$SNAP_TOOLS/avd"
+SNAP_AVD_DIR="$ANDROID_AVD_HOME/$SNAP_AVD.avd"
 
 sadb() { adb -s "$SNAP_SERIAL" "$@"; }
 snap_log() { printf '\033[1msnap:\033[0m %s\n' "$*" >&2; }

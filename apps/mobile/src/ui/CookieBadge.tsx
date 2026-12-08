@@ -128,6 +128,7 @@ export function CookieBadge(props: Props) {
     <View
       accessible
       accessibilityLabel={label}
+      testID="cookie-badge"
       style={{ width: SIZE, height: SIZE, alignItems: 'center', justifyContent: 'center' }}
     >
       <Canvas style={{ position: 'absolute', width: SIZE, height: SIZE }}>

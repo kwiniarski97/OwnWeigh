@@ -1,0 +1,11 @@
+# Today: the top of the screen (weight and the shot card) and the end of the list.
+appId: pl.ownweigh.app.dev
+---
+- runFlow: _home.yaml
+- runFlow: _settle.yaml
+- takeScreenshot: today-main
+- scrollUntilVisible:
+    element: 'Zsynchronizowano.*'
+    direction: DOWN
+- runFlow: _settle.yaml
+- takeScreenshot: today-scrolled

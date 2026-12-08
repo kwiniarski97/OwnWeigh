@@ -25,6 +25,12 @@ case "$cmd" in
     emulator_prepare "${1:-1.0}" "${2:-off}"
     emulator_report
     ;;
+  run)
+    if [ $# -gt 0 ]; then run_single "$1"; else run_full; fi
+    ;;
+  update)
+    "$SNAP_TSX" "$SNAP_DIR/diff/cli.ts" update
+    ;;
   *)
     echo "usage: snap.sh setup | run [flow] | update" >&2
     exit 2

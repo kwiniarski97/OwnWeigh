@@ -1,0 +1,19 @@
+# Before a shot: wait until the screen is still. The anim pass skips this on purpose to catch
+# animations part-way (its shots are look-only).
+appId: pl.ownweigh.app.dev
+---
+- runFlow:
+    when:
+      true: ${SNAP_PASS != 'anim'}
+    commands:
+      - waitForAnimationToEnd:
+          timeout: 5000
+      # Android shows the scrollbar when a screen opens or stops scrolling and fades it out about
+      # 0.6 s later, on a fixed system timer that waitForAnimationToEnd can miss. Maestro has no
+      # sleep: this waits 1 s for text that never appears. The failed wait also makes Maestro save
+      # the screen hierarchy, which the runner reads for the masks (diff/masks.ts): keep this step
+      # last before every takeScreenshot.
+      - extendedWaitUntil:
+          visible: 'snap-never-shown'
+          timeout: 1000
+          optional: true

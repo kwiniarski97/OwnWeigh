@@ -84,7 +84,12 @@ export function WavyProgress({ progress, width, accessibilityLabel }: Props) {
   const trackTo = vec(inner, HEIGHT / 2);
 
   return (
-    <View accessible accessibilityRole="progressbar" accessibilityLabel={accessibilityLabel}>
+    <View
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={accessibilityLabel}
+      testID="wavy-progress"
+    >
       <Canvas style={{ width, height: HEIGHT }}>
         <Group transform={[{ translateX: STROKE / 2 }]}>
           <Line

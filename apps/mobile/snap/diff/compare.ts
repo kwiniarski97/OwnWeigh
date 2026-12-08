@@ -15,6 +15,7 @@ import {
 import { join } from 'node:path';
 import pixelmatch from 'pixelmatch';
 import { PNG } from 'pngjs';
+import { readMask, type Rect } from './masks';
 
 export type ShotStatus = 'same' | 'changed' | 'new' | 'missing' | 'size';
 
@@ -38,6 +39,33 @@ export type CompareOptions = { threshold?: number; maxRatio?: number };
 
 const DEFAULT_THRESHOLD = 0.1;
 const DEFAULT_MAX_RATIO = 0.0005;
+
+/** Grey in the diff image: a moving part that isn't compared. */
+const MASK_GREY = 200;
+
+/** Inside the masks, `cur` takes `base`'s pixels, so pixelmatch finds no difference there. */
+function applyMasks(base: PNG, cur: PNG, masks: Rect[]): void {
+  for (const m of masks) {
+    for (let y = Math.max(0, m.y1); y < Math.min(base.height, m.y2); y++) {
+      for (let x = Math.max(0, m.x1); x < Math.min(base.width, m.x2); x++) {
+        const i = (y * base.width + x) * 4;
+        for (let k = 0; k < 4; k++) cur.data[i + k] = base.data[i + k];
+      }
+    }
+  }
+}
+
+function greyOut(diff: PNG, masks: Rect[]): void {
+  for (const m of masks) {
+    for (let y = Math.max(0, m.y1); y < Math.min(diff.height, m.y2); y++) {
+      for (let x = Math.max(0, m.x1); x < Math.min(diff.width, m.x2); x++) {
+        const i = (y * diff.width + x) * 4;
+        diff.data[i] = diff.data[i + 1] = diff.data[i + 2] = MASK_GREY;
+        diff.data[i + 3] = 255;
+      }
+    }
+  }
+}
 
 /** Shot names (without .png) in a folder; none when the folder doesn't exist. */
 function shotNames(dir: string): string[] {
@@ -105,11 +133,15 @@ export function compareRun(
         });
         continue;
       }
+      // Moving parts, as either run saw them, are not compared.
+      const masks = [...readMask(join(baselineRoot, pass), name), ...readMask(join(outRoot, pass), name)];
+      applyMasks(a, b, masks);
       const diff = new PNG({ width: a.width, height: a.height });
       const pixels = pixelmatch(a.data, b.data, diff.data, a.width, a.height, { threshold });
       const ratio = pixels / (a.width * a.height);
       if (ratio > maxRatio) {
         keepBaseline();
+        greyOut(diff, masks);
         mkdirSync(join(outRoot, 'diff', pass), { recursive: true });
         writeFileSync(join(outRoot, 'diff', pass, file), PNG.sync.write(diff));
         results.push({ pass, name, status: 'changed', ratio, lookOnly });
@@ -168,7 +200,7 @@ function card(r: ShotResult): string {
   const cols: string[] = [];
   if (r.status !== 'new') cols.push(figure('baseline', `baseline/${file}`));
   if (r.status !== 'missing') cols.push(figure('current', file));
-  if (r.status === 'changed') cols.push(figure('diff', `diff/${file}`));
+  if (r.status === 'changed') cols.push(figure('diff (grey: moving parts, not compared)', `diff/${file}`));
   return `<section><h3>${esc(line(r))}</h3><div class="row">${cols.join('')}</div></section>`;
 }
 
@@ -204,6 +236,20 @@ ${same.map(card).join('\n')}
 `;
 }
 
+/** Keeps a baseline's mask file equal to the run's: copied, replaced or removed. */
+function syncMask(fromDir: string, toDir: string, name: string, changed: string[], pass: string) {
+  const src = join(fromDir, `${name}.mask.json`);
+  const dest = join(toDir, `${name}.mask.json`);
+  if (existsSync(src)) {
+    if (existsSync(dest) && readFileSync(dest).equals(readFileSync(src))) return;
+    copyInto(src, dest);
+    changed.push(`${pass}/${name}.mask.json`);
+  } else if (existsSync(dest)) {
+    rmSync(dest);
+    changed.push(`${pass}/${name}.mask.json`);
+  }
+}
+
 /**
  * Copies the last run's shots into the baselines and returns the paths (pass/name.png) it added,
  * changed or removed. Full mode removes baselines the run didn't produce; single mode removes only
@@ -220,6 +266,7 @@ export function updateBaselines(
     for (const name of current) {
       const src = join(outRoot, pass, `${name}.png`);
       const dest = join(baselineRoot, pass, `${name}.png`);
+      syncMask(join(outRoot, pass), join(baselineRoot, pass), name, changed, pass);
       if (existsSync(dest) && readFileSync(dest).equals(readFileSync(src))) continue;
       copyInto(src, dest);
       changed.push(`${pass}/${name}.png`);
@@ -227,6 +274,7 @@ export function updateBaselines(
     for (const name of shotNames(join(baselineRoot, pass))) {
       if (current.includes(name) || !ownedByRun(name, manifest)) continue;
       rmSync(join(baselineRoot, pass, `${name}.png`));
+      rmSync(join(baselineRoot, pass, `${name}.mask.json`), { force: true });
       changed.push(`${pass}/${name}.png`);
     }
   }
