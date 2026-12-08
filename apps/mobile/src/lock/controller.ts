@@ -14,7 +14,10 @@ export type LockState = {
    * whatever shows one resolves its uri again when this changes.
    */
   viewsEpoch: number;
+  /** Photos being encrypted or decrypted right now (enable, disable, crash resume); null otherwise. */
+  progress: MigrationState | null;
 };
+export type MigrationState = { kind: 'encrypt' | 'decrypt'; done: number; total: number };
 /** Seals or unseals every account database on the phone (closing the open one first). */
 export type DbMigrator = {
   seal(key: Uint8Array): Promise<void>;
@@ -74,6 +77,7 @@ export function createLockController(deps: {
     bioAvailable: false,
     autoLockMs: DEFAULT_AUTO_LOCK_MS,
     viewsEpoch: 0,
+    progress: null,
   };
   let key: Uint8Array | null = null;
   let backgroundedAt: number | null = null;
@@ -89,6 +93,8 @@ export function createLockController(deps: {
   // whatever fails in between: a photo written then must be plaintext, or it could be sealed with a key
   // whose wrap is about to be (or already was) deleted.
   let photosDecrypted = false;
+  // True while disable's decrypt runs: new photos are written plain, so none is left sealed behind it.
+  let photosDecrypting = false;
   // In-app external activities in flight (see holdWhile).
   let holds = 0;
   // A background purge happened while unlocked: views are re-resolved on return, not while away.
@@ -111,6 +117,12 @@ export function createLockController(deps: {
       vault.getAutoLockMs(),
     ]);
     return { bio, bioAvailable, autoLockMs };
+  }
+
+  /** A progress callback for the migrator; nothing shows when there is nothing to convert. */
+  function progressOf(kind: MigrationState['kind']) {
+    return (done: number, total: number) =>
+      set({ progress: total > 0 ? { kind, done, total } : null });
   }
 
   /** A failing purge must not break the lock; the next lock, background or start retries. */
@@ -178,7 +190,7 @@ export function createLockController(deps: {
   }
 
   function photoMode(): PhotoKeyMode {
-    if (photosDecrypted || state.status === 'off') return { kind: 'off' };
+    if (photosDecrypted || photosDecrypting || state.status === 'off') return { kind: 'off' };
     if (state.status === 'unlocked' && key) return { kind: 'key', key };
     return { kind: 'locked' };
   }
@@ -193,7 +205,7 @@ export function createLockController(deps: {
   /** Ends an enable or a disable; listeners reconcile the database with the mode it leaves. */
   function endSwitch() {
     switching = false;
-    set({});
+    set({ progress: null });
   }
 
   const canResume = () =>
@@ -219,13 +231,21 @@ export function createLockController(deps: {
         const pending = (await vault.getMigration()) !== null || !(await vault.photosSealed());
         // re-checked after the await: a lock, a disable or an enable may have started meanwhile
         const m = migrator;
-        const k = key;
-        if (!pending || !canResume() || !m || !k) return;
-        m.encryptAll(k);
+        if (!pending || !canResume() || !m || !key) return;
+        // A copy: a lock landing while the photos convert wipes the controller's key. Sealing while
+        // locked is fine, the wrap exists.
+        const k = key.slice();
+        try {
+          await m.encryptAll(k, progressOf('encrypt'));
+        } finally {
+          k.fill(0);
+        }
         await vault.markPhotosSealed();
         await vault.setMigration(null);
       } catch {
         // retried at the next unlock
+      } finally {
+        set({ progress: null });
       }
     })();
     // .finally callbacks always run later, so this clears after the assignment, never before it
@@ -325,7 +345,7 @@ export function createLockController(deps: {
           if (!m)
             await vault.setMigration(null); // no account active: no photo files to seal
           else if (sealWith) {
-            m.encryptAll(sealWith);
+            await m.encryptAll(sealWith, progressOf('encrypt'));
             await vault.markPhotosSealed();
             await vault.setMigration(null);
           }
@@ -358,7 +378,12 @@ export function createLockController(deps: {
         try {
           await vault.setMigration('decrypting');
           // With no migrator no account is active, and sign-out already deleted every photo file.
-          migrator?.decryptAll(r.key);
+          photosDecrypting = true;
+          try {
+            await migrator?.decryptAll(r.key, progressOf('decrypt'));
+          } finally {
+            photosDecrypting = false;
+          }
           photosDecrypted = true;
           // The sealed files are kept until the plain ones are opened with the lock off, so a failure
           // anywhere from here on needs no re-encrypt of the database.
@@ -385,7 +410,7 @@ export function createLockController(deps: {
             const wrapIntact = enabled === true || (enabled === null && !photosDecrypted);
             if (wrapIntact) {
               try {
-                migrator?.encryptAll(r.key);
+                await migrator?.encryptAll(r.key, progressOf('encrypt'));
               } catch {
                 // retried at the next unlock
               }

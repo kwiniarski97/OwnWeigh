@@ -676,6 +676,12 @@
       "title": "Zdjęcia",
       "editTitle": "Edytuj zdjęcia",
       "saved": "Zapisano zdjęcia"
+    },
+    "migration": {
+      "encryptTitle": "Szyfrowanie zdjęć",
+      "decryptTitle": "Odszyfrowywanie zdjęć",
+      "count": "{{done}} z {{total}}",
+      "hint": "Nie zamykaj aplikacji. Przy wielu zdjęciach może to chwilę potrwać."
     }
   },
   "lock": {

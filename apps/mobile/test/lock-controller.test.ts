@@ -440,12 +440,12 @@ describe('lock controller', () => {
         keys,
         failEncrypt: false,
         failDecrypt: false,
-        encryptAll(key: Uint8Array) {
+        async encryptAll(key: Uint8Array) {
           calls.push('encryptAll');
           keys.push(key.slice());
           if (m.failEncrypt) throw new Error('disk full');
         },
-        decryptAll(key: Uint8Array) {
+        async decryptAll(key: Uint8Array) {
           calls.push('decryptAll');
           keys.push(key.slice());
           if (m.failDecrypt) throw new Error('disk full');
@@ -481,6 +481,104 @@ describe('lock controller', () => {
       expect(m.calls).toEqual(['encryptAll']);
       expect(m.keys[0]).toEqual(t.controller.getDataKey());
       expect(await t.vault.getMigration()).toBeNull();
+    });
+
+    it('enable publishes the photo progress while it converts and clears it at the end', async () => {
+      const t = setup();
+      await t.controller.init();
+      const seen: (string | null)[] = [];
+      t.controller.subscribe(() => {
+        const p = t.controller.getState().progress;
+        const label = p ? `${p.kind} ${p.done}/${p.total}` : null;
+        if (seen[seen.length - 1] !== label) seen.push(label);
+      });
+      t.controller.setPhotoMigrator({
+        async encryptAll(_k, onProgress) {
+          onProgress?.(0, 2);
+          await tick();
+          onProgress?.(1, 2);
+          await tick();
+          onProgress?.(2, 2);
+        },
+        decryptAll: async () => undefined,
+      });
+      await t.controller.enable('123456');
+      expect(seen).toEqual([null, 'encrypt 0/2', 'encrypt 1/2', 'encrypt 2/2', null]);
+      expect(t.controller.getState().progress).toBeNull();
+    });
+
+    it('nothing to convert shows no progress', async () => {
+      const t = setup();
+      await t.controller.init();
+      const seen: unknown[] = [];
+      t.controller.subscribe(() => seen.push(t.controller.getState().progress));
+      t.controller.setPhotoMigrator({
+        encryptAll: async (_k, onProgress) => onProgress?.(0, 0),
+        decryptAll: async () => undefined,
+      });
+      await t.controller.enable('123456');
+      expect(seen.every((p) => p === null)).toBe(true);
+    });
+
+    it('disable writes new photos plain while it decrypts, and reports decrypt progress', async () => {
+      const t = await unlocked();
+      const modes: string[] = [];
+      let progress: unknown = null;
+      t.controller.setPhotoMigrator({
+        encryptAll: async () => undefined,
+        async decryptAll(_k, onProgress) {
+          onProgress?.(0, 1);
+          progress = t.controller.getState().progress;
+          modes.push(t.controller.photoMode().kind);
+          await tick();
+          onProgress?.(1, 1);
+        },
+      });
+      expect(t.controller.photoMode().kind).toBe('key');
+      expect((await t.controller.disable('123456')).ok).toBe(true);
+      expect(modes).toEqual(['off']);
+      expect(progress).toEqual({ kind: 'decrypt', done: 0, total: 1 });
+      expect(t.controller.getState().progress).toBeNull();
+    });
+
+    it('a failed decrypt goes back to sealing new photos', async () => {
+      const t = await unlocked();
+      t.controller.setPhotoMigrator({
+        encryptAll: async () => undefined,
+        decryptAll: async () => {
+          await tick();
+          throw new Error('bad file');
+        },
+      });
+      const r = await t.controller.disable('123456');
+      expect(r.ok).toBe(false);
+      expect(t.controller.photoMode().kind).toBe('key');
+    });
+
+    it('a lock during a resume does not wipe the key the photos are sealed with', async () => {
+      const t = setup();
+      await t.vault.enable('123456');
+      await t.controller.init();
+      const used: Uint8Array[] = [];
+      let release!: () => void;
+      const gate = new Promise<void>((r) => (release = r));
+      t.controller.setPhotoMigrator({
+        async encryptAll(k) {
+          await gate;
+          used.push(k.slice());
+        },
+        decryptAll: async () => undefined,
+      });
+      const unlocking = t.controller.unlockWithPin('123456');
+      while (t.controller.getState().status !== 'unlocked') await tick();
+      const dataKey = t.controller.getDataKey()!.slice();
+      await tick();
+      t.controller.lockNow();
+      release();
+      await unlocking;
+      expect(used[0]).toEqual(dataKey);
+      expect(await t.vault.photosSealed()).toBe(true);
+      expect(t.controller.getState().progress).toBeNull();
     });
 
     it('enable marks the photos sealed only once encryptAll has completed', async () => {
@@ -743,9 +841,9 @@ describe('lock controller', () => {
       const m = fakeMigrator(t);
       let flagDuringDecrypt: string | null = null;
       const decryptAll = m.decryptAll;
-      m.decryptAll = (key) => {
+      m.decryptAll = async (key) => {
         void t.vault.getMigration().then((f) => (flagDuringDecrypt = f));
-        decryptAll(key);
+        await decryptAll(key);
       };
       const r = await t.controller.disable('123456');
       expect(r.ok).toBe(true);

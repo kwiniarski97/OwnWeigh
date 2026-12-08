@@ -9,6 +9,7 @@ import { PaperProvider } from 'react-native-paper';
 import { SessionProvider, useSession } from '../src/auth/session';
 import { initI18n } from '../src/i18n';
 import { LockGate } from '../src/lock/LockGate';
+import { MigrationProgress } from '../src/lock/MigrationProgress';
 import { LockProvider } from '../src/lock/LockProvider';
 import { ReminderScheduler } from '../src/reminders/ReminderScheduler';
 import { ownsMedicationIn, shouldHandleTap } from '../src/reminders/tap';
@@ -95,6 +96,7 @@ function RootLayout() {
               <ReminderScheduler />
               <NotificationTapHandler />
               <LockGate />
+              <MigrationProgress />
             </SessionProvider>
           </LockProvider>
         </ThemeProvider>

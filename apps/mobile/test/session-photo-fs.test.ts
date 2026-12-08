@@ -68,7 +68,7 @@ describe('account photos', () => {
     expect(state.migrator).not.toBeNull();
     // the migrator works on the raw files of this account
     inner.files.own.set('a', JPEG);
-    state.migrator!.encryptAll(KEY);
+    await state.migrator!.encryptAll(KEY);
     expect(isSealed(inner.files.own.get('a')!)).toBe(true);
 
     const calls: string[] = [];
