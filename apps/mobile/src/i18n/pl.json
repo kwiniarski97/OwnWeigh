@@ -462,6 +462,7 @@
       "disableBody": "Wpisz PIN, aby wyłączyć blokadę.",
       "wrongPin": "Nieprawidłowy PIN",
       "checkFailed": "Nie udało się sprawdzić PIN-u. Spróbuj ponownie.",
+      "disableFailed": "Nie udało się odszyfrować zdjęć. Blokada pozostaje włączona — spróbuj ponownie.",
       "tryAgainIn": "Spróbuj ponownie za {{seconds}} s"
     }
   },

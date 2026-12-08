@@ -107,6 +107,7 @@ export function SecurityScreen() {
     if (r.ok) return null;
     if (r.retryAfterMs > 0)
       return t('you.security.tryAgainIn', { seconds: Math.ceil(r.retryAfterMs / 1000) });
+    if (r.reason === 'photos') return t('you.security.disableFailed');
     return t(r.reason === 'error' ? 'you.security.checkFailed' : 'you.security.wrongPin');
   }
 

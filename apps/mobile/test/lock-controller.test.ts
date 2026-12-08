@@ -508,9 +508,10 @@ describe('lock controller', () => {
       await t.controller.unlockWithBiometrics();
       expect(t.controller.photoMode()).toEqual({ kind: 'off' });
       releaseReset();
-      expect(await disabling).toMatchObject({ ok: false, reason: 'error' });
+      expect(await disabling).toMatchObject({ ok: false, reason: 'photos' });
       expect(t.controller.photoMode()).toEqual({ kind: 'off' });
-      expect(m.calls).toEqual(['decryptAll']);
+      // the wrap is intact: the photos are sealed again at once
+      expect(m.calls).toEqual(['decryptAll', 'encryptAll']);
     });
 
     it('an unlock that lands while disable runs does not resume a migration', async () => {
@@ -576,16 +577,18 @@ describe('lock controller', () => {
       expect(t.controller.getDataKey()).toBeNull();
     });
 
-    it('disable with a throwing decryptAll returns reason error, status stays unlocked, wrap kept', async () => {
+    it('disable with a throwing decryptAll returns reason photos, re-encrypts, status stays unlocked, wrap kept', async () => {
       const t = await unlocked();
       const m = fakeMigrator(t);
       m.failDecrypt = true;
       expect(await t.controller.disable('123456')).toEqual({
         ok: false,
-        reason: 'error',
+        reason: 'photos',
         retryAfterMs: 0,
       });
-      expect(m.calls).toEqual(['decryptAll']);
+      // what was decrypted before the failure is sealed again with the same key
+      expect(m.calls).toEqual(['decryptAll', 'encryptAll']);
+      expect(m.keys[1]).toEqual(t.controller.getDataKey());
       expect(t.controller.getState().status).toBe('unlocked');
       expect(t.controller.getDataKey()).toHaveLength(32);
       expect(t.controller.photoMode().kind).toBe('key');
@@ -603,23 +606,24 @@ describe('lock controller', () => {
       t.vault.reset = async () => {
         throw new Error('keystore');
       };
-      expect(await t.controller.disable('123456')).toMatchObject({ ok: false, reason: 'error' });
-      expect(m.calls).toEqual(['decryptAll']);
+      expect(await t.controller.disable('123456')).toMatchObject({ ok: false, reason: 'photos' });
+      // the wrap is intact, so the decrypted photos are sealed again at once (best effort)
+      expect(m.calls).toEqual(['decryptAll', 'encryptAll']);
       expect(t.controller.getState().status).toBe('unlocked');
       expect(await t.vault.isEnabled()).toBe(true);
       expect(await t.vault.getMigration()).toBe('decrypting');
-      // the photos are plaintext now: never seal again with this key in this unlock
+      // new writes stay plaintext until the next lock or unlock (the documented mixed-folder state)
       expect(t.controller.photoMode()).toEqual({ kind: 'off' });
       t.vault.reset = reset;
       t.controller.lockNow();
       expect(t.controller.photoMode()).toEqual({ kind: 'locked' });
       await t.controller.unlockWithPin('123456');
-      expect(m.calls).toEqual(['decryptAll', 'encryptAll']);
+      expect(m.calls).toEqual(['decryptAll', 'encryptAll', 'encryptAll']);
       expect(t.controller.photoMode().kind).toBe('key');
       expect(await t.vault.getMigration()).toBeNull();
     });
 
-    it('reset and isEnabled both throwing after the decrypt: photo mode stays off', async () => {
+    it('reset and isEnabled both throwing after the decrypt: photo mode stays off, nothing is sealed', async () => {
       const t = await unlocked();
       const m = fakeMigrator(t);
       t.vault.reset = async () => {
@@ -628,7 +632,8 @@ describe('lock controller', () => {
       t.vault.isEnabled = async () => {
         throw new Error('keystore');
       };
-      expect(await t.controller.disable('123456')).toMatchObject({ ok: false, reason: 'error' });
+      expect(await t.controller.disable('123456')).toMatchObject({ ok: false, reason: 'photos' });
+      // the wrap may be gone: never seal under a key that may no longer be recoverable
       expect(m.calls).toEqual(['decryptAll']);
       expect(t.controller.photoMode()).toEqual({ kind: 'off' });
     });
@@ -665,6 +670,21 @@ describe('lock controller', () => {
       expect(m.calls).toEqual(['decryptAll', 'vault.reset']);
       // before the decrypt: key (decryptAll still converts what is written); after it: off
       expect(modes).toEqual(['key', 'off']);
+    });
+
+    it('a failing re-encrypt after a failed disable is swallowed; the flag stays for the next unlock', async () => {
+      const t = await unlocked();
+      const m = fakeMigrator(t);
+      m.failDecrypt = true;
+      m.failEncrypt = true;
+      expect(await t.controller.disable('123456')).toMatchObject({ ok: false, reason: 'photos' });
+      expect(m.calls).toEqual(['decryptAll', 'encryptAll']);
+      expect(await t.vault.getMigration()).toBe('decrypting');
+      m.failEncrypt = false;
+      t.controller.lockNow();
+      await t.controller.unlockWithPin('123456');
+      expect(m.calls).toEqual(['decryptAll', 'encryptAll', 'encryptAll']);
+      expect(await t.vault.getMigration()).toBeNull();
     });
 
     it('a wrong PIN on disable decrypts nothing', async () => {

@@ -259,16 +259,26 @@ export function createLockController(deps: {
           await vault.reset();
         } catch {
           // A reset that failed after it deleted the wrap has turned the lock off. photosDecrypted stays
-          // set either way, so nothing is sealed again before the next lock or unlock.
-          const wrapGone =
-            photosDecrypted &&
-            (await vault.isEnabled().then(
-              (enabled) => !enabled,
-              () => false,
-            ));
+          // set either way, so the fs seals nothing new before the next lock or unlock.
+          const enabled = await vault.isEnabled().then(
+            (e) => e,
+            () => null,
+          );
+          const wrapGone = photosDecrypted && enabled === false;
           if (!wrapGone) {
+            // Seal again what was decrypted, but only with the wrap known to exist: before the decrypt
+            // finished reset never ran, after it only isEnabled can tell. Best effort: on failure the
+            // 'decrypting' flag stays and the next unlock re-encrypts.
+            const wrapIntact = enabled === true || (enabled === null && !photosDecrypted);
+            if (wrapIntact) {
+              try {
+                migrator?.encryptAll(r.key);
+              } catch {
+                // retried at the next unlock
+              }
+            }
             r.key.fill(0);
-            return { ok: false, reason: 'error', retryAfterMs: 0 };
+            return { ok: false, reason: 'photos', retryAfterMs: 0 };
           }
         }
         dropKey();

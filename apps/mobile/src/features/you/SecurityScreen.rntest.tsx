@@ -163,6 +163,22 @@ describe('SecurityScreen', () => {
     expect(mockLock.disableBiometrics).not.toHaveBeenCalled();
   });
 
+  it('a disable that fails on the photos shows you.security.disableFailed, not a PIN message', async () => {
+    mockLock.disable.mockResolvedValue({ ok: false, reason: 'photos', retryAfterMs: 0 });
+    await mount();
+    await press('sec-disable');
+    await enter('111111');
+    expect(texts()).toContain('you.security.disableFailed');
+    expect(texts()).not.toContain('you.security.checkFailed');
+    expect(texts()).not.toContain('you.security.wrongPin');
+  });
+
+  it('the disable failure is about photos only, never the database', () => {
+    const msg = pl.you.security.disableFailed.toLowerCase();
+    expect(msg).toContain('zdjęć');
+    expect(msg).not.toMatch(/baz|danych|wszystk/);
+  });
+
   it('changePin sends old then new, and a locked_out result shows the delay', async () => {
     mockLock.changePin.mockResolvedValue({ ok: false, reason: 'locked_out', retryAfterMs: 30_000 });
     await mount();
@@ -186,6 +202,7 @@ describe('SecurityScreen', () => {
   it('no other string of the lock claims encryption', () => {
     const rest: Record<string, string> = { ...pl.you.security };
     delete rest.hint;
+    delete rest.disableFailed; // photos only, checked above
     const all = JSON.stringify({ lock: pl.lock, security: rest, list: pl.you.list });
     expect(all.toLowerCase()).not.toContain('szyfr');
   });
