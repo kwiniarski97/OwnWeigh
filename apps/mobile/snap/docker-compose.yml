@@ -1,0 +1,53 @@
+# Throwaway stack for visual snapshots (compose project ow-snap). Same services as
+# docker-compose.dev.yml, but with its own data folder that is wiped on every full run.
+# It binds the same ports as the dev stack, so only one of them can run at a time.
+services:
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8
+    command: ['start-dev', '--import-realm']
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      KC_HOSTNAME: http://localhost:8080
+      KC_HTTP_ENABLED: 'true'
+      KC_HEALTH_ENABLED: 'true'
+    ports:
+      - '127.0.0.1:8080:8080'
+    volumes:
+      - ../../../dev/keycloak/ownweigh-realm.json:/opt/keycloak/data/import/ownweigh-realm.json:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 &&
+          printf 'GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3 &&
+          grep -q '"status": "UP"' <&3
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 20s
+
+  server:
+    build:
+      context: ../../..
+      dockerfile: apps/server/Dockerfile
+    network_mode: host
+    depends_on:
+      keycloak:
+        condition: service_healthy
+    environment:
+      OIDC_ISSUER: http://localhost:8080/realms/ownweigh
+      OIDC_CLIENT_ID: ownweigh-app
+      OIDC_REQUIRED_GROUP: ow-users
+      PUBLIC_URL: http://localhost:3000
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 2s
+      timeout: 5s
+      retries: 60
+    volumes:
+      - ./.stack/data:/data:Z
