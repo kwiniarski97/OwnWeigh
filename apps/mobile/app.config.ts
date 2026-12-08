@@ -7,9 +7,6 @@ const APP_NAME = 'OwnWeigh';
 const UNUSED_LIBRARY_PERMISSIONS = [
   // expo-network
   'android.permission.ACCESS_WIFI_STATE',
-  // expo-secure-store (androidx.biometric); the app does not use biometrics
-  'android.permission.USE_BIOMETRIC',
-  'android.permission.USE_FINGERPRINT',
   // expo-application (install referrer)
   'com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE',
   // expo-notifications (ShortcutBadger): launcher icon badges
@@ -103,7 +100,7 @@ export function buildConfig(
         // The overlay permission is only useful for the dev menu.
         ...(dev ? [] : ['android.permission.SYSTEM_ALERT_WINDOW']),
         // Production only: permissions merged in from libraries whose features the app does not use.
-        // Remove an entry (and add it to the allow-list in scripts/audit-apk.sh) if a feature needs it later, e.g. USE_BIOMETRIC for fingerprint unlock.
+        // Remove an entry (and add it to the allow-list in scripts/audit-apk.sh) if a feature needs it later, e.g. ACCESS_WIFI_STATE if a feature reads the Wi-Fi state.
         ...(dev ? [] : UNUSED_LIBRARY_PERMISSIONS),
       ],
     },

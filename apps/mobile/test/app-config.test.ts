@@ -80,12 +80,16 @@ describe('app config', () => {
     }
   });
 
+  it('production does not block the biometric permissions', () => {
+    const blocked = buildConfig('production').android?.blockedPermissions ?? [];
+    expect(blocked).not.toContain('android.permission.USE_BIOMETRIC');
+    expect(blocked).not.toContain('android.permission.USE_FINGERPRINT');
+  });
+
   it('production blocks permissions merged from libraries that the app does not use', () => {
     const blocked = buildConfig('production').android?.blockedPermissions ?? [];
     const expected = [
       'android.permission.ACCESS_WIFI_STATE',
-      'android.permission.USE_BIOMETRIC',
-      'android.permission.USE_FINGERPRINT',
       'com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE',
       'com.sec.android.provider.badge.permission.READ',
       'com.sec.android.provider.badge.permission.WRITE',
