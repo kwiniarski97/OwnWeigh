@@ -276,7 +276,6 @@
       "photo_other": "{{count}} zdjęcia",
       "measurementValue": "{{name}} {{value}}",
       "measurementUnknown": "pomiar",
-      "moreValues": "+{{n}}",
       "unknownSite": "nieznane miejsce",
       "checkin": "{{label}}, {{mood}} z 5",
       "weightSame": "bez zmian",

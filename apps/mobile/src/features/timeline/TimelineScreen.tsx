@@ -43,13 +43,13 @@ import { useTimelineRows } from './use-timeline';
 import type { AppDb } from '../../db/schema';
 import { useScreenTop } from '../../ui/ScreenScrollView';
 import { KindTile } from '../../ui/KindTile';
+import { measurementTitle } from './measurement-title';
 
 const KINDS: TimelineKind[] = ['weight', 'measurement', 'shot', 'checkin', 'dose_change', 'photo'];
 
 type TypeNames = Map<string, string>;
 
 const FILTER_KEY = 'timelineFilter';
-const MAX_SHOWN_VALUES = 3;
 const ALL_KINDS: ReadonlySet<TimelineKind> = new Set(KINDS);
 
 /** Kinds the user narrowed to; empty means no filter. Anything unreadable counts as none. */
@@ -144,17 +144,12 @@ function useRowText(names: TypeNames, medNames: Map<string, string>, showMedicat
         break;
       default: {
         const values = s.values as { typeId: string; valueCm: number }[];
-        const shown = values.slice(0, MAX_SHOWN_VALUES);
-        const hidden = values.length - shown.length;
-        title = shown
-          .map((v) =>
-            t('timeline.item.measurementValue', {
-              name: names.get(v.typeId) ?? t('timeline.item.measurementUnknown'),
-              value: formatCm(v.valueCm),
-            }),
-          )
-          .join(' · ')
-          .concat(hidden > 0 ? ` ${t('timeline.item.moreValues', { n: hidden })}` : '');
+        title = measurementTitle(values, (typeId, valueCm) =>
+          t('timeline.item.measurementValue', {
+            name: names.get(typeId) ?? t('timeline.item.measurementUnknown'),
+            value: formatCm(valueCm),
+          }),
+        );
         supporting = time;
       }
     }
