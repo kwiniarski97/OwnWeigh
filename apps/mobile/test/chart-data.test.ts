@@ -8,6 +8,7 @@ import {
   comparisonPartner,
   buildComparison,
   buildMeasurementSeries,
+  buildMeasurementRows,
   entriesWithTime,
   pickMeasurementTypes,
   sideEffectDoseRows,
@@ -312,5 +313,54 @@ describe('latestBmi', () => {
 describe('BMI_REFERENCE_LINES', () => {
   it('are 18.5, 25 and 30', () => {
     expect([...BMI_REFERENCE_LINES]).toEqual([18.5, 25, 30]);
+  });
+});
+
+describe('buildMeasurementRows', () => {
+  const e = (typeId: string, measuredAt: number, valueCm: number) => ({
+    typeId,
+    measuredAt,
+    valueCm,
+  });
+  const d1 = at(2026, 1, 1);
+  const d2 = at(2026, 1, 2);
+  const d3 = at(2026, 1, 3);
+
+  it('merges two types measured at different times', () => {
+    const rows = buildMeasurementRows(
+      [e('waist', d1, 90), e('hip', d2, 100), e('waist', d3, 89)],
+      ['waist', 'hip'],
+      null,
+      d3,
+    );
+    expect(rows).toEqual([
+      { t: d1, waist: 90, hip: null },
+      { t: d2, waist: null, hip: 100 },
+      { t: d3, waist: 89, hip: null },
+    ]);
+  });
+
+  it('shares a row when measured at the same time', () => {
+    const rows = buildMeasurementRows(
+      [e('waist', d1, 90), e('hip', d1, 100)],
+      ['waist', 'hip'],
+      null,
+      d3,
+    );
+    expect(rows).toEqual([{ t: d1, waist: 90, hip: 100 }]);
+  });
+
+  it('respects range and requested types', () => {
+    const rows = buildMeasurementRows(
+      [e('waist', d1, 90), e('waist', d2, 91), e('waist', d3, 92), e('neck', d2, 40)],
+      ['waist'],
+      d2,
+      d2,
+    );
+    expect(rows).toEqual([{ t: d2, waist: 91 }]);
+  });
+
+  it('returns [] when nothing matches', () => {
+    expect(buildMeasurementRows([e('waist', d1, 90)], ['hip'], null, d3)).toEqual([]);
   });
 });

@@ -61,6 +61,31 @@ export function buildMeasurementSeries(
     .map((e) => ({ t: e.measuredAt, v: e.valueCm }));
 }
 
+/**
+ * Several types' values in [from, to] as flat chart rows, oldest first: `{ t, [typeId]: cm | null }`,
+ * one row per distinct time, `null` for a type with no entry at that time.
+ */
+export function buildMeasurementRows(
+  entries: { typeId: string; measuredAt: number; valueCm: number }[],
+  typeIds: string[],
+  from: number | null,
+  to: number,
+): Record<string, number | null>[] {
+  const wanted = new Set(typeIds);
+  const byTime = new Map<number, Record<string, number | null>>();
+  for (const e of entries) {
+    if (!wanted.has(e.typeId) || (from !== null && e.measuredAt < from) || e.measuredAt > to)
+      continue;
+    let row = byTime.get(e.measuredAt);
+    if (!row) {
+      row = { t: e.measuredAt, ...Object.fromEntries(typeIds.map((id) => [id, null])) };
+      byTime.set(e.measuredAt, row);
+    }
+    row[e.typeId] = e.valueCm;
+  }
+  return [...byTime.values()].sort((a, b) => (a.t as number) - (b.t as number));
+}
+
 type MedRow = {
   id: string;
   ownerId: string;
