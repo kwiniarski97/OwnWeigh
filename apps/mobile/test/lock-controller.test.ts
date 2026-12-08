@@ -914,6 +914,125 @@ describe('lock controller', () => {
       expect(await t.controller.unlockWithPin('000000')).toMatchObject({ ok: false });
       expect(t.controller.photoMode()).toEqual({ kind: 'locked' });
     });
+
+    describe('database migrator', () => {
+      function fakeDb(t: ReturnType<typeof setup>, m: ReturnType<typeof fakeMigrator>) {
+        const db = {
+          failSeal: false,
+          failUnseal: false,
+          keys: [] as Uint8Array[],
+          modesDuring: [] as string[],
+          async seal(key: Uint8Array) {
+            m.calls.push('db.seal');
+            db.keys.push(key.slice());
+            db.modesDuring.push(t.controller.dbMode().kind);
+            if (db.failSeal) throw new Error('disk full');
+          },
+          async unseal(key: Uint8Array) {
+            m.calls.push('db.unseal');
+            db.keys.push(key.slice());
+            db.modesDuring.push(t.controller.dbMode().kind);
+            if (db.failUnseal) throw new Error('disk full');
+          },
+        };
+        t.controller.setDbMigrator(db);
+        return db;
+      }
+
+      it('enable seals the database after the photos', async () => {
+        const t = setup();
+        await t.controller.init();
+        const m = fakeMigrator(t);
+        const db = fakeDb(t, m);
+        await t.controller.enable('123456');
+        expect(m.calls).toEqual(['encryptAll', 'db.seal']);
+        expect(db.keys[0]).toEqual(t.controller.getDataKey());
+      });
+
+      it('enable with a throwing db seal still enables', async () => {
+        const t = setup();
+        await t.controller.init();
+        const m = fakeMigrator(t);
+        fakeDb(t, m).failSeal = true;
+        await expect(t.controller.enable('123456')).resolves.toBeUndefined();
+        expect(t.controller.getState().status).toBe('unlocked');
+        expect(await t.vault.isEnabled()).toBe(true);
+        expect(t.controller.dbMode().kind).toBe('key');
+      });
+
+      it('disable unseals the database before vault.reset', async () => {
+        const t = await unlocked();
+        const m = fakeMigrator(t);
+        const db = fakeDb(t, m);
+        const r = await t.controller.disable('123456');
+        expect(r.ok).toBe(true);
+        expect(m.calls).toEqual(['decryptAll', 'db.unseal', 'vault.reset']);
+        expect(db.keys).toHaveLength(1);
+        expect(t.controller.dbMode()).toEqual({ kind: 'off' });
+      });
+
+      it('disable with a throwing unseal returns reason database, keeps the wrap and re-seals the photos', async () => {
+        const t = await unlocked();
+        const m = fakeMigrator(t);
+        fakeDb(t, m).failUnseal = true;
+        expect(await t.controller.disable('123456')).toEqual({
+          ok: false,
+          reason: 'database',
+          retryAfterMs: 0,
+        });
+        expect(m.calls).toEqual(['decryptAll', 'db.unseal', 'encryptAll']);
+        expect(await t.vault.isEnabled()).toBe(true);
+        expect(t.controller.getState().status).toBe('unlocked');
+        expect(t.controller.dbMode().kind).toBe('key');
+      });
+
+      it('a wrong PIN on disable touches no database', async () => {
+        const t = await unlocked();
+        const m = fakeMigrator(t);
+        fakeDb(t, m);
+        expect((await t.controller.disable('000000')).ok).toBe(false);
+        expect(m.calls).toEqual([]);
+      });
+
+      it('dbMode follows status and never exposes a key while locked', async () => {
+        const t = setup();
+        await t.controller.init();
+        expect(t.controller.dbMode()).toEqual({ kind: 'off' });
+        await t.controller.enable('123456');
+        const mode = t.controller.dbMode();
+        expect(mode.kind === 'key' && mode.key).toBe(t.controller.getDataKey());
+        t.controller.lockNow();
+        expect(t.controller.dbMode()).toEqual({ kind: 'locked' });
+        expect(await t.controller.unlockWithPin('000000')).toMatchObject({ ok: false });
+        expect(t.controller.dbMode()).toEqual({ kind: 'locked' });
+      });
+
+      it('dbMode is locked while an enable or a disable runs, and listeners hear when it ends', async () => {
+        const t = setup();
+        await t.controller.init();
+        const m = fakeMigrator(t);
+        const db = fakeDb(t, m);
+        const seen: string[] = [];
+        t.controller.subscribe(() => seen.push(t.controller.dbMode().kind));
+        await t.controller.enable('123456');
+        expect(seen.at(-1)).toBe('key');
+        db.failUnseal = true;
+        seen.length = 0;
+        await t.controller.disable('123456');
+        expect(db.modesDuring).toEqual(['locked', 'locked']);
+        expect(seen.at(-1)).toBe('key');
+        db.failUnseal = false;
+        await t.controller.disable('123456');
+        expect(seen.at(-1)).toBe('off');
+      });
+
+      it('disable with no db migrator (signed out) still turns the lock off', async () => {
+        const t = await unlocked();
+        t.controller.setDbMigrator(null);
+        expect((await t.controller.disable('123456')).ok).toBe(true);
+        expect(t.controller.getState().status).toBe('off');
+      });
+    });
   });
 
   it('init reads bioAvailable even when no lock is set up yet', async () => {

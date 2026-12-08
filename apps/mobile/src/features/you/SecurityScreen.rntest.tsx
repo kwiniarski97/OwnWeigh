@@ -173,6 +173,16 @@ describe('SecurityScreen', () => {
     expect(texts()).not.toContain('you.security.wrongPin');
   });
 
+  it('a disable that fails on the database shows you.security.disableDbFailed', async () => {
+    mockLock.disable.mockResolvedValue({ ok: false, reason: 'database', retryAfterMs: 0 });
+    await mount();
+    await press('sec-disable');
+    await enter('111111');
+    expect(texts()).toContain('you.security.disableDbFailed');
+    expect(texts()).not.toContain('you.security.wrongPin');
+    expect(pl.you.security.disableDbFailed).toMatch(/danych/);
+  });
+
   it('the disable failure is about photos only, never the database', () => {
     const msg = pl.you.security.disableFailed.toLowerCase();
     expect(msg).toContain('zdjęć');
@@ -203,6 +213,7 @@ describe('SecurityScreen', () => {
     const rest: Record<string, string> = { ...pl.you.security };
     delete rest.hint;
     delete rest.disableFailed; // photos only, checked above
+    delete rest.disableDbFailed; // the database is encrypted since step 3
     const all = JSON.stringify({ lock: pl.lock, security: rest, list: pl.you.list });
     expect(all.toLowerCase()).not.toContain('szyfr');
   });

@@ -15,6 +15,11 @@ export type LockState = {
    */
   viewsEpoch: number;
 };
+/** Seals or unseals every account database on the phone (closing the open one first). */
+export type DbMigrator = {
+  seal(key: Uint8Array): Promise<void>;
+  unseal(key: Uint8Array): Promise<void>;
+};
 export type AppStateSource = (onChange: (s: 'active' | 'background') => void) => () => void;
 
 export type LockController = {
@@ -29,6 +34,13 @@ export type LockController = {
   /** The active account's migrator, or null when no account is active. */
   setPhotoMigrator(m: PhotoMigrator | null): void;
   getPhotoMigrator(): PhotoMigrator | null;
+  /**
+   * How the database is opened right now: plain, with the key, or closed. Closed while an enable or a
+   * disable runs, so nothing reopens a file the migration is converting; listeners hear when it ends.
+   */
+  dbMode(): PhotoKeyMode;
+  /** The session's database migrator, or null when no account is active. */
+  setDbMigrator(m: DbMigrator | null): void;
   lockNow(): void;
   /**
    * Keeps an in-app external activity (camera, gallery picker, share sheet) from counting as leaving the
@@ -68,6 +80,7 @@ export function createLockController(deps: {
   let stopAppState: (() => void) | null = null;
   const listeners = new Set<() => void>();
   let migrator: PhotoMigrator | null = null;
+  let dbMigrator: DbMigrator | null = null;
   // One migration at a time: a resume in flight, or an enable/disable (which waits for the resume first).
   let resuming: Promise<void> | null = null;
   let switching = false;
@@ -169,6 +182,19 @@ export function createLockController(deps: {
     return { kind: 'locked' };
   }
 
+  function dbMode(): PhotoKeyMode {
+    if (switching) return { kind: 'locked' };
+    if (state.status === 'off') return { kind: 'off' };
+    if (state.status === 'unlocked' && key) return { kind: 'key', key };
+    return { kind: 'locked' };
+  }
+
+  /** Ends an enable or a disable; listeners reconcile the database with the mode it leaves. */
+  function endSwitch() {
+    switching = false;
+    set({});
+  }
+
   const canResume = () =>
     !switching &&
     !photosDecrypted &&
@@ -249,6 +275,10 @@ export function createLockController(deps: {
       if (m) void resumeMigration();
     },
     getPhotoMigrator: () => migrator,
+    dbMode,
+    setDbMigrator(m) {
+      dbMigrator = m;
+    },
     lockNow,
     holdWhile,
 
@@ -300,8 +330,14 @@ export function createLockController(deps: {
         } catch {
           // The lock is on and reads accept mixed files; the flag stays and the next unlock resumes.
         }
+        try {
+          // After the photos; a failure leaves the plain file, which the next keyed open seals.
+          if (sealWith) await dbMigrator?.seal(sealWith);
+        } catch {
+          // retried at the next keyed open
+        }
       } finally {
-        switching = false;
+        endSwitch();
       }
       set(await refreshSettings());
     },
@@ -313,11 +349,20 @@ export function createLockController(deps: {
         // Verify the PIN, decrypt every photo, and only then delete the wrap: never the other way round.
         const r = await vault.unlockWithPin(pin);
         if (!r.ok) return r;
+        let dbFailed = false;
         try {
           await vault.setMigration('decrypting');
           // With no migrator no account is active, and sign-out already deleted every photo file.
           migrator?.decryptAll(r.key);
           photosDecrypted = true;
+          // The sealed files are kept until the plain ones are opened with the lock off, so a failure
+          // anywhere from here on needs no re-encrypt of the database.
+          try {
+            await dbMigrator?.unseal(r.key);
+          } catch (e) {
+            dbFailed = true;
+            throw e;
+          }
           // reset also clears the flag; if it fails with the wrap intact, the flag stays 'decrypting'
           await vault.reset();
         } catch {
@@ -341,7 +386,7 @@ export function createLockController(deps: {
               }
             }
             r.key.fill(0);
-            return { ok: false, reason: 'photos', retryAfterMs: 0 };
+            return { ok: false, reason: dbFailed ? 'database' : 'photos', retryAfterMs: 0 };
           }
         }
         dropKey();
@@ -351,7 +396,7 @@ export function createLockController(deps: {
         photosDecrypted = false;
         return r;
       } finally {
-        switching = false;
+        endSwitch();
       }
     },
 

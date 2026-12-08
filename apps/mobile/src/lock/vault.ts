@@ -33,8 +33,11 @@ export type PinResult =
   | { ok: true; key: Uint8Array }
   | {
       ok: false;
-      /** 'photos': disable only; the photos could not all be decrypted, so the lock stays on. */
-      reason: 'wrong_pin' | 'locked_out' | 'invalid_pin' | 'error' | 'photos';
+      /**
+       * 'photos' / 'database': disable only; the photos or the database could not all be decrypted, so the
+       * lock stays on.
+       */
+      reason: 'wrong_pin' | 'locked_out' | 'invalid_pin' | 'error' | 'photos' | 'database';
       retryAfterMs: number;
     };
 export type BioResult =
