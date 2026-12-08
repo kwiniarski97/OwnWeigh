@@ -82,17 +82,12 @@
       "indexes": {
         "checkins_owner_idx": {
           "name": "checkins_owner_idx",
-          "columns": [
-            "owner_id"
-          ],
+          "columns": ["owner_id"],
           "isUnique": false
         },
         "checkins_owner_at_idx": {
           "name": "checkins_owner_at_idx",
-          "columns": [
-            "owner_id",
-            "at"
-          ],
+          "columns": ["owner_id", "at"],
           "isUnique": false
         }
       },
@@ -179,9 +174,7 @@
       "indexes": {
         "dose_changes_owner_idx": {
           "name": "dose_changes_owner_idx",
-          "columns": [
-            "owner_id"
-          ],
+          "columns": ["owner_id"],
           "isUnique": false
         }
       },
@@ -292,16 +285,12 @@
       "indexes": {
         "measurement_entries_owner_idx": {
           "name": "measurement_entries_owner_idx",
-          "columns": [
-            "owner_id"
-          ],
+          "columns": ["owner_id"],
           "isUnique": false
         },
         "measurement_entries_session_idx": {
           "name": "measurement_entries_session_idx",
-          "columns": [
-            "session_id"
-          ],
+          "columns": ["session_id"],
           "isUnique": false
         }
       },
@@ -374,17 +363,12 @@
       "indexes": {
         "measurement_sessions_owner_idx": {
           "name": "measurement_sessions_owner_idx",
-          "columns": [
-            "owner_id"
-          ],
+          "columns": ["owner_id"],
           "isUnique": false
         },
         "measurement_sessions_owner_measured_idx": {
           "name": "measurement_sessions_owner_measured_idx",
-          "columns": [
-            "owner_id",
-            "measured_at"
-          ],
+          "columns": ["owner_id", "measured_at"],
           "isUnique": false
         }
       },
@@ -478,9 +462,7 @@
       "indexes": {
         "measurement_types_owner_idx": {
           "name": "measurement_types_owner_idx",
-          "columns": [
-            "owner_id"
-          ],
+          "columns": ["owner_id"],
           "isUnique": false
         }
       },
@@ -574,9 +556,7 @@
       "indexes": {
         "medications_owner_idx": {
           "name": "medications_owner_idx",
-          "columns": [
-            "owner_id"
-          ],
+          "columns": ["owner_id"],
           "isUnique": false
         }
       },
@@ -685,24 +665,17 @@
       "indexes": {
         "photos_owner_idx": {
           "name": "photos_owner_idx",
-          "columns": [
-            "owner_id"
-          ],
+          "columns": ["owner_id"],
           "isUnique": false
         },
         "photos_owner_taken_idx": {
           "name": "photos_owner_taken_idx",
-          "columns": [
-            "owner_id",
-            "taken_at"
-          ],
+          "columns": ["owner_id", "taken_at"],
           "isUnique": false
         },
         "photos_session_idx": {
           "name": "photos_session_idx",
-          "columns": [
-            "session_id"
-          ],
+          "columns": ["session_id"],
           "isUnique": false
         }
       },
@@ -796,9 +769,7 @@
       "indexes": {
         "profile_owner_idx": {
           "name": "profile_owner_idx",
-          "columns": [
-            "owner_id"
-          ],
+          "columns": ["owner_id"],
           "isUnique": false
         }
       },
@@ -885,9 +856,7 @@
       "indexes": {
         "reminder_rules_owner_idx": {
           "name": "reminder_rules_owner_idx",
-          "columns": [
-            "owner_id"
-          ],
+          "columns": ["owner_id"],
           "isUnique": false
         }
       },
@@ -988,17 +957,12 @@
       "indexes": {
         "shots_owner_idx": {
           "name": "shots_owner_idx",
-          "columns": [
-            "owner_id"
-          ],
+          "columns": ["owner_id"],
           "isUnique": false
         },
         "shots_owner_taken_idx": {
           "name": "shots_owner_taken_idx",
-          "columns": [
-            "owner_id",
-            "taken_at"
-          ],
+          "columns": ["owner_id", "taken_at"],
           "isUnique": false
         }
       },
@@ -1092,9 +1056,7 @@
       "indexes": {
         "side_effects_owner_idx": {
           "name": "side_effects_owner_idx",
-          "columns": [
-            "owner_id"
-          ],
+          "columns": ["owner_id"],
           "isUnique": false
         }
       },
@@ -1181,17 +1143,12 @@
       "indexes": {
         "weight_entries_owner_idx": {
           "name": "weight_entries_owner_idx",
-          "columns": [
-            "owner_id"
-          ],
+          "columns": ["owner_id"],
           "isUnique": false
         },
         "weight_entries_owner_measured_idx": {
           "name": "weight_entries_owner_measured_idx",
-          "columns": [
-            "owner_id",
-            "measured_at"
-          ],
+          "columns": ["owner_id", "measured_at"],
           "isUnique": false
         }
       },

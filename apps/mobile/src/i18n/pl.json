@@ -350,7 +350,9 @@
       "photos": "Zdjęcia",
       "export": "Eksport",
       "account": "Serwer i konto",
-      "language": "Język"
+      "language": "Język",
+      "security": "Blokada aplikacji",
+      "securityHint": "PIN i odcisk palca"
     },
     "export": {
       "title": "Eksport",
@@ -435,6 +437,31 @@
     "language": {
       "title": "Język",
       "polish": "Polski"
+    },
+    "security": {
+      "title": "Blokada aplikacji",
+      "hint": "Blokada zasłania aplikację przed osobami, które mają Twój odblokowany telefon. Gdy jest włączona, zrzuty ekranu i podgląd w ostatnich aplikacjach są wyłączone.",
+      "enable": "Włącz blokadę",
+      "newPin": "Wpisz nowy PIN (6 cyfr)",
+      "repeatPin": "Powtórz PIN",
+      "pinMismatch": "PIN-y się różnią. Spróbuj jeszcze raz.",
+      "biometrics": "Odcisk palca lub twarz",
+      "bioBroken": "Dane biometryczne telefonu się zmieniły. Włącz ponownie, aby ich używać.",
+      "bioOfferTitle": "Włączyć odcisk palca?",
+      "bioOfferBody": "Odblokujesz aplikację odciskiem palca lub twarzą. PIN zawsze będzie działał.",
+      "enableAction": "Włącz",
+      "notNow": "Nie teraz",
+      "autoLock": "Automatyczna blokada",
+      "autoLockImmediately": "Od razu",
+      "autoLock30": "Po 30 sekundach",
+      "autoLock60": "Po minucie",
+      "autoLock300": "Po 5 minutach",
+      "changePin": "Zmień PIN",
+      "currentPin": "Wpisz obecny PIN",
+      "disable": "Wyłącz blokadę",
+      "disableBody": "Wpisz PIN, aby wyłączyć blokadę.",
+      "wrongPin": "Nieprawidłowy PIN",
+      "tryAgainIn": "Spróbuj ponownie za {{seconds}} s"
     }
   },
   "sharing": {

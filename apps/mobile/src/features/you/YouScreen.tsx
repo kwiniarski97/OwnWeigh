@@ -25,6 +25,7 @@ export function YouScreen() {
     { key: 'sharing', icon: 'account-multiple-outline', href: '/you/sharing' },
     { key: 'photos', icon: 'image-outline', href: '/you/photos' },
     { key: 'export', icon: 'export-variant', href: '/you/export' },
+    { key: 'security', icon: 'lock-outline', href: '/you/security', hint: 'securityHint' },
     { key: 'account', icon: 'server', href: '/you/account' },
     { key: 'language', icon: 'translate', href: '/you/language' },
   ];

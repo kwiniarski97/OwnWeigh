@@ -1,14 +1,6 @@
 import { useMemo, useState } from 'react';
 import { RefreshControl, SectionList, View } from 'react-native';
-import {
-  Button,
-  Chip,
-  Icon,
-  List,
-  Portal,
-  Text,
-  TouchableRipple,
-} from 'react-native-paper';
+import { Button, Chip, Icon, List, Portal, Text, TouchableRipple } from 'react-native-paper';
 import { Dialog } from '../../ui/Dialog';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';

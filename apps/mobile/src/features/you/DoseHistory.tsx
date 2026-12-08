@@ -1,14 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import {
-  Button,
-  HelperText,
-  IconButton,
-  List,
-  Portal,
-  Text,
-  TextInput,
-} from 'react-native-paper';
+import { Button, HelperText, IconButton, List, Portal, Text, TextInput } from 'react-native-paper';
 import { Dialog } from '../../ui/Dialog';
 import { useTranslation } from 'react-i18next';
 import type { AppDb } from '../../db/schema';
