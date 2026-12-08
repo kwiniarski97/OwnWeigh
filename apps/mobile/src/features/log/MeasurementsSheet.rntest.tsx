@@ -34,6 +34,7 @@ jest.mock('../measurements/use-measurement-types', () => {
   };
 });
 jest.mock('../photos/blur-setting', () => ({ useBlurSetting: () => [false, jest.fn()] }));
+jest.mock('../../lock/LockProvider', () => ({ useLock: () => ({ status: 'off' }) }));
 jest.mock('../photos/use-photo-file', () => ({
   usePhotoFile: () => ({ state: 'ready', uri: 'file:///photo.jpg' }),
 }));

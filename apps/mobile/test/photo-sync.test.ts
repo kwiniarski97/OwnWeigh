@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { newId } from '@ow/shared';
 import { makeTestDb } from './helpers/test-db';
-import { makeMemoryPhotoFs } from './helpers/photo-fs';
+import { makeMemoryPhotoFs, makeMemoryViewStore } from './helpers/photo-fs';
 import { ApiError, OfflineError } from '../src/api/errors';
 import type { ApiClient } from '../src/api/client';
 import {
@@ -16,6 +16,12 @@ import {
 } from '../src/db/repo';
 import { photos } from '../src/db/schema';
 import { createPhotoSync } from '../src/sync/photo-sync';
+import {
+  createEncryptedPhotoFs,
+  PhotoLockedError,
+  type PhotoKeyMode,
+} from '../src/features/photos/encrypted-photo-fs';
+import { nobleAes } from '../src/features/photos/photo-cipher';
 
 const alice = newId();
 const bob = newId();
@@ -226,5 +232,68 @@ describe('photo sync', () => {
     fs.write('staging', 'draft', JPEG);
     await sync.run();
     expect(fs.exists('staging', 'draft')).toBe(true);
+  });
+
+  describe('with the app lock', () => {
+    const KEY = new Uint8Array(32).fill(7);
+
+    /** Photo sync over the encrypting fs, as the session wires it. */
+    function lockedSetup() {
+      const db = makeTestDb();
+      const inner = makeMemoryPhotoFs();
+      const state: { mode: PhotoKeyMode } = { mode: { kind: 'key', key: KEY } };
+      const fs = createEncryptedPhotoFs({
+        inner,
+        mode: () => state.mode,
+        aes: nobleAes,
+        randomBytes: (n) => new Uint8Array(n).fill(3),
+        views: makeMemoryViewStore(),
+      });
+      const fake = makeApi();
+      const sync = createPhotoSync({ db, api: fake.api, me: alice, fs });
+      return { db, inner, fs, state, fake, sync };
+    }
+
+    it('an upload that hits PhotoLockedError is not quarantined (syncError stays null) and the run rejects', async () => {
+      const { db, fs, state, fake, sync } = lockedSetup();
+      const rec = insertOwn(db, 'photos', photo(alice), 10);
+      fs.write('own', rec.id, JPEG);
+      markPushed(db, [{ id: rec.id, status: 'accepted', rev: 1 }], [rec]);
+      state.mode = { kind: 'locked' };
+      await expect(sync.run()).rejects.toBeInstanceOf(PhotoLockedError);
+      expect(fake.uploads).toEqual([]);
+      expect(row(db, rec.id)?.syncError).toBeNull();
+      expect(row(db, rec.id)?.fileState).toBe('pending');
+      expect(rejectedCount(db)).toBe(0);
+      // the next run (unlocked) retries and uploads the plaintext
+      state.mode = { kind: 'key', key: KEY };
+      await sync.run();
+      expect(fake.raw.uploadPhoto.mock.calls[0][1]).toEqual(JPEG);
+      expect(row(db, rec.id)?.fileState).toBe('synced');
+    });
+
+    it('a download finished while locked writes nothing', async () => {
+      const { db, inner, state, fake, sync } = lockedSetup();
+      const rec = insertOwn(makeTestDb(), 'photos', photo(alice), 10);
+      applyIncoming(db, [rec]);
+      let finish: (b: Uint8Array) => void = () => undefined;
+      fake.raw.downloadPhoto.mockImplementationOnce(
+        () => new Promise<Uint8Array>((resolve) => (finish = resolve)),
+      );
+      const run = sync.run();
+      await vi.waitFor(() => expect(fake.raw.downloadPhoto).toHaveBeenCalled());
+      state.mode = { kind: 'locked' }; // locked while the download was in flight
+      finish(JPEG);
+      await expect(run).rejects.toBeInstanceOf(PhotoLockedError);
+      expect(inner.files.own.size).toBe(0);
+      expect(row(db, rec.id)?.fileState).toBe('remote');
+      expect(row(db, rec.id)?.syncError).toBeNull();
+      // the next run (unlocked) retries and stores it sealed
+      state.mode = { kind: 'key', key: KEY };
+      fake.state.downloads.set(rec.id, JPEG);
+      await sync.run();
+      expect(row(db, rec.id)?.fileState).toBe('synced');
+      expect(inner.files.own.get(rec.id)).not.toEqual(JPEG);
+    });
   });
 });

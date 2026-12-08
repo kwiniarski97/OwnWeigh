@@ -1,13 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Button, Chip, HelperText, IconButton, Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { PHOTO_POSES, type PhotoPose } from '@ow/shared';
 import type { FileState } from '../../db/schema';
+import { useLock } from '../../lock/LockProvider';
 import type { NewPhoto } from '../measurements/sessions-repo';
 import { useBlurSetting } from './blur-setting';
 import { CameraPermissionError, capturePhotos, type PhotoSource } from './capture';
 import { nativeCaptureDeps } from './capture-native';
+import type { PhotoFileStatus } from './ensure-file';
 import type { PhotoFs } from './photo-files';
 import { discardStagedPhotos } from './photo-repo';
 import { PhotoContent, PhotoThumb, thumbBox } from './PhotoThumb';
@@ -123,7 +125,7 @@ export function PhotoPicker({
           {photo.saved ? (
             <PhotoThumb photo={{ ...photo, ...photo.saved }} size={THUMB} />
           ) : (
-            <StagedThumb photo={photo} uri={fs.uri('staging', photo.id)} />
+            <StagedThumb photo={photo} fs={fs} />
           )}
           <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
             {POSES.map((pose) => {
@@ -153,9 +155,22 @@ export function PhotoPicker({
   );
 }
 
-/** A capture's thumbnail from its staging file; follows the blur setting like every other photo. */
-function StagedThumb({ photo, uri }: { photo: PickerPhoto; uri: string }) {
+/**
+ * A capture's thumbnail from its staging file; follows the blur setting like every other photo. The uri
+ * is resolved again on every lock status change: locking deletes the decrypted view file of a sealed
+ * capture, and while locked it cannot be shown at all.
+ */
+function StagedThumb({ photo, fs }: { photo: PickerPhoto; fs: PhotoFs }) {
   const { t } = useTranslation();
+  const lock = useLock().status;
+  const file = useMemo((): PhotoFileStatus => {
+    void lock; // a dependency only: the same fs call gives a new answer after a lock change
+    try {
+      return { state: 'ready', uri: fs.uri('staging', photo.id) };
+    } catch {
+      return { state: 'unavailable' };
+    }
+  }, [fs, photo.id, lock]);
   const [blur] = useBlurSetting();
   const [revealed, setRevealed] = useState(false);
   const blurred = blur && !revealed;
@@ -168,11 +183,7 @@ function StagedThumb({ photo, uri }: { photo: PickerPhoto; uri: string }) {
       onPress={() => setRevealed(true)}
       style={{ ...thumbBox(photo.width, photo.height, THUMB), borderRadius: 8, overflow: 'hidden' }}
     >
-      <PhotoContent
-        file={{ state: 'ready', uri }}
-        blurred={blurred}
-        testID={`photo-picked-${photo.id}`}
-      />
+      <PhotoContent file={file} blurred={blurred} testID={`photo-picked-${photo.id}`} />
     </Pressable>
   );
 }

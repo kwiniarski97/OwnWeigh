@@ -6,6 +6,8 @@ export type SignOutDeps = {
   rejectedCount(): number;
   stopTriggers(): void;
   disposeEngine(): void;
+  /** Unregisters the account's photo migrator from the lock, before its photo folders are purged. */
+  releasePhotos(): void;
   /** Removes this account's data outside the DB (export files, scheduled and delivered reminders). Runs before deleteDb. */
   purgeTraces(): Promise<void>;
   resetStatus(): void;
@@ -58,6 +60,7 @@ export async function performSignOut(
   };
   await step(() => deps.stopTriggers());
   await step(() => deps.disposeEngine());
+  await step(() => deps.releasePhotos());
   await step(() => deps.purgeTraces());
   await step(() => deps.resetStatus());
   await step(() => deps.deleteDb());

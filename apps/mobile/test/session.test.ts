@@ -16,6 +16,7 @@ function makeDeps(db = makeTestDb()) {
     rejectedCount: () => rejectedCount(db),
     stopTriggers: () => void calls.push('stop'),
     disposeEngine: () => void calls.push('dispose'),
+    releasePhotos: () => void calls.push('photos'),
     purgeTraces: async () => void calls.push('purge'),
     resetStatus: () => void calls.push('reset'),
     deleteDb: () => void calls.push('deleteDb'),
@@ -56,6 +57,7 @@ describe('signOut', () => {
     expect(calls).toEqual([
       'stop',
       'dispose',
+      'photos',
       'purge',
       'reset',
       'deleteDb',

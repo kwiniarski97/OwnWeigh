@@ -1,17 +1,26 @@
 import { useEffect, useState } from 'react';
 import { useSession } from '../../auth/session';
+import { useLock, type LockApi } from '../../lock/LockProvider';
 import { ensurePhotoFile, type PhotoFileStatus, type PhotoRef } from './ensure-file';
 
 /**
  * The photo's file for display: 'loading' until the first ensurePhotoFile for this id settles. A retry
  * keeps showing the last result meanwhile (no spinner flash); a different id never shows the old one.
+ * A lock status change asks again and never shows the old result: locking deletes the decrypted view
+ * file behind a sealed photo's uri, and while locked a sealed photo is 'unavailable'.
  */
 export function usePhotoFile(photo: PhotoRef): PhotoFileStatus {
   const { db, api, account, photoFs, engine } = useSession();
   const { id, ownerId, fileState } = photo;
-  const [result, setResult] = useState<{ id: string; status: PhotoFileStatus } | null>(null);
+  const lock = useLock().status;
+  const [result, setResult] = useState<{
+    id: string;
+    lock: LockApi['status'];
+    status: PhotoFileStatus;
+  } | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const status: PhotoFileStatus = result?.id === id ? result.status : { state: 'loading' };
+  const status: PhotoFileStatus =
+    result?.id === id && result.lock === lock ? result.status : { state: 'loading' };
   const failed = status.state === 'offline' || status.state === 'unavailable';
   // After a sync run the server may be reachable again, or the owner's phone may have uploaded the file.
   useEffect(() => {
@@ -20,7 +29,7 @@ export function usePhotoFile(photo: PhotoRef): PhotoFileStatus {
   }, [failed, engine]);
   useEffect(() => {
     if (!db || !api || !account || !photoFs) {
-      setResult({ id, status: { state: 'unavailable' } });
+      setResult({ id, lock, status: { state: 'unavailable' } });
       return;
     }
     let alive = true;
@@ -28,11 +37,11 @@ export function usePhotoFile(photo: PhotoRef): PhotoFileStatus {
       { db, api, me: account.userId, fs: photoFs },
       { id, ownerId, fileState },
     ).then((s) => {
-      if (alive) setResult({ id, status: s });
+      if (alive) setResult({ id, lock, status: s });
     });
     return () => {
       alive = false;
     };
-  }, [db, api, account, photoFs, id, ownerId, fileState, attempt]);
+  }, [db, api, account, photoFs, id, ownerId, fileState, attempt, lock]);
   return status;
 }

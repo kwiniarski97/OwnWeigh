@@ -10,6 +10,7 @@ import {
 } from 'react';
 import type { ReactNode } from 'react';
 import type { ConfigResponse, ErrorCode, MeResponse } from '@ow/shared';
+import { getRandomBytes } from 'expo-crypto';
 import { ApiError, OfflineError } from '../api/errors';
 import { createApiClient, type ApiClient } from '../api/client';
 import { appScheme, isDevBuild } from '../config';
@@ -20,6 +21,8 @@ import type { AppDb } from '../db/schema';
 import { createSyncEngine, type SyncEngine } from '../sync/engine';
 import { createPhotoSync } from '../sync/photo-sync';
 import { createNativePhotoFs } from '../features/photos/photo-files-native';
+import { nativeAes } from '../features/photos/aes-native';
+import { createNativeViewStore } from '../features/photos/view-store';
 import type { PhotoFs } from '../features/photos/photo-files';
 import { cancelPhotoDownloads } from '../features/photos/ensure-file';
 import { isOnline, subscribeAppState, subscribeNetwork } from '../sync/native-sources';
@@ -39,7 +42,9 @@ import {
 } from './accounts';
 import { refresh, signIn as oidcSignIn, SignInCancelledError } from './oidc';
 import { persistSignIn, signInWhenSignedOut } from './sign-in-flow';
+import type { LockController } from '../lock/controller';
 import { useLock } from '../lock/LockProvider';
+import { attachAccountPhotos } from './account-photos';
 import { secureStorage } from './secure-storage';
 import { memoryStorage, TokenStore, type Tokens } from './token-store';
 
@@ -96,7 +101,10 @@ type Active = {
   api: ApiClient;
   tokens: TokenStore;
   db: AppDb;
+  /** The encrypting fs over this account's photo folders. */
   photoFs: PhotoFs;
+  /** Unregisters this account's photo migrator from the lock (idempotent). */
+  releasePhotos: () => void;
   engine: SyncEngine;
   /** Starts the sync triggers (once); a no-op after stopTriggers. */
   startTriggers: () => void;
@@ -125,10 +133,20 @@ function activate(
   api: ApiClient,
   tokens: TokenStore,
   shouldSync: () => boolean,
+  lock: Pick<LockController, 'photoMode' | 'setPhotoMigrator'>,
 ): Active {
   const db = openAccountDb(key);
-  const fs = createNativePhotoFs(key);
-  clearStaging(fs);
+  const inner = createNativePhotoFs(key);
+  // listing and removing need no key, so this works while locked too
+  clearStaging(inner);
+  const { fs, release: releasePhotos } = attachAccountPhotos({
+    inner,
+    views: createNativeViewStore(key),
+    aes: nativeAes,
+    // the same source as the lock's data key (vault-native)
+    randomBytes: getRandomBytes,
+    lock,
+  });
   const photos = createPhotoSync({ db, api, me: account.userId, fs });
   const engine = createSyncEngine({ db, api, me: account.userId, now: Date.now, isOnline, photos });
   let stop: (() => void) | null = null;
@@ -140,6 +158,7 @@ function activate(
     tokens,
     db,
     photoFs: fs,
+    releasePhotos,
     engine,
     startTriggers: () => {
       if (stopped || stop !== null) return;
@@ -153,8 +172,9 @@ function activate(
   };
 }
 
-/** Stops the triggers and the engine and blanks the status; the DB and tokens stay. */
+/** Unregisters the photo migrator, stops the triggers and the engine and blanks the status; the DB and tokens stay. */
 function deactivate(a: Active): void {
+  a.releasePhotos();
   a.stopTriggers();
   a.engine.dispose();
   resetSyncStatus();
@@ -209,6 +229,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           rejectedCount: () => rejectedCount(a.db),
           stopTriggers: () => a.stopTriggers(),
           disposeEngine: () => a.engine.dispose(),
+          releasePhotos: () => a.releasePhotos(),
           // In-flight photo downloads must not write after the photo folders are purged.
           purgeTraces: () => {
             cancelPhotoDownloads();
@@ -240,7 +261,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           const tokens = tokenStoreFor(account, key);
           const api = createApiClient({ baseUrl: account.serverUrl, tokens });
           if (cancelled) return;
-          const a = activate(account, key, api, tokens, shouldSync);
+          const a = activate(account, key, api, tokens, shouldSync, lockRef.current);
           commit(a);
           if (coldStartChecked) {
             a.startTriggers();
@@ -318,7 +339,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         saveAccount: setCurrentAccount,
       });
       const api = createApiClient({ baseUrl: account.serverUrl, tokens: store });
-      const a = activate(account, key, api, store, shouldSync);
+      const a = activate(account, key, api, store, shouldSync, lockRef.current);
       commit(a);
       a.startTriggers();
       setPending(null);
