@@ -136,7 +136,7 @@
       "title": "Ostatnie wpisy",
       "weight": "Waga: {{value}}",
       "shot": "Zastrzyk: {{dose}}, {{site}}",
-      "checkin": "Samopoczucie: {{mood}} z 5",
+      "checkin": "Nastrój: {{mood}} z 5",
       "measurement": "Pomiary ciała",
       "photo_one": "{{count}} zdjęcie",
       "photo_few": "{{count}} zdjęcia",
@@ -148,7 +148,7 @@
     "quick": {
       "weight": "Waga",
       "shot": "Zastrzyk",
-      "checkin": "Samopoczucie",
+      "checkin": "Nastrój",
       "measurements": "Pomiary",
       "photo": "Zdjęcie",
       "label": "Szybki zapis"
@@ -203,7 +203,7 @@
       "editTitle": "Edytuj zastrzyk"
     },
     "checkin": {
-      "title": "Samopoczucie",
+      "title": "Nastrój",
       "mood": "Jak się dziś czujesz?",
       "moods": {
         "1": "Bardzo źle",
@@ -237,7 +237,7 @@
       "weight": "Waga",
       "measurement": "Pomiary",
       "shot": "Zastrzyki",
-      "checkin": "Samopoczucie",
+      "checkin": "Nastrój",
       "dose_change": "Zmiany dawki",
       "photo": "Zdjęcia"
     },
@@ -252,7 +252,7 @@
       "measurementUnknown": "pomiar",
       "shot": "Zastrzyk: {{dose}}, {{site}}",
       "unknownSite": "nieznane miejsce",
-      "checkin": "Samopoczucie: {{mood}} z 5",
+      "checkin": "Nastrój: {{mood}} z 5",
       "doseChange": "Nowa dawka: {{dose}}",
       "actions": "Wpis z {{time}}: {{summary}}"
     },
