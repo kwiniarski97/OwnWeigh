@@ -1,7 +1,11 @@
 // The app only uses local notifications, so Firebase Cloud Messaging has no job here. expo-notifications
 // still depends on firebase-messaging; strip it from the APK: no Firebase classes, no FCM service,
 // receiver or provider, and no FCM permissions merged from its manifests.
-const { withAppBuildGradle, withAndroidManifest, withDangerousMod } = require('expo/config-plugins');
+const {
+  withAppBuildGradle,
+  withAndroidManifest,
+  withDangerousMod,
+} = require('expo/config-plugins');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -29,7 +33,11 @@ const REMOVE = {
     'com.google.firebase.components.ComponentDiscoveryService',
   ],
   receiver: ['com.google.firebase.iid.FirebaseInstanceIdReceiver'],
-  provider: ['com.google.firebase.provider.FirebaseInitProvider'],
+  // MlKitInitProvider comes from expo-dev-launcher's QR scanner (debug builds only) and needs the Firebase components removed above.
+  provider: [
+    'com.google.firebase.provider.FirebaseInitProvider',
+    'com.google.mlkit.common.internal.MlKitInitProvider',
+  ],
 };
 
 function applyNoFirebaseGradle(gradle) {
