@@ -18,21 +18,21 @@ Then copy [`.env.example`](.env.example) to `.env` (`cp .env.example .env`) and 
 
 ### Configuration
 
-| Variable              | Required | Default  | Meaning                                                                                                                                                                                                                  |
-| --------------------- | -------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `OIDC_ISSUER`         | yes      |          | Issuer URL of your OIDC provider (discovery is `<issuer>/.well-known/openid-configuration`).                                                                                                                             |
-| `OIDC_CLIENT_ID`      | yes      |          | Client ID of the public client the app uses.                                                                                                                                                                             |
-| `OIDC_AUDIENCE`       | no       |          | If set, the access token's `aud` must contain it. (Without it, `azp` or `aud` must match `OIDC_CLIENT_ID`.)                                                                                                              |
-| `OIDC_REQUIRED_GROUP` | no       |          | If set, only users whose groups claim contains this value may use the server.                                                                                                                                            |
-| `OIDC_GROUPS_CLAIM`   | no       | `groups` | Name of the claim that lists the user's groups.                                                                                                                                                                          |
-| `PUBLIC_URL`          | yes      |          | The public HTTPS URL users enter in the app. Also listed as the server in the Swagger document at `/api/docs`.                                                                                                           |
-| `PORT`                | no       | `3000`   | Port the server listens on.                                                                                                                                                                                              |
-| `LOG_LEVEL`           | no       | `log`    | `error`, `warn`, `log` or `debug`. Logs never contain tokens or health data.                                                                                                                                             |
-| `DATA_DIR`            | no       | `/data`  | Where the SQLite database and the `photos/` folder live (the image declares `/data` as a volume).                                                                                                                        |
-| `PHOTO_MAX_BYTES`     | no       | `10485760` | Largest progress photo the server accepts, in bytes (10 MiB). Larger uploads get 413.                                                                                                                                  |
-| `MIN_APP_VERSION`     | no       | `0.1.0`  | Oldest app version allowed; older apps are asked to update.                                                                                                                                                              |
-| `BODY_LIMIT`          | no       | `2mb`    | Maximum request body size.                                                                                                                                                                                               |
-| `TRUST_PROXY`         | no       | unset    | Express `trust proxy`: `true`/`false`, a hop count (`1`) or a preset (`loopback`). Set it behind a reverse proxy so per-IP rate limiting sees the real client address. Leave unset if clients reach the server directly. |
+| Variable              | Required | Default    | Meaning                                                                                                                                                                                                                  |
+| --------------------- | -------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `OIDC_ISSUER`         | yes      |            | Issuer URL of your OIDC provider (discovery is `<issuer>/.well-known/openid-configuration`).                                                                                                                             |
+| `OIDC_CLIENT_ID`      | yes      |            | Client ID of the public client the app uses.                                                                                                                                                                             |
+| `OIDC_AUDIENCE`       | no       |            | If set, the access token's `aud` must contain it. (Without it, `azp` or `aud` must match `OIDC_CLIENT_ID`.)                                                                                                              |
+| `OIDC_REQUIRED_GROUP` | no       |            | If set, only users whose groups claim contains this value may use the server.                                                                                                                                            |
+| `OIDC_GROUPS_CLAIM`   | no       | `groups`   | Name of the claim that lists the user's groups.                                                                                                                                                                          |
+| `PUBLIC_URL`          | yes      |            | The public HTTPS URL users enter in the app. Also listed as the server in the Swagger document at `/api/docs`.                                                                                                           |
+| `PORT`                | no       | `3000`     | Port the server listens on.                                                                                                                                                                                              |
+| `LOG_LEVEL`           | no       | `log`      | `error`, `warn`, `log` or `debug`. Logs never contain tokens or health data.                                                                                                                                             |
+| `DATA_DIR`            | no       | `/data`    | Where the SQLite database and the `photos/` folder live (the image declares `/data` as a volume).                                                                                                                        |
+| `PHOTO_MAX_BYTES`     | no       | `10485760` | Largest progress photo the server accepts, in bytes (10 MiB). Larger uploads get 413.                                                                                                                                    |
+| `MIN_APP_VERSION`     | no       | `0.1.0`    | Oldest app version allowed; older apps are asked to update.                                                                                                                                                              |
+| `BODY_LIMIT`          | no       | `2mb`      | Maximum request body size.                                                                                                                                                                                               |
+| `TRUST_PROXY`         | no       | unset      | Express `trust proxy`: `true`/`false`, a hop count (`1`) or a preset (`loopback`). Set it behind a reverse proxy so per-IP rate limiting sees the real client address. Leave unset if clients reach the server directly. |
 
 ### JWT access tokens are required
 
@@ -154,6 +154,10 @@ The production build refuses `http://` server URLs, so point it at an HTTPS serv
 It needs four repository secrets, from the same keystore as local builds (an APK signed with another key cannot update the installed app): `OW_KEYSTORE_BASE64` (`base64 -w0 ~/ownweigh-release.keystore`), `OW_KEYSTORE_PASSWORD`, `OW_KEY_ALIAS` and `OW_KEY_PASSWORD`.
 
 In Obtainium, add the repository URL as a GitHub source. For a private repository, give Obtainium a GitHub token with read access to its contents.
+
+### What the app lock encrypts
+
+While the app lock is on, the photo files on the phone are encrypted (AES-256-GCM, with a key protected by the PIN). Decrypted copies used for display, and cached export files, are deleted when the app locks, when it starts and at sign-out. Not encrypted: the local database (weights, measurements, medications), photo metadata, and the server's copies of everything. The picker's and camera's own originals sit in the app cache in plaintext until the app has re-encoded and deleted them, which takes seconds; a crash in that window can leave one behind.
 
 ### What is stripped from the release APK
 

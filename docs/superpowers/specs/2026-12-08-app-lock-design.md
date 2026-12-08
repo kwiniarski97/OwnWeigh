@@ -1,6 +1,6 @@
 # App lock and local encryption: design
 
-_2026-12-08. Status: approved; step 1 built, steps 2 and 3 not planned yet._
+_2026-12-08. Status: approved; step 1 built; step 2 built, device check pending; step 3 not planned yet._
 
 ## Intent and why
 
@@ -92,6 +92,15 @@ Android already encrypts app storage with the screen lock and hides it from othe
 - In step 1 the database stays open while locked (nothing needs the key yet). Step 3 closes it. Step 1's gate is a full-screen lock over everything, including sheets, plus paused sync.
 - Hiding the recents thumbnail (FLAG_SECURE) also blocks screenshots while the lock is on.
 - scrypt runs natively (`react-native-quick-crypto`; the pure-JS one took 30 s at N=2^14 on the owner's RMX3851). N=2^16, r=8, p=1 (64 MiB), measured 171 ms there; 2^17 would exceed the 128 MiB limit.
+
+## Decisions made while planning step 2
+
+- Sealed photo file: `OWP1` (4 bytes), nonce (12), AES-256-GCM ciphertext and tag, with the photo id as additional authenticated data. Native AES via `react-native-quick-crypto`.
+- Photo files in `own`, `shared` and `staging` are sealed while the lock is on. The database, photo metadata and the server's copies are not encrypted.
+- Reads accept sealed or plaintext files in any mode, so a crash mid-migration is harmless. A persisted flag resumes the migration on the next unlock.
+- Display uses decrypted view files in `cache/photo-view`, deleted on lock, cold start and sign-out. Cached export files are deleted on lock too.
+- Turning the lock off decrypts every photo first, then deletes the PIN wrap.
+- Known limit: the picker's and camera's own originals sit in the cache in plaintext until capture deletes them.
 
 ## Left to the builder
 

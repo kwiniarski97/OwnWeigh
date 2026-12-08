@@ -176,8 +176,17 @@ describe('SecurityScreen', () => {
     );
   });
 
-  it('no string of the lock claims encryption in step 1', () => {
-    const all = JSON.stringify({ lock: pl.lock, security: pl.you.security, list: pl.you.list });
+  it('the security hint says photos are encrypted and does not mention the database', () => {
+    const hint = pl.you.security.hint.toLowerCase();
+    expect(hint).toContain('zdjęcia');
+    expect(hint).toContain('szyfrowane');
+    expect(hint).not.toMatch(/baz|danych|wszystk/);
+  });
+
+  it('no other string of the lock claims encryption', () => {
+    const rest: Record<string, string> = { ...pl.you.security };
+    delete rest.hint;
+    const all = JSON.stringify({ lock: pl.lock, security: rest, list: pl.you.list });
     expect(all.toLowerCase()).not.toContain('szyfr');
   });
 });
