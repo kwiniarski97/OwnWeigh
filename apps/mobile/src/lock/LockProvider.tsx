@@ -52,3 +52,10 @@ export function useLock(): LockApi {
   const state = useSyncExternalStore(controller.subscribe, controller.getState);
   return { ...controller, ...state };
 }
+
+/** The controller itself, for code outside React that follows it (the session's data link). No re-render on change. */
+export function useLockController(): LockController {
+  const controller = useContext(LockContext);
+  if (!controller) throw new Error('useLockController outside LockProvider');
+  return controller;
+}

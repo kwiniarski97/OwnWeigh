@@ -15,8 +15,14 @@ import { ApiError, OfflineError } from '../api/errors';
 import { createApiClient, type ApiClient } from '../api/client';
 import { appScheme, isDevBuild } from '../config';
 import { fetchServerConfig } from '../config/server-url';
-import { deleteAccountDb, openAccountDb } from '../db/open';
-import { hasOwnProfile, pendingCount, rejectedCount } from '../db/repo';
+import {
+  closeAccountDb,
+  deleteAccountDb,
+  openAccountDb,
+  sealAccountDbs,
+  unsealAccountDbs,
+} from '../db/open';
+import { hasOwnProfile } from '../db/repo';
 import type { AppDb } from '../db/schema';
 import { createSyncEngine, type SyncEngine } from '../sync/engine';
 import { createPhotoSync } from '../sync/photo-sync';
@@ -43,8 +49,14 @@ import {
 import { refresh, signIn as oidcSignIn, SignInCancelledError } from './oidc';
 import { persistSignIn, signInWhenSignedOut } from './sign-in-flow';
 import type { LockController } from '../lock/controller';
-import { useLock } from '../lock/LockProvider';
+import { useLock, useLockController } from '../lock/LockProvider';
 import { attachAccountPhotos } from './account-photos';
+import {
+  linkAccountData,
+  signOutCounts,
+  type AccountDataLink,
+  type DataPart,
+} from './account-data-link';
 import { secureStorage } from './secure-storage';
 import { memoryStorage, TokenStore, type Tokens } from './token-store';
 
@@ -68,10 +80,11 @@ type Session = {
   setPending: (value: PendingServer | null) => void;
   account: AccountRecord | null;
   api: ApiClient | null;
-  /** The signed-in account's local database; null while signed out. */
+  /** The signed-in account's local database; null while signed out and while the app is locked. */
   db: AppDb | null;
   /** This account's photo files; null while signed out. */
   photoFs: PhotoFs | null;
+  /** Null while signed out and while the app is locked. */
   engine: SyncEngine | null;
   /** The server needs a newer app; syncing is paused. */
   appTooOld: boolean;
@@ -94,24 +107,34 @@ function tokenStoreFor(account: AccountRecord, key: string): TokenStore {
   });
 }
 
-/** Everything that exists while an account is signed in. */
+/** What needs the database: open only while the lock is off or unlocked (see account-data-link). */
+type AccountData = DataPart & { db: AppDb; engine: SyncEngine };
+
+/** Everything that exists while an account is signed in, locked or not. */
 type Active = {
   account: AccountRecord;
   key: string;
   api: ApiClient;
   tokens: TokenStore;
-  db: AppDb;
   /** The encrypting fs over this account's photo folders. */
   photoFs: PhotoFs;
   /** Unregisters this account's photo migrator from the lock (idempotent). */
   releasePhotos: () => void;
-  engine: SyncEngine;
-  /** Starts the sync triggers (once); a no-op after stopTriggers. */
-  startTriggers: () => void;
-  stopTriggers: () => void;
-  /** True once the sync triggers are running, i.e. the cold-start checks have settled. */
-  triggersStarted: () => boolean;
+  /** The database, sync engine and triggers, opened and closed with the lock. */
+  data: AccountDataLink<AccountData>;
 };
+
+type ActivateLock = Pick<
+  LockController,
+  | 'photoMode'
+  | 'setPhotoMigrator'
+  | 'getPhotoMigrator'
+  | 'getState'
+  | 'dbMode'
+  | 'subscribe'
+  | 'setDbMigrator'
+  | 'getDbMigrator'
+>;
 
 const COLD_START_TIMEOUT_MS = 10_000;
 
@@ -133,9 +156,9 @@ function activate(
   api: ApiClient,
   tokens: TokenStore,
   shouldSync: () => boolean,
-  lock: Pick<LockController, 'photoMode' | 'setPhotoMigrator' | 'getPhotoMigrator'>,
+  lock: ActivateLock,
+  opts: { checksSettled: boolean; onData: (a: Active, d: AccountData | null) => void },
 ): Active {
-  const db = openAccountDb(key, null);
   const inner = createNativePhotoFs(key);
   // listing and removing need no key, so this works while locked too
   clearStaging(inner);
@@ -147,36 +170,59 @@ function activate(
     randomBytes: getRandomBytes,
     lock,
   });
-  const photos = createPhotoSync({ db, api, me: account.userId, fs });
-  const engine = createSyncEngine({ db, api, me: account.userId, now: Date.now, isOnline, photos });
-  let stop: (() => void) | null = null;
-  let stopped = false;
-  return {
-    account,
-    key,
-    api,
-    tokens,
-    db,
-    photoFs: fs,
-    releasePhotos,
-    engine,
-    startTriggers: () => {
-      if (stopped || stop !== null) return;
-      stop = startSyncTriggers(engine, { subscribeAppState, subscribeNetwork, shouldSync });
-    },
-    triggersStarted: () => stop !== null,
-    stopTriggers: () => {
-      stopped = true;
-      stop?.();
-    },
+  const openData = (dataKey: Uint8Array | null): AccountData => {
+    const db = openAccountDb(key, dataKey);
+    const photos = createPhotoSync({ db, api, me: account.userId, fs });
+    const engine = createSyncEngine({
+      db,
+      api,
+      me: account.userId,
+      now: Date.now,
+      isOnline,
+      photos,
+    });
+    let stop: (() => void) | null = null;
+    let stopped = false;
+    return {
+      db,
+      engine,
+      // The triggers sync on start, so every unlock (a new data part) catches up once.
+      startTriggers: () => {
+        if (stopped || stop !== null) return;
+        stop = startSyncTriggers(engine, { subscribeAppState, subscribeNetwork, shouldSync });
+      },
+      triggersStarted: () => stop !== null,
+      stopTriggers: () => {
+        stopped = true;
+        stop?.();
+      },
+    };
   };
+  // The link calls onData only after a promise turn, when `a` is assigned.
+  // eslint-disable-next-line prefer-const
+  let a: Active;
+  const data = linkAccountData<AccountData>({
+    lock,
+    open: openData,
+    closeDb: () => {
+      closeAccountDb(key);
+      // a sync cut short by the close never reports its end
+      resetSyncStatus();
+    },
+    seal: sealAccountDbs,
+    unseal: unsealAccountDbs,
+    onChange: (d) => opts.onData(a, d),
+    checksSettled: opts.checksSettled,
+  });
+  a = { account, key, api, tokens, photoFs: fs, releasePhotos, data };
+  return a;
 }
 
-/** Unregisters the photo migrator, stops the triggers and the engine and blanks the status; the DB and tokens stay. */
+/** Unregisters the migrators and closes the data part (engine, triggers, DB); the files and tokens stay. */
 function deactivate(a: Active): void {
   a.releasePhotos();
-  a.stopTriggers();
-  a.engine.dispose();
+  a.data.release();
+  void a.data.close();
   resetSyncStatus();
 }
 
@@ -187,6 +233,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [loaded, setLoaded] = useState(false);
   const [pending, setPending] = useState<PendingServer | null>(null);
   const [active, setActive] = useState<Active | null>(null);
+  const [data, setData] = useState<AccountData | null>(null);
   const [appTooOld, setAppTooOld] = useState(false);
   const [inProgress, setInProgress] = useState(false);
   const activeRef = useRef<Active | null>(null);
@@ -195,22 +242,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const lock = useLock();
   const lockRef = useRef(lock);
   lockRef.current = lock;
+  const lockController = useLockController();
 
   const commit = useCallback((next: Active | null) => {
     activeRef.current = next;
     setActive(next);
+    setData(next?.data.current() ?? null);
+  }, []);
+  const onData = useCallback((a: Active, d: AccountData | null) => {
+    if (activeRef.current === a) setData(d);
   }, []);
   const shouldSync = useCallback(() => !tooOldRef.current && !lockRef.current.isLocked(), []);
-  // Sync was paused while locked: catch up after an unlock, under the same gates as the triggers.
-  const lastLockStatus = useRef(lock.status);
-  useEffect(() => {
-    const was = lastLockStatus.current;
-    lastLockStatus.current = lock.status;
-    const a = activeRef.current;
-    if (was === 'locked' && lock.status === 'unlocked' && a?.triggersStarted() && shouldSync()) {
-      void a.engine.syncNow();
-    }
-  }, [lock.status, shouldSync]);
   const markTooOld = useCallback((value: boolean) => {
     tooOldRef.current = value;
     setAppTooOld(value);
@@ -223,12 +265,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         await clearCurrentAccount();
         return 'done';
       }
+      const d = a.data.current();
       return performSignOut(
         {
-          pendingCount: () => pendingCount(a.db, a.account.userId),
-          rejectedCount: () => rejectedCount(a.db),
-          stopTriggers: () => a.stopTriggers(),
-          disposeEngine: () => a.engine.dispose(),
+          // Locked (data closed): the counts cannot be read, so only a forced sign-out goes ahead.
+          ...signOutCounts(d?.db ?? null, a.account.userId),
+          stopTriggers: () => {
+            // from here on no lock change reopens the database
+            a.data.release();
+            d?.stopTriggers();
+          },
+          disposeEngine: () => d?.engine.dispose(),
           releasePhotos: () => a.releasePhotos(),
           // In-flight photo downloads must not write after the photo folders are purged.
           purgeTraces: () => {
@@ -236,7 +283,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             return purgeDeviceTracesNative();
           },
           resetStatus: resetSyncStatus,
-          deleteDb: () => deleteAccountDb(a.key),
+          deleteDb: async () => {
+            await a.data.close();
+            deleteAccountDb(a.key);
+          },
           clearTokens: () => a.tokens.clear(),
           clearAccount: clearCurrentAccount,
           // Once teardown started the engine is disposed and the DB closed: the account is gone either way.
@@ -261,12 +311,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
           const tokens = tokenStoreFor(account, key);
           const api = createApiClient({ baseUrl: account.serverUrl, tokens });
           if (cancelled) return;
-          const a = activate(account, key, api, tokens, shouldSync, lockRef.current);
+          const settled = coldStartChecked;
+          coldStartChecked = true;
+          const a = activate(account, key, api, tokens, shouldSync, lockController, {
+            checksSettled: settled,
+            onData,
+          });
           commit(a);
-          if (coldStartChecked) {
-            a.startTriggers();
-          } else {
-            coldStartChecked = true;
+          if (!settled) {
             // The checks settle (or time out) before the first sync, so an old app never syncs.
             void settleWithin(
               runColdStartChecks({
@@ -285,7 +337,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
               }),
               COLD_START_TIMEOUT_MS,
             ).then(() => {
-              if (activeRef.current === a) a.startTriggers();
+              if (activeRef.current === a) a.data.markChecksSettled();
             });
           }
         }
@@ -339,14 +391,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         saveAccount: setCurrentAccount,
       });
       const api = createApiClient({ baseUrl: account.serverUrl, tokens: store });
-      const a = activate(account, key, api, store, shouldSync, lockRef.current);
+      const a = activate(account, key, api, store, shouldSync, lockController, {
+        checksSettled: true,
+        onData,
+      });
       commit(a);
-      a.startTriggers();
       setPending(null);
-      await a.engine.syncNow();
-      return { ok: true, account, hasProfile: hasOwnProfile(a.db, account.userId) };
+      // Sign-in happens unlocked (or with the lock off), so the data opens.
+      const d = await a.data.ready();
+      if (d) await d.engine.syncNow();
+      return { ok: true, account, hasProfile: d ? hasOwnProfile(d.db, account.userId) : false };
     },
-    [commit, markTooOld, shouldSync],
+    [commit, markTooOld, shouldSync, onData, lockController],
   );
 
   const mapFailure = (e: unknown): SignInResult => {
@@ -392,10 +448,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         meId: me.id,
         tokens,
         storeTokens: (t) => a.tokens.set(t),
-        syncNow: () => a.engine.syncNow(),
+        syncNow: async () => {
+          await a.data.current()?.engine.syncNow();
+        },
       });
       if (!done.ok) return done;
-      return { ok: true, account: a.account, hasProfile: hasOwnProfile(a.db, me.id) };
+      const d = a.data.current();
+      return { ok: true, account: a.account, hasProfile: d ? hasOwnProfile(d.db, me.id) : true };
     } catch (e) {
       return mapFailure(e);
     } finally {
@@ -410,16 +469,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setPending,
       account: active?.account ?? null,
       api: active?.api ?? null,
-      db: active?.db ?? null,
+      db: data?.db ?? null,
       photoFs: active?.photoFs ?? null,
-      engine: active?.engine ?? null,
+      engine: data?.engine ?? null,
       appTooOld,
       inProgress,
       signIn,
       reSignIn,
       signOut,
     }),
-    [loaded, pending, active, appTooOld, inProgress, signIn, reSignIn, signOut],
+    [loaded, pending, active, data, appTooOld, inProgress, signIn, reSignIn, signOut],
   );
   return createElement(SessionContext.Provider, { value }, children);
 }

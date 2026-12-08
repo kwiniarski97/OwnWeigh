@@ -11,7 +11,8 @@ export type SignOutDeps = {
   /** Removes this account's data outside the DB (export files, scheduled and delivered reminders). Runs before deleteDb. */
   purgeTraces(): Promise<void>;
   resetStatus(): void;
-  deleteDb(): void;
+  /** Closes the database if open, then deletes every file of it. */
+  deleteDb(): void | Promise<void>;
   clearTokens(): Promise<void>;
   clearAccount(): Promise<void>;
   /** Called once teardown has started, even if a later step throws: the session is gone either way. */

@@ -41,6 +41,7 @@ export type LockController = {
   dbMode(): PhotoKeyMode;
   /** The session's database migrator, or null when no account is active. */
   setDbMigrator(m: DbMigrator | null): void;
+  getDbMigrator(): DbMigrator | null;
   lockNow(): void;
   /**
    * Keeps an in-app external activity (camera, gallery picker, share sheet) from counting as leaving the
@@ -279,6 +280,7 @@ export function createLockController(deps: {
     setDbMigrator(m) {
       dbMigrator = m;
     },
+    getDbMigrator: () => dbMigrator,
     lockNow,
     holdWhile,
 

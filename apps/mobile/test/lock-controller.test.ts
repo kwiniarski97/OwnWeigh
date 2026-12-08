@@ -1029,6 +1029,7 @@ describe('lock controller', () => {
       it('disable with no db migrator (signed out) still turns the lock off', async () => {
         const t = await unlocked();
         t.controller.setDbMigrator(null);
+        expect(t.controller.getDbMigrator()).toBeNull();
         expect((await t.controller.disable('123456')).ok).toBe(true);
         expect(t.controller.getState().status).toBe('off');
       });

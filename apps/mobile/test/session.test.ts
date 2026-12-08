@@ -6,6 +6,7 @@ import { performSignOut, registerSignOutHook, type SignOutDeps } from '../src/au
 import { runColdStartChecks, settleWithin } from '../src/auth/cold-start';
 import { completeReSignIn } from '../src/auth/re-sign-in';
 import { OfflineError, SignedOutError } from '../src/api/errors';
+import { signOutCounts } from '../src/auth/account-data-link';
 
 const alice = newId();
 
@@ -65,6 +66,29 @@ describe('signOut', () => {
       'account',
       'hook',
     ]);
+  });
+
+  it('non-forced sign-out with closed data returns has_pending', async () => {
+    const { calls, deps } = makeDeps();
+    expect(await performSignOut({ ...deps, ...signOutCounts(null, alice) }, { force: false })).toBe(
+      'has_pending',
+    );
+    expect(calls).toEqual([]);
+  });
+
+  it('forced sign-out with closed data deletes the db', async () => {
+    const { calls, deps } = makeDeps();
+    expect(await performSignOut({ ...deps, ...signOutCounts(null, alice) }, { force: true })).toBe(
+      'done',
+    );
+    expect(calls).toContain('deleteDb');
+  });
+
+  it('sign-out counts read the open database', async () => {
+    const { db, deps } = makeDeps();
+    expect(await performSignOut({ ...deps, ...signOutCounts(db, alice) }, { force: false })).toBe(
+      'done',
+    );
   });
 
   it('signs out without force when nothing is pending', async () => {
