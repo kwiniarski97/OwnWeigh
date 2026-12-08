@@ -1,4 +1,5 @@
 import type { PhotoFolder, PhotoFs } from '../../src/features/photos/photo-files';
+import type { ViewStore } from '../../src/features/photos/view-store';
 
 const FOLDERS: PhotoFolder[] = ['own', 'shared', 'staging'];
 
@@ -30,5 +31,18 @@ export function makeMemoryPhotoFs(): PhotoFs & {
     remove: (folder, id) => void files[folder].delete(id),
     list: (folder) => [...files[folder].keys()],
     removeAll: () => FOLDERS.forEach((f) => files[f].clear()),
+  };
+}
+
+/** In-memory ViewStore for tests: name → bytes. */
+export function makeMemoryViewStore(): ViewStore & { files: Map<string, Uint8Array> } {
+  const files = new Map<string, Uint8Array>();
+  return {
+    files,
+    exists: (name) => files.has(name),
+    uri: (name) => `mem-view://${name}`,
+    write: (name, bytes) => void files.set(name, bytes),
+    remove: (name) => void files.delete(name),
+    clear: () => files.clear(),
   };
 }
