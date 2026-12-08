@@ -64,14 +64,19 @@ export async function unwrapWithPin(
   let salt: Uint8Array;
   let params: KdfParams;
   try {
-    const w = JSON.parse(wrapped);
+    const w = JSON.parse(wrapped) as {
+      v?: unknown;
+      salt?: unknown;
+      blob?: unknown;
+      kdf?: { N?: unknown; r?: unknown; p?: unknown };
+    } | null;
     if (w?.v !== 1 || typeof w.salt !== 'string' || typeof w.blob !== 'string') return null;
     const { N, r, p } = w.kdf ?? {};
-    if (![N, r, p].every((n) => Number.isInteger(n) && n > 0)) return null;
+    if (![N, r, p].every((n) => Number.isInteger(n) && (n as number) > 0)) return null;
     blob = fromBase64(w.blob);
     if (blob.length < NONCE_BYTES + TAG_BYTES) return null;
     salt = fromBase64(w.salt);
-    params = { N, r, p };
+    params = { N: N as number, r: r as number, p: p as number };
   } catch {
     return null;
   }

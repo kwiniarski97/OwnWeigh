@@ -7,7 +7,7 @@ import { purgeDecryptedTempsNative } from './decrypted-temps';
 
 const mockStore = new Map<string, string>();
 jest.mock('./vault-native', () => {
-  const { createVault } = require('./vault');
+  const { createVault } = jest.requireActual<typeof import('./vault')>('./vault');
   return {
     nativeVault: createVault({
       store: {
@@ -16,10 +16,10 @@ jest.mock('./vault-native', () => {
         deleteItem: (k: string) => Promise.resolve(void mockStore.delete(k)),
       },
       bio: {
-        available: async () => false,
-        save: async () => undefined,
-        read: async () => ({ ok: false, reason: 'unavailable' }),
-        remove: async () => undefined,
+        available: () => Promise.resolve(false),
+        save: () => Promise.resolve(),
+        read: () => Promise.resolve({ ok: false, reason: 'unavailable' }),
+        remove: () => Promise.resolve(),
       },
       randomBytes: (n: number) => new Uint8Array(n).fill(7),
       now: Date.now,
@@ -39,9 +39,10 @@ function Probe() {
 }
 
 let root: Root;
-const status = () => root.container.queryAll((n) => n.props.testID === 'status')[0]?.props.children;
+const status = () =>
+  root.container.queryAll((n) => n.props.testID === 'status')[0]?.props.children as unknown;
 
-async function mount() {
+function mount() {
   root = createRoot();
   act(() => {
     root.render(
@@ -64,9 +65,9 @@ beforeEach(() => {
 
 describe('LockProvider', () => {
   it('shows loading first and locked after init when a lock is stored', async () => {
-    const { nativeVault } = require('./vault-native');
+    const { nativeVault } = jest.requireMock<typeof import('./vault-native')>('./vault-native');
     await nativeVault.enable('123456');
-    await mount();
+    mount();
     expect(status()).toBe('loading');
     await flush();
     expect(status()).toBe('locked');
@@ -74,7 +75,7 @@ describe('LockProvider', () => {
   });
 
   it('shows off when no lock is stored and lets the window be captured', async () => {
-    await mount();
+    mount();
     await flush();
     expect(status()).toBe('off');
     expect(setSecureWindow).toHaveBeenLastCalledWith(false);
@@ -82,9 +83,9 @@ describe('LockProvider', () => {
 
   it('purges decrypted temps when the status becomes locked, when it becomes off, and once at start', async () => {
     const purge = purgeDecryptedTempsNative as jest.Mock;
-    const { nativeVault } = require('./vault-native');
+    const { nativeVault } = jest.requireMock<typeof import('./vault-native')>('./vault-native');
     await nativeVault.enable('123456');
-    await mount();
+    mount();
     expect(purge).toHaveBeenCalledTimes(1); // at start
     await flush();
     expect(status()).toBe('locked');
@@ -94,16 +95,16 @@ describe('LockProvider', () => {
   });
 
   it('purges once at start and once when off is reached', async () => {
-    await mount();
+    mount();
     await flush();
     expect(status()).toBe('off');
     expect(purgeDecryptedTempsNative).toHaveBeenCalledTimes(2);
   });
 
   it('does not purge while unlocked', async () => {
-    const { nativeVault } = require('./vault-native');
+    const { nativeVault } = jest.requireMock<typeof import('./vault-native')>('./vault-native');
     await nativeVault.enable('123456');
-    await mount();
+    mount();
     await flush();
     const purge = purgeDecryptedTempsNative as jest.Mock;
     purge.mockClear();

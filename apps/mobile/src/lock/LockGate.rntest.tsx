@@ -39,10 +39,10 @@ function prop(node: TestInstance, name: string): unknown {
   }
   return undefined;
 }
-const press = (id: string) => act(() => void (prop(find(id)!, 'onPress') as () => void)());
 async function pressAsync(id: string) {
-  await act(async () => {
+  await act(() => {
     (prop(find(id)!, 'onPress') as () => void)();
+    return Promise.resolve();
   });
 }
 async function enter(pin: string) {
@@ -50,14 +50,15 @@ async function enter(pin: string) {
 }
 
 async function mount() {
-  if (root) await act(async () => root.unmount());
+  if (root) await act(() => Promise.resolve(root.unmount()));
   root = createRoot();
-  await act(async () => {
+  await act(() => {
     root.render(
       <PaperProvider>
         <LockGate />
       </PaperProvider>,
     );
+    return Promise.resolve();
   });
 }
 
@@ -160,7 +161,7 @@ describe('LockGate', () => {
     await mount();
     await enter('111111');
     expect(prop(find('pin-key-1')!, 'disabled')).toBe(true);
-    await act(async () => finish({ ok: false, reason: 'wrong_pin', retryAfterMs: 0 }));
+    await act(() => Promise.resolve(finish({ ok: false, reason: 'wrong_pin', retryAfterMs: 0 })));
     expect(prop(find('pin-key-1')!, 'disabled')).toBeFalsy();
   });
 });

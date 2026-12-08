@@ -49,7 +49,7 @@ describe('lock crypto', () => {
   it('returns null for garbage and for a truncated blob', async () => {
     const rb = seeded();
     const wrap = await wrapWithPin(generateDataKey(rb), '123456', rb, kdf);
-    const parsed = JSON.parse(wrap);
+    const parsed = JSON.parse(wrap) as { blob: string };
     const cut = JSON.stringify({ ...parsed, blob: parsed.blob.slice(0, 20) });
     expect(await unwrapWithPin('x', '123456')).toBeNull();
     expect(await unwrapWithPin('{}', '123456')).toBeNull();

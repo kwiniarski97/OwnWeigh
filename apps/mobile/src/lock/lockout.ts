@@ -21,8 +21,14 @@ export function retryAfterMs(a: Attempts, now: number): number {
 export function parseAttempts(raw: string | null): Attempts {
   if (!raw) return NO_ATTEMPTS;
   try {
-    const v = JSON.parse(raw);
-    if (Number.isFinite(v?.failures) && Number.isFinite(v?.lockedUntil) && v.failures >= 0) {
+    const v = JSON.parse(raw) as { failures?: unknown; lockedUntil?: unknown } | null;
+    if (
+      typeof v?.failures === 'number' &&
+      typeof v.lockedUntil === 'number' &&
+      Number.isFinite(v.failures) &&
+      Number.isFinite(v.lockedUntil) &&
+      v.failures >= 0
+    ) {
       return { failures: v.failures, lockedUntil: v.lockedUntil };
     }
   } catch {

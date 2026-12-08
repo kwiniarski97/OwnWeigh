@@ -13,11 +13,11 @@ function options() {
 }
 
 const biometricStore: BiometricStore = {
-  available: async () => {
+  available: () => {
     try {
-      return SecureStore.canUseBiometricAuthentication();
+      return Promise.resolve(SecureStore.canUseBiometricAuthentication());
     } catch {
-      return false;
+      return Promise.resolve(false);
     }
   },
   save: (valueB64) => SecureStore.setItemAsync(BIO_KEY, valueB64, options()),

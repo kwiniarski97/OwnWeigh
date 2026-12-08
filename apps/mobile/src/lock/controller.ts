@@ -13,10 +13,10 @@ export type LockState = {
 export type AppStateSource = (onChange: (s: 'active' | 'background') => void) => () => void;
 
 export type LockController = {
-  getState(): LockState;
-  subscribe(l: () => void): () => void;
+  getState(this: void): LockState;
+  subscribe(this: void, l: () => void): () => void;
   init(): Promise<void>;
-  dispose(): void;
+  dispose(this: void): void;
   isLocked(): boolean;
   getDataKey(): Uint8Array | null;
   /** How photo files are read and written right now (see createEncryptedPhotoFs). */

@@ -41,22 +41,24 @@ function prop(node: TestInstance, name: string): unknown {
   return undefined;
 }
 async function press(id: string) {
-  await act(async () => {
+  await act(() => {
     (prop(find(id)!, 'onPress') as () => void)();
+    return Promise.resolve();
   });
 }
 async function enter(pin: string) {
   for (const d of pin) await press(`pin-key-${d}`);
 }
 async function mount() {
-  if (root) await act(async () => root.unmount());
+  if (root) await act(() => Promise.resolve(root.unmount()));
   root = createRoot();
-  await act(async () => {
+  await act(() => {
     root.render(
       <PaperProvider>
         <SecurityScreen />
       </PaperProvider>,
     );
+    return Promise.resolve();
   });
 }
 
@@ -127,9 +129,13 @@ describe('SecurityScreen', () => {
 
   it('the biometric switch calls enableBiometrics / disableBiometrics', async () => {
     await mount();
-    await act(async () => (prop(find('sec-bio')!, 'onValueChange') as (v: boolean) => void)(true));
+    await act(() =>
+      Promise.resolve((prop(find('sec-bio')!, 'onValueChange') as (v: boolean) => void)(true)),
+    );
     expect(mockLock.enableBiometrics).toHaveBeenCalledTimes(1);
-    await act(async () => (prop(find('sec-bio')!, 'onValueChange') as (v: boolean) => void)(false));
+    await act(() =>
+      Promise.resolve((prop(find('sec-bio')!, 'onValueChange') as (v: boolean) => void)(false)),
+    );
     expect(mockLock.disableBiometrics).toHaveBeenCalledTimes(1);
   });
 

@@ -70,14 +70,21 @@ type Config = { v: 1; autoLockMs: number; pinWrap: string; bio: BioState };
 function parseConfig(raw: string | null): Config | null {
   if (!raw) return null;
   try {
-    const c = JSON.parse(raw);
+    const c = JSON.parse(raw) as {
+      v?: unknown;
+      pinWrap?: unknown;
+      autoLockMs?: unknown;
+      bio?: unknown;
+    } | null;
     if (c?.v === 1 && typeof c.pinWrap === 'string') {
       return {
         v: 1,
         pinWrap: c.pinWrap,
-        autoLockMs: (AUTO_LOCK_CHOICES_MS as readonly number[]).includes(c.autoLockMs)
-          ? c.autoLockMs
-          : DEFAULT_AUTO_LOCK_MS,
+        autoLockMs:
+          typeof c.autoLockMs === 'number' &&
+          (AUTO_LOCK_CHOICES_MS as readonly number[]).includes(c.autoLockMs)
+            ? c.autoLockMs
+            : DEFAULT_AUTO_LOCK_MS,
         bio: c.bio === 'on' || c.bio === 'broken' ? c.bio : 'off',
       };
     }
