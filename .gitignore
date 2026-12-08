@@ -31,3 +31,8 @@ credentials.json
 
 # Design critique and comparison snapshots (may contain real data)
 apps/mobile/.impeccable/
+
+# Visual snapshot runs (baselines are committed)
+apps/mobile/snap/out/
+apps/mobile/snap/.cache/
+apps/mobile/snap/.stack/

@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Visual snapshots on the ow-snap emulator. See README.md next to this file.
+#   snap.sh setup              one-time install of Maestro, the system image and the AVD
+#   snap.sh run [flow]         full run, or one flow (reuses a warm emulator and stack)
+#   snap.sh update             accept the last run as the new baselines
+set -euo pipefail
+
+SNAP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+for f in "$SNAP_DIR"/lib/*.sh; do
+  # shellcheck source=/dev/null
+  source "$f"
+done
+
+cmd="${1:-run}"
+shift || true
+
+case "$cmd" in
+  setup)
+    snap_setup
+    ;;
+  device)
+    # Hidden: boot and prepare the emulator, then print its state.
+    snap_check_tools
+    emulator_boot
+    emulator_prepare "${1:-1.0}" "${2:-off}"
+    emulator_report
+    ;;
+  *)
+    echo "usage: snap.sh setup | run [flow] | update" >&2
+    exit 2
+    ;;
+esac
