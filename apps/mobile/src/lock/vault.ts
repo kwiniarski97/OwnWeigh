@@ -6,6 +6,7 @@ import {
   generateDataKey,
   toBase64,
   unwrapWithPin,
+  type Scrypt,
   wrapWithPin,
   type KdfParams,
   type RandomBytes,
@@ -25,6 +26,7 @@ export type VaultDeps = {
   randomBytes: RandomBytes;
   now: () => number;
   kdf?: KdfParams;
+  scrypt?: Scrypt;
 };
 
 export type PinResult =
@@ -79,6 +81,7 @@ function parseConfig(raw: string | null): Config | null {
 export function createVault(deps: VaultDeps): Vault {
   const { store, bio, randomBytes, now } = deps;
   const kdf = deps.kdf ?? DEFAULT_KDF;
+  const { scrypt } = deps;
 
   const readConfig = async () => parseConfig(await store.getItem(CONFIG_KEY));
   const writeConfig = (c: Config) => store.setItem(CONFIG_KEY, JSON.stringify(c));
@@ -104,7 +107,7 @@ export function createVault(deps: VaultDeps): Vault {
     }
     if (wait > 0) return { ok: false, reason: 'locked_out', retryAfterMs: wait };
     const config = await readConfig();
-    const key = config ? await unwrapWithPin(config.pinWrap, pin) : null;
+    const key = config ? await unwrapWithPin(config.pinWrap, pin, scrypt) : null;
     if (!key) {
       const next = recordFailure(attempts, now());
       await store.setItem(ATTEMPTS_KEY, JSON.stringify(next));
@@ -128,7 +131,7 @@ export function createVault(deps: VaultDeps): Vault {
     async enable(pin) {
       if (!PIN_PATTERN.test(pin)) throw new Error('invalid_pin');
       const key = generateDataKey(randomBytes);
-      const pinWrap = await wrapWithPin(key, pin, randomBytes, kdf);
+      const pinWrap = await wrapWithPin(key, pin, randomBytes, kdf, scrypt);
       await bio.remove();
       await store.deleteItem(ATTEMPTS_KEY);
       await writeConfig({ v: 1, autoLockMs: DEFAULT_AUTO_LOCK_MS, pinWrap, bio: 'off' });
@@ -152,7 +155,7 @@ export function createVault(deps: VaultDeps): Vault {
       if (!r.ok) return r;
       const config = await readConfig();
       if (!config) return { ok: false, reason: 'wrong_pin', retryAfterMs: 0 };
-      const pinWrap = await wrapWithPin(r.key, newPin, randomBytes, kdf);
+      const pinWrap = await wrapWithPin(r.key, newPin, randomBytes, kdf, scrypt);
       await writeConfig({ ...config, pinWrap });
       return r;
     },

@@ -5,7 +5,9 @@ import {
   toBase64,
   unwrapWithPin,
   wrapWithPin,
+  scryptDefault,
   type RandomBytes,
+  type Scrypt,
 } from '../src/lock/crypto';
 
 const kdf = { N: 16, r: 8, p: 1 };
@@ -63,5 +65,20 @@ describe('lock crypto', () => {
   it('base64 round trips every byte value', () => {
     const all = Uint8Array.from({ length: 256 }, (_, i) => i);
     expect(fromBase64(toBase64(all))).toEqual(all);
+  });
+
+  it('uses the supplied scrypt for both wrapping and unwrapping, and its output equals noble scrypt', async () => {
+    const rb = seeded();
+    const calls: string[] = [];
+    const spy: Scrypt = (pin, salt, params) => {
+      calls.push(`${pin}/${params.N}`);
+      return scryptDefault(pin, salt, params);
+    };
+    const key = generateDataKey(rb);
+    const wrap = await wrapWithPin(key, '123456', rb, kdf, spy);
+    expect(await unwrapWithPin(wrap, '123456', spy)).toEqual(key);
+    expect(calls).toEqual(['123456/16', '123456/16']);
+    // A wrap made with the supplied scrypt opens with the default one (same standard function).
+    expect(await unwrapWithPin(wrap, '123456')).toEqual(key);
   });
 });

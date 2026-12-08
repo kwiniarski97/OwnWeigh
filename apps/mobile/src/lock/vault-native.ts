@@ -3,6 +3,7 @@ import * as SecureStore from 'expo-secure-store';
 import i18n from 'i18next';
 import { secureStorage } from '../auth/secure-storage';
 import { classifyBioError } from './bio-error';
+import { nativeScrypt } from './scrypt-native';
 import { createVault, type BiometricStore } from './vault';
 
 const BIO_KEY = 'ow.lock.biokey';
@@ -36,5 +37,6 @@ export const nativeVault = createVault({
   store: secureStorage,
   bio: biometricStore,
   randomBytes: getRandomBytes,
+  scrypt: nativeScrypt,
   now: Date.now,
 });

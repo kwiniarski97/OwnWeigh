@@ -3,9 +3,11 @@ import { scryptAsync } from '@noble/hashes/scrypt.js';
 
 export type KdfParams = { N: number; r: number; p: number };
 export type RandomBytes = (n: number) => Uint8Array;
+/** Derives the 32-byte PIN key. The app passes a native scrypt; the pure-JS one below is the default and the reference. */
+export type Scrypt = (pin: string, salt: Uint8Array, kdf: KdfParams) => Promise<Uint8Array>;
 
-// scrypt cost for the PIN key. A 6-digit PIN has only a million values, so the cost is what slows a guesser who can run code in the app; the Keystore-held wrap is the main barrier. Tune on a real phone to about one second (never below 2 ** 13): measured <time> on <device>.
-export const DEFAULT_KDF: KdfParams = { N: 2 ** 14, r: 8, p: 1 };
+// scrypt cost for the PIN key (64 MiB of memory). A 6-digit PIN has only a million values, so the cost is what slows a guesser who can run code in the app; the Keystore-held wrap is the main barrier. Measured with the native scrypt on an RMX3851: 2 ** 15 took 112 ms, 2 ** 16 took 171 ms, and 2 ** 17 does not fit the 128 MiB limit in scrypt-native.ts. The pure-JS scrypt needed 30 s at 2 ** 14 there.
+export const DEFAULT_KDF: KdfParams = { N: 2 ** 16, r: 8, p: 1 };
 
 const NONCE_BYTES = 12;
 const SALT_BYTES = 16;
@@ -27,23 +29,24 @@ export function generateDataKey(randomBytes: RandomBytes): Uint8Array {
   return randomBytes(KEY_BYTES);
 }
 
-function deriveKey(pin: string, salt: Uint8Array, kdf: KdfParams): Promise<Uint8Array> {
+export const scryptDefault: Scrypt = (pin, salt, kdf) => {
   return scryptAsync(new TextEncoder().encode(pin), salt, {
     ...kdf,
     dkLen: KEY_BYTES,
     asyncTick: 10,
   });
-}
+};
 
 export async function wrapWithPin(
   dataKey: Uint8Array,
   pin: string,
   randomBytes: RandomBytes,
   kdf: KdfParams = DEFAULT_KDF,
+  scrypt: Scrypt = scryptDefault,
 ): Promise<string> {
   const salt = randomBytes(SALT_BYTES);
   const nonce = randomBytes(NONCE_BYTES);
-  const key = await deriveKey(pin, salt, kdf);
+  const key = await scrypt(pin, salt, kdf);
   const sealed = gcm(key, nonce).encrypt(dataKey);
   const blob = new Uint8Array(nonce.length + sealed.length);
   blob.set(nonce, 0);
@@ -51,7 +54,11 @@ export async function wrapWithPin(
   return JSON.stringify({ v: 1, kdf, salt: toBase64(salt), blob: toBase64(blob) });
 }
 
-export async function unwrapWithPin(wrapped: string, pin: string): Promise<Uint8Array | null> {
+export async function unwrapWithPin(
+  wrapped: string,
+  pin: string,
+  scrypt: Scrypt = scryptDefault,
+): Promise<Uint8Array | null> {
   try {
     const w = JSON.parse(wrapped);
     if (w?.v !== 1 || typeof w.salt !== 'string' || typeof w.blob !== 'string') return null;
@@ -59,7 +66,7 @@ export async function unwrapWithPin(wrapped: string, pin: string): Promise<Uint8
     if (![N, r, p].every((n) => Number.isInteger(n) && n > 0)) return null;
     const blob = fromBase64(w.blob);
     if (blob.length < NONCE_BYTES + TAG_BYTES) return null;
-    const key = await deriveKey(pin, fromBase64(w.salt), { N, r, p });
+    const key = await scrypt(pin, fromBase64(w.salt), { N, r, p });
     return gcm(key, blob.subarray(0, NONCE_BYTES)).decrypt(blob.subarray(NONCE_BYTES));
   } catch {
     return null;

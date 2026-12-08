@@ -91,7 +91,7 @@ Android already encrypts app storage with the screen lock and hides it from othe
 - Wrong-PIN delays stop growing at 1 hour, so a clock set back cannot lock the user out for longer.
 - In step 1 the database stays open while locked (nothing needs the key yet). Step 3 closes it. Step 1's gate is a full-screen lock over everything, including sheets, plus paused sync.
 - Hiding the recents thumbnail (FLAG_SECURE) also blocks screenshots while the lock is on.
-- scrypt starts at N=2^14, r=8, p=1 and is tuned on a real phone to about 1 s.
+- scrypt runs natively (`react-native-quick-crypto`; the pure-JS one took 30 s at N=2^14 on the owner's RMX3851). N=2^16, r=8, p=1 (64 MiB), measured 171 ms there; 2^17 would exceed the 128 MiB limit.
 
 ## Left to the builder
 
