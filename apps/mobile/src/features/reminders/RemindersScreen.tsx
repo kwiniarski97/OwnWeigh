@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AppState, Linking, ScrollView, View } from 'react-native';
+import { AppState, Linking, View } from 'react-native';
 import { Banner, Text } from 'react-native-paper';
 import { Redirect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -12,6 +12,7 @@ import {
 } from '../../reminders/permissions';
 import { useAppTheme } from '../../theme/theme';
 import { RulesEditor } from './RulesEditor';
+import { ScreenScrollView } from '../../ui/ScreenScrollView';
 
 export function RemindersScreen() {
   const { t } = useTranslation();
@@ -45,10 +46,7 @@ export function RemindersScreen() {
   }
 
   return (
-    <ScrollView
-      style={{ backgroundColor: theme.colors.background }}
-      contentContainerStyle={{ padding: 24, paddingTop: 64, gap: 16 }}
-    >
+    <ScreenScrollView contentContainerStyle={{ padding: 24, gap: 16 }}>
       <Text variant="headlineSmall">{t('you.reminders.title')}</Text>
       {permission === 'denied' ? (
         <Banner
@@ -77,6 +75,6 @@ export function RemindersScreen() {
       <View>
         <RulesEditor db={db} me={account.userId} />
       </View>
-    </ScrollView>
+    </ScreenScrollView>
   );
 }

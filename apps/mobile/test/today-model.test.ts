@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Schedule } from '@ow/shared';
-import { buildTodayModel } from '../src/features/today/today-model';
+import {
+  buildTodayModel,
+  shotDueByToday,
+  TREND_DAYS,
+  weightTrend,
+} from '../src/features/today/today-model';
 import { buildItems, type TimelineItem } from '../src/features/timeline/items';
 
 const weekly: Schedule = { type: 'weekly', weekday: 7, time: '18:00' };
@@ -32,6 +37,59 @@ const item = (n: number): TimelineItem => ({
   entity: 'weight_entries',
   id: String(n),
   summary: {},
+});
+
+describe('weight trend', () => {
+  const DAY = 86_400_000;
+  const latest = { weightKg: 92.4, measuredAt: now.getTime() };
+
+  it('exposes the reading time', () => {
+    expect(buildTodayModel(base).weight?.measuredAt).toBe(now.getTime() - 3600_000);
+  });
+
+  it('is the change since the earliest reading of the week, over whole days', () => {
+    const t = weightTrend(latest, { weightKg: 93.2, measuredAt: now.getTime() - 5 * DAY });
+    expect(t).toEqual({ deltaKg: -0.8, days: 5 });
+    const m = buildTodayModel({
+      ...base,
+      weekStartWeight: { weightKg: 93.2, measuredAt: now.getTime() - 5 * DAY },
+    });
+    expect(m.weight?.trend).toEqual({ deltaKg: -0.8, days: 5 });
+  });
+
+  it('is null without an earlier reading or within the same day', () => {
+    expect(weightTrend(latest, null)).toBeNull();
+    expect(weightTrend(latest, undefined)).toBeNull();
+    expect(weightTrend(latest, { weightKg: 93, measuredAt: now.getTime() - 3600_000 })).toBeNull();
+    expect(buildTodayModel(base).weight?.trend).toBeNull();
+  });
+
+  it('counts calendar days, so two readings on one day have no trend', () => {
+    const morning = new Date(2026, 11, 2, 7, 0).getTime();
+    const evening = new Date(2026, 11, 2, 19, 30).getTime();
+    expect(
+      weightTrend({ weightKg: 92, measuredAt: evening }, { weightKg: 92.5, measuredAt: morning }),
+    ).toBeNull();
+  });
+
+  it('never exceeds the trend window at its edge', () => {
+    // Window start is local midnight TREND_DAYS back; latest is as late as 23:59 today.
+    const edge = new Date(2026, 11, 2 - TREND_DAYS, 0, 0).getTime();
+    const late = new Date(2026, 11, 2, 23, 59).getTime();
+    expect(
+      weightTrend({ weightKg: 92, measuredAt: late }, { weightKg: 93, measuredAt: edge })?.days,
+    ).toBe(TREND_DAYS);
+  });
+
+  it('flags a single reading', () => {
+    expect(buildTodayModel(base).weight?.onlyReading).toBe(true);
+    expect(buildTodayModel({ ...base, weightCount: 3 }).weight?.onlyReading).toBe(false);
+  });
+
+  it('reports a gain as positive', () => {
+    const t = weightTrend(latest, { weightKg: 92, measuredAt: now.getTime() - 2 * DAY });
+    expect(t?.deltaKg).toBeCloseTo(0.4, 5);
+  });
 });
 
 describe('buildTodayModel weight', () => {
@@ -155,5 +213,22 @@ describe('buildTodayModel latest measurement', () => {
     });
     const m = buildTodayModel({ ...base, entries });
     expect(m.latest[0]).toMatchObject({ kind: 'measurement', id: 's', at: 500 });
+  });
+});
+
+describe('shotDueByToday', () => {
+  const now = new Date(2026, 11, 8, 9, 0);
+  it('is true for overdue shots', () => {
+    expect(shotDueByToday({ state: 'overdue', slot: new Date(2026, 11, 5, 8, 0) }, now)).toBe(true);
+  });
+  it('is true for a later slot today', () => {
+    expect(shotDueByToday({ state: 'upcoming', slot: new Date(2026, 11, 8, 20, 0) }, now)).toBe(
+      true,
+    );
+  });
+  it('is false for tomorrow', () => {
+    expect(shotDueByToday({ state: 'upcoming', slot: new Date(2026, 11, 9, 0, 5) }, now)).toBe(
+      false,
+    );
   });
 });

@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { ScrollView } from 'react-native';
 import { Button, HelperText, Portal, Text } from 'react-native-paper';
 import { Dialog } from '../../ui/Dialog';
 import { Redirect } from 'expo-router';
@@ -10,6 +9,7 @@ import { missingOwnPhotoCount } from '../../export/build';
 import { shareExport, type ExportKind } from '../../export/share';
 import { ensureOwnPhotoFiles } from '../photos/ensure-file';
 import { useAppTheme } from '../../theme/theme';
+import { ScreenScrollView } from '../../ui/ScreenScrollView';
 
 export function ExportScreen() {
   const { t } = useTranslation();
@@ -50,10 +50,7 @@ export function ExportScreen() {
   }
 
   return (
-    <ScrollView
-      style={{ backgroundColor: theme.colors.background }}
-      contentContainerStyle={{ padding: 24, paddingTop: 64, gap: 16 }}
-    >
+    <ScreenScrollView contentContainerStyle={{ padding: 24, gap: 16 }}>
       <Text variant="headlineSmall">{t('you.export.title')}</Text>
       <Text variant="bodyMedium">{t('you.export.body')}</Text>
       <Button
@@ -95,6 +92,6 @@ export function ExportScreen() {
           </Dialog.Actions>
         </Dialog>
       </Portal>
-    </ScrollView>
+    </ScreenScrollView>
   );
 }

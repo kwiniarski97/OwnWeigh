@@ -1,3 +1,4 @@
+import { calendarDaysBetween } from './calendar-days';
 import i18n from './index';
 
 export const DEFAULT_LANGUAGE = 'pl';
@@ -76,4 +77,32 @@ export function parseDecimal(input: string): number | null {
 export function formatWeekdayTime(d: Date, lng: string = DEFAULT_LANGUAGE): string {
   const day = new Intl.DateTimeFormat(lng, { weekday: 'long' }).format(d);
   return `${day}, ${formatTime(d, lng)}`;
+}
+
+/** "Wtorek, 8 grudnia" for the date line at the top of Today. */
+export function formatWeekdayDate(d: Date, lng: string = DEFAULT_LANGUAGE): string {
+  const text = new Intl.DateTimeFormat(lng, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  }).format(d);
+  return text.charAt(0).toLocaleUpperCase(lng) + text.slice(1);
+}
+
+/** "dziś", "wczoraj", "3 dni temu": calendar days since `then`, not 24 h blocks. */
+export function formatDaysAgo(then: number, now: number, lng: string = DEFAULT_LANGUAGE): string {
+  const days = calendarDaysBetween(then, now);
+  if (days === 0) return i18n.t('common.dayToday', { lng });
+  if (days === 1) return i18n.t('common.dayYesterday', { lng });
+  return i18n.t('common.agoDays', { count: days, lng });
+}
+
+/**
+ * Age for a list row: hours and minutes within today, calendar days ("wczoraj", "3 dni temu")
+ * before that, so it never disagrees with `formatDaysAgo`.
+ */
+export function formatEntryAge(then: number, now: number, lng: string = DEFAULT_LANGUAGE): string {
+  return calendarDaysBetween(then, now) === 0
+    ? formatTimeAgo(then, now, lng)
+    : formatDaysAgo(then, now, lng);
 }

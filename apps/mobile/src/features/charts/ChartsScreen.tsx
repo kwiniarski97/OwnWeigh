@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react';
-import { ScrollView } from 'react-native';
 import { Button, Text } from 'react-native-paper';
 import { and, eq, isNull } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
@@ -26,6 +25,7 @@ import {
 import { PersonSwitcher } from '../../ui/PersonSwitcher';
 import { useVisibility } from '../../sync/status';
 import { bmiOf, bmiPoints, comparisonPartner, latestBmi } from './chart-data';
+import { ScreenScrollView } from '../../ui/ScreenScrollView';
 
 function ChartsContent({ db, ownerId, isMe }: { db: AppDb; ownerId: string; isMe: boolean }) {
   const { t } = useTranslation();
@@ -96,10 +96,7 @@ function ChartsContent({ db, ownerId, isMe }: { db: AppDb; ownerId: string; isMe
   ) : null;
 
   return (
-    <ScrollView
-      style={{ backgroundColor: theme.colors.background }}
-      contentContainerStyle={{ padding: 24, paddingTop: 56, gap: 16 }}
-    >
+    <ScreenScrollView contentContainerStyle={{ padding: 24, gap: 16 }}>
       <PersonSwitcher />
       <ChartCard title={t('charts.weightTitle')}>
         {weightsQ.data.length === 0 ? (
@@ -145,7 +142,7 @@ function ChartsContent({ db, ownerId, isMe }: { db: AppDb; ownerId: string; isMe
         <ComparisonSection db={db} ownerId={meId} viewingId={ownerId} from={from} now={now} />
       ) : null}
       {seed}
-    </ScrollView>
+    </ScreenScrollView>
   );
 }
 

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import type { AppDb } from '../../db/schema';
 import {
@@ -14,7 +14,7 @@ import {
   weightEntries,
 } from '../../db/schema';
 import { buildItems } from '../timeline/items';
-import { buildTodayModel, TODAY_LATEST_COUNT, type TodayModel } from './today-model';
+import { buildTodayModel, TODAY_LATEST_COUNT, TREND_DAYS, type TodayModel } from './today-model';
 
 /** Rows read per kind for "latest" (a measurement session is one item). */
 const RECENT = TODAY_LATEST_COUNT;
@@ -41,6 +41,29 @@ export function useToday(
       .orderBy(desc(weightEntries.measuredAt))
       .limit(RECENT),
     [ownerId],
+  );
+  // Earliest reading of the last week: one row, cut off at a local midnight so the query keeps
+  // its identity between minute ticks. Midnight TREND_DAYS calendar days back keeps the label
+  // (calendar days to the latest reading, which is at most today) at TREND_DAYS or less.
+  const weekStart = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate() - TREND_DAYS,
+  ).getTime();
+  const weekStartQ = useLiveQuery(
+    db
+      .select()
+      .from(weightEntries)
+      .where(
+        and(
+          eq(weightEntries.ownerId, ownerId),
+          isNull(weightEntries.deletedAt),
+          gte(weightEntries.measuredAt, weekStart),
+        ),
+      )
+      .orderBy(asc(weightEntries.measuredAt))
+      .limit(1),
+    [ownerId, weekStart],
   );
   const medsQ = useLiveQuery(
     db
@@ -106,7 +129,18 @@ export function useToday(
     [ownerId, sessionIds.join(',')],
   );
 
-  const all = [profileQ, weightsQ, medsQ, shotsQ, doseQ, checkinsQ, sessionsQ, measQ, photosQ];
+  const all = [
+    profileQ,
+    weightsQ,
+    weekStartQ,
+    medsQ,
+    shotsQ,
+    doseQ,
+    checkinsQ,
+    sessionsQ,
+    measQ,
+    photosQ,
+  ];
   const loaded = all.every((q) => !q.error && q.updatedAt !== undefined);
 
   const model = useMemo(() => {
@@ -114,9 +148,12 @@ export function useToday(
     for (const s of shotsQ.data) (shotsByMed[s.medicationId] ??= []).push(s);
     const p = profileQ.data[0];
     const w = weightsQ.data[0];
+    const ws = weekStartQ.data[0];
     return buildTodayModel({
       profile: p ?? null,
       latestWeight: w ? { weightKg: w.weightKg, measuredAt: w.measuredAt } : null,
+      weightCount: weightsQ.data.length,
+      weekStartWeight: ws ? { weightKg: ws.weightKg, measuredAt: ws.measuredAt } : null,
       medications: medsQ.data,
       shotsByMed,
       doseChanges: doseQ.data,
@@ -134,6 +171,7 @@ export function useToday(
   }, [
     profileQ.data,
     weightsQ.data,
+    weekStartQ.data,
     medsQ.data,
     shotsQ.data,
     doseQ.data,

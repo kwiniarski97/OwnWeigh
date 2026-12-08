@@ -1,5 +1,6 @@
 import { currentDose, nextSite, shotStatus, SITES } from '@ow/shared';
 import type { Schedule, ShotStatus, Site } from '@ow/shared';
+import { calendarDaysBetween } from '../../i18n/calendar-days';
 import type { TimelineItem } from '../timeline/items';
 
 export type TodayShot = {
@@ -20,6 +21,12 @@ export type TodayModel = {
     progress0to1: number;
     startKg: number;
     goalKg: number;
+    /** When the current reading was taken (ms). */
+    measuredAt: number;
+    /** Change since the earliest reading of the last week, null when there is none to compare. */
+    trend: { deltaKg: number; days: number } | null;
+    /** True while the latest is the only live reading (among the recent ones read). */
+    onlyReading: boolean;
   } | null;
   shot: TodayShot | null;
   latest: TimelineItem[];
@@ -36,6 +43,10 @@ type ShotRow = {
 export type TodayInput = {
   profile: { startWeightKg: number; goalWeightKg: number } | null;
   latestWeight: { weightKg: number; measuredAt: number } | null;
+  /** Earliest live reading taken within the last `TREND_DAYS` days (may be the latest itself). */
+  weekStartWeight?: { weightKg: number; measuredAt: number } | null;
+  /** How many recent live readings exist (1 = only the latest); defaults to 1. */
+  weightCount?: number;
   medications: {
     id: string;
     name: string;
@@ -61,6 +72,19 @@ const round = (n: number, digits: number) => {
 };
 
 export const TODAY_LATEST_COUNT = 5;
+/** How far back the short weight trend looks. */
+export const TREND_DAYS = 7;
+
+/** Weight change from the week's first reading to the latest, over the calendar days between them. */
+export function weightTrend(
+  latest: { weightKg: number; measuredAt: number },
+  weekStart: { weightKg: number; measuredAt: number } | null | undefined,
+): { deltaKg: number; days: number } | null {
+  if (!weekStart) return null;
+  const days = calendarDaysBetween(weekStart.measuredAt, latest.measuredAt);
+  if (days < 1) return null;
+  return { deltaKg: round(latest.weightKg - weekStart.weightKg, 1), days };
+}
 
 export function buildTodayModel(input: TodayInput): TodayModel {
   const { profile, latestWeight, now } = input;
@@ -77,6 +101,9 @@ export function buildTodayModel(input: TodayInput): TodayModel {
       progress0to1: round(progress, 4),
       startKg: start,
       goalKg: goal,
+      measuredAt: latestWeight.measuredAt,
+      trend: weightTrend(latestWeight, input.weekStartWeight),
+      onlyReading: (input.weightCount ?? 1) <= 1,
     };
   }
 
@@ -120,4 +147,14 @@ export function shotCountdown(slot: Date, now: Date): { unit: 'days' | 'hours'; 
   const hours = (slot.getTime() - now.getTime()) / 3600_000;
   if (hours >= 24) return { unit: 'days', count: Math.floor(hours / 24) };
   return { unit: 'hours', count: Math.max(1, Math.ceil(hours)) };
+}
+
+/** True when the shot is overdue or its slot falls on today's calendar day (local time). */
+export function shotDueByToday(status: { state: string; slot: Date }, now: Date): boolean {
+  if (status.state === 'overdue') return true;
+  return (
+    status.slot.getFullYear() === now.getFullYear() &&
+    status.slot.getMonth() === now.getMonth() &&
+    status.slot.getDate() === now.getDate()
+  );
 }

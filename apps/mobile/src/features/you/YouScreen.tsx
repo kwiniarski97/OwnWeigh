@@ -1,9 +1,11 @@
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import { Divider, List, Text } from 'react-native-paper';
 import { useRouter, type Href } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../../theme/theme';
+import { RejectedChangesNotice } from '../../ui/RejectedChangesNotice';
 import { SyncStatusChip } from '../../ui/SyncStatusChip';
+import { ScreenScrollView } from '../../ui/ScreenScrollView';
 
 type Row = { key: string; icon: string; href: string; hint?: string };
 
@@ -30,12 +32,10 @@ export function YouScreen() {
     { key: 'language', icon: 'translate', href: '/you/language' },
   ];
   return (
-    <ScrollView
-      style={{ backgroundColor: theme.colors.background }}
-      contentContainerStyle={{ paddingTop: 64, paddingBottom: 24 }}
-    >
+    <ScreenScrollView contentContainerStyle={{ paddingBottom: 24 }}>
       <View style={{ paddingHorizontal: 24, gap: 12, marginBottom: 12, alignItems: 'flex-start' }}>
         <SyncStatusChip />
+        <RejectedChangesNotice style={{ alignSelf: 'stretch' }} />
         <Text variant="headlineSmall">{t('you.title')}</Text>
       </View>
       {rows.map((row, i) => {
@@ -53,6 +53,6 @@ export function YouScreen() {
           </View>
         );
       })}
-    </ScrollView>
+    </ScreenScrollView>
   );
 }

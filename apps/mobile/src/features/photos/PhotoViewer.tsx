@@ -15,6 +15,7 @@ import { useBlurSetting } from './blur-setting';
 import { usePhotoFile } from './use-photo-file';
 import { PhotoContent } from './PhotoThumb';
 import { deletePhoto } from './photo-repo';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 type Row = typeof photos.$inferSelect;
 
@@ -44,8 +45,9 @@ function Gone() {
   const { t } = useTranslation();
   const theme = useAppTheme();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.background, paddingTop: 48 }}>
+    <View style={{ flex: 1, backgroundColor: theme.colors.background, paddingTop: insets.top + 8 }}>
       <IconButton
         icon="arrow-left"
         accessibilityLabel={t('common.back')}
@@ -68,6 +70,7 @@ function Shown({
   const { t, i18n } = useTranslation();
   const theme = useAppTheme();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { account, photoFs } = useSession();
   const visibility = useVisibility();
   const [blur] = useBlurSetting();
@@ -101,7 +104,7 @@ function Shown({
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.background, paddingTop: 48 }}>
+    <View style={{ flex: 1, backgroundColor: theme.colors.background, paddingTop: insets.top + 8 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingRight: 16 }}>
         <IconButton
           icon="arrow-left"

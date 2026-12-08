@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { RefreshControl, ScrollView, View } from 'react-native';
+import { RefreshControl, View } from 'react-native';
 import { Button, List, Portal, Text } from 'react-native-paper';
 import { Dialog } from '../../ui/Dialog';
 import * as Application from 'expo-application';
@@ -11,6 +11,7 @@ import { countLiveRowsByOwner } from '../sharing/share-flow';
 import { pendingCount, rejectedCount } from '../../db/repo';
 import { useAppTheme } from '../../theme/theme';
 import { SyncStatusChip } from '../../ui/SyncStatusChip';
+import { ScreenScrollView } from '../../ui/ScreenScrollView';
 
 export function AccountScreen() {
   const { t } = useTranslation();
@@ -67,9 +68,8 @@ export function AccountScreen() {
 
   return (
     <>
-      <ScrollView
-        style={{ backgroundColor: theme.colors.background }}
-        contentContainerStyle={{ padding: 24, paddingTop: 64, gap: 12 }}
+      <ScreenScrollView
+        contentContainerStyle={{ padding: 24, gap: 12 }}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />
         }
@@ -116,7 +116,7 @@ export function AccountScreen() {
         <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
           {t('you.account.appId', { id: Application.applicationId ?? '?' })}
         </Text>
-      </ScrollView>
+      </ScreenScrollView>
       <Portal>
         <Dialog visible={dialog} onDismiss={() => setDialog(false)}>
           <Dialog.Title>{t('auth.pendingDialog.title')}</Dialog.Title>

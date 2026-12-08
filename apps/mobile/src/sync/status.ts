@@ -22,6 +22,11 @@ const INITIAL: SyncStatus = {
 let current: SyncStatus = INITIAL;
 const listeners = new Set<() => void>();
 
+/** False until the engine has published real counts for the signed-in account (and after sign-out). */
+export function syncStatusLoaded(status: SyncStatus): boolean {
+  return status !== INITIAL;
+}
+
 export function getSyncStatus(): SyncStatus {
   return current;
 }

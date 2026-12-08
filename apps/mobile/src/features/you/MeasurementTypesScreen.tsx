@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import { Button, HelperText, List, Text, TextInput } from 'react-native-paper';
 import { Redirect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -8,6 +8,7 @@ import type { AppDb } from '../../db/schema';
 import { useAppTheme } from '../../theme/theme';
 import { addCustomType, archiveType, restoreType } from '../measurements/types-repo';
 import { useOwnMeasurementTypes } from '../measurements/use-measurement-types';
+import { ScreenScrollView } from '../../ui/ScreenScrollView';
 
 export function MeasurementTypesScreen() {
   const { account, db } = useSession();
@@ -45,10 +46,9 @@ function TypesList({ db, me }: { db: AppDb; me: string }) {
   }
 
   return (
-    <ScrollView
+    <ScreenScrollView
       keyboardShouldPersistTaps="handled"
-      style={{ backgroundColor: theme.colors.background }}
-      contentContainerStyle={{ padding: 24, paddingTop: 64, gap: 8 }}
+      contentContainerStyle={{ padding: 24, gap: 8 }}
     >
       <Text variant="headlineSmall">{t('you.types.title')}</Text>
       <Text variant="bodyMedium">{t('you.types.hint')}</Text>
@@ -97,6 +97,6 @@ function TypesList({ db, me }: { db: AppDb; me: string }) {
           {t('you.types.add')}
         </Button>
       </View>
-    </ScrollView>
+    </ScreenScrollView>
   );
 }

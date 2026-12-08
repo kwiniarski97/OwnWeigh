@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import { Button, Divider, List, Portal, Switch, Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { AUTO_LOCK_CHOICES_MS } from '../../lock/auto-lock';
@@ -8,6 +8,7 @@ import { PinPad } from '../../lock/PinPad';
 import type { PinResult } from '../../lock/vault';
 import { useAppTheme } from '../../theme/theme';
 import { Dialog } from '../../ui/Dialog';
+import { ScreenScrollView } from '../../ui/ScreenScrollView';
 
 type Flow = 'enable' | 'change' | 'disable';
 
@@ -127,10 +128,7 @@ export function SecurityScreen() {
   }
 
   return (
-    <ScrollView
-      style={{ backgroundColor: theme.colors.background }}
-      contentContainerStyle={{ padding: 24, paddingTop: 64, gap: 8 }}
-    >
+    <ScreenScrollView contentContainerStyle={{ padding: 24, gap: 8 }}>
       <Text variant="headlineSmall">{t('you.security.title')}</Text>
       <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant, marginBottom: 8 }}>
         {t('you.security.hint')}
@@ -227,6 +225,6 @@ export function SecurityScreen() {
           </Dialog.Actions>
         </Dialog>
       </Portal>
-    </ScrollView>
+    </ScreenScrollView>
   );
 }

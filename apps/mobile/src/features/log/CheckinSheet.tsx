@@ -123,6 +123,7 @@ function CheckinForm({ db, me, editId }: { db: AppDb; me: string; editId?: strin
     <LogSheetFrame title={t('log.checkin.title')} onSave={onSave} saveDisabled={saveDisabled}>
       <Text variant="labelLarge">{t('log.checkin.mood')}</Text>
       <ButtonGroup
+        wrap
         label={t('log.checkin.mood')}
         selectedKey={mood === 0 ? undefined : String(mood)}
         items={MOODS.map((m) => ({

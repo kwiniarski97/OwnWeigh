@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import { Button, HelperText, Text, TextInput } from 'react-native-paper';
 import { Redirect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -18,6 +18,7 @@ import { ScheduleEditor } from '../medication/ScheduleEditor';
 import { useMedications } from '../medication/use-medication';
 import { todayLocalDate } from '../profile/profile-repo';
 import { MedicationSection } from './MedicationSection';
+import { ScreenScrollView } from '../../ui/ScreenScrollView';
 
 export function MedicationsScreen() {
   const { account, db } = useSession();
@@ -34,10 +35,9 @@ function List({ db, me }: { db: AppDb; me: string }) {
   if (!loaded) return null;
 
   return (
-    <ScrollView
+    <ScreenScrollView
       keyboardShouldPersistTaps="handled"
-      style={{ backgroundColor: theme.colors.background }}
-      contentContainerStyle={{ padding: 24, paddingTop: 64, gap: 16 }}
+      contentContainerStyle={{ padding: 24, gap: 16 }}
     >
       <Text variant="headlineSmall">{t('you.medications.title')}</Text>
       {medications.length === 0 && !adding ? (
@@ -59,7 +59,7 @@ function List({ db, me }: { db: AppDb; me: string }) {
           {t('you.medications.add')}
         </Button>
       ) : null}
-    </ScrollView>
+    </ScreenScrollView>
   );
 }
 

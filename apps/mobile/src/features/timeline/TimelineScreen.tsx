@@ -17,6 +17,7 @@ import { removeOwnFiles } from '../photos/photo-repo';
 import { deleteOwnItem } from './delete-item';
 import { buildTimeline, type PhotoSummary, type TimelineItem, type TimelineKind } from './items';
 import { useTimelineRows } from './use-timeline';
+import { useScreenTop } from '../../ui/ScreenScrollView';
 
 const KINDS: TimelineKind[] = ['weight', 'measurement', 'shot', 'checkin', 'dose_change', 'photo'];
 
@@ -166,10 +167,11 @@ function TimelineContent() {
   const mine = (item: TimelineItem) =>
     item.ownerId === me && item.kind !== 'dose_change' && item.summary.fallback !== true;
   const muted = { color: theme.colors.onSurfaceVariant };
+  const top = useScreenTop();
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
-      <View style={{ paddingHorizontal: 24, paddingTop: 56, gap: 12 }}>
+      <View style={{ paddingHorizontal: 24, paddingTop: top, gap: 12 }}>
         <PersonSwitcher />
         <View
           accessibilityLabel={t('timeline.filter.label')}

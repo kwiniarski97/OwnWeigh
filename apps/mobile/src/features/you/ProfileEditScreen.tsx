@@ -1,5 +1,4 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { ScrollView } from 'react-native';
 import { Button, HelperText, Text, TextInput } from 'react-native-paper';
 import { Redirect, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -14,6 +13,7 @@ import {
   type ProfileForm,
 } from '../profile/profile-repo';
 import { useProfile } from '../profile/use-profile';
+import { ScreenScrollView } from '../../ui/ScreenScrollView';
 
 /** Number as typed in Polish: decimal comma, no padding. */
 const typed = (n: number) => String(n).replace('.', ',');
@@ -69,10 +69,9 @@ function Editor({ db, me }: { db: AppDb; me: string }) {
   }
 
   return (
-    <ScrollView
+    <ScreenScrollView
       keyboardShouldPersistTaps="handled"
-      style={{ backgroundColor: theme.colors.background }}
-      contentContainerStyle={{ padding: 24, paddingTop: 64, gap: 4 }}
+      contentContainerStyle={{ padding: 24, gap: 4 }}
     >
       <Text variant="headlineSmall">{t('you.profile.title')}</Text>
       <Text variant="bodyMedium" style={{ marginBottom: 12 }}>
@@ -107,6 +106,6 @@ function Editor({ db, me }: { db: AppDb; me: string }) {
       <Button mode="contained" onPress={onSave}>
         {t('you.profile.save')}
       </Button>
-    </ScrollView>
+    </ScreenScrollView>
   );
 }

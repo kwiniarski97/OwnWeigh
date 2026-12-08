@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { ScrollView } from 'react-native';
 import { Button, HelperText, Text, TextInput } from 'react-native-paper';
 import { Redirect, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '../../auth/session';
 import { useAppTheme } from '../../theme/theme';
 import { confirmWordMatches, deleteAccount } from './delete-account';
+import { ScreenScrollView } from '../../ui/ScreenScrollView';
 
 export function DeleteAccountScreen() {
   const { t } = useTranslation();
@@ -31,9 +31,8 @@ export function DeleteAccountScreen() {
   }
 
   return (
-    <ScrollView
-      style={{ backgroundColor: theme.colors.background }}
-      contentContainerStyle={{ padding: 24, paddingTop: 64, gap: 16 }}
+    <ScreenScrollView
+      contentContainerStyle={{ padding: 24, gap: 16 }}
       keyboardShouldPersistTaps="handled"
     >
       <Text variant="headlineSmall">{t('you.delete.title')}</Text>
@@ -68,6 +67,6 @@ export function DeleteAccountScreen() {
       <Button mode="text" onPress={() => router.back()} disabled={busy}>
         {t('common.cancel')}
       </Button>
-    </ScrollView>
+    </ScreenScrollView>
   );
 }

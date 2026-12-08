@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { Chip, HelperText } from 'react-native-paper';
+import { Chip, HelperText, Icon, Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
+import { useAppTheme } from '../theme/theme';
 import { useSession } from '../auth/session';
 import { formatTimeAgo } from '../i18n/format';
 import { useSyncStatus } from '../sync/status';
@@ -9,6 +10,7 @@ import { useSyncStatus } from '../sync/status';
 /** One line of sync state; when the session expired, tapping it signs in again for the same account. */
 export function SyncStatusChip() {
   const { t } = useTranslation();
+  const theme = useAppTheme();
   const { appTooOld, reSignIn } = useSession();
   const status = useSyncStatus();
   const [now, setNow] = useState(() => Date.now());
@@ -67,15 +69,27 @@ export function SyncStatusChip() {
 
   return (
     <View>
-      <Chip icon={icon} onPress={onPress} disabled={busy} accessibilityLabel={label}>
-        {label}
-      </Chip>
-      {status.rejected > 0 ? (
-        <HelperText type="info">{t('sync.rejected', { count: status.rejected })}</HelperText>
-      ) : null}
-      <HelperText type="error" visible={problem !== null}>
-        {problem ?? ''}
-      </HelperText>
+      {onPress ? (
+        <Chip icon={icon} onPress={onPress} disabled={busy} accessibilityLabel={label}>
+          {label}
+        </Chip>
+      ) : (
+        <View
+          accessible
+          accessibilityLabel={label}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32 }}
+        >
+          <Icon
+            source={icon}
+            size={16}
+            color={status.state === 'error' ? theme.colors.error : theme.colors.onSurfaceVariant}
+          />
+          <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant, flexShrink: 1 }}>
+            {label}
+          </Text>
+        </View>
+      )}
+      {problem !== null ? <HelperText type="error">{problem}</HelperText> : null}
     </View>
   );
 }

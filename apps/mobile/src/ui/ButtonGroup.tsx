@@ -1,4 +1,5 @@
-import { Pressable, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, View, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { Icon, Text } from 'react-native-paper';
 import { useMotion } from '../theme/motion';
@@ -22,7 +23,7 @@ function GroupButton({ item, index, count, selectedKey }: ItemProps) {
   const first = index === 0;
   const last = index === count - 1;
   const selected = item.key === selectedKey;
-  const fg = selected ? theme.colors.onPrimary : theme.colors.onSecondaryContainer;
+  const fg = selected ? theme.colors.onPrimary : theme.colors.onSurfaceVariant;
   return (
     <AnimatedPressable
       onPress={item.onPress}
@@ -31,7 +32,7 @@ function GroupButton({ item, index, count, selectedKey }: ItemProps) {
       accessibilityRole="button"
       accessibilityLabel={item.label}
       accessibilityState={selectedKey === undefined ? undefined : { selected }}
-      android_ripple={{ color: theme.colors.onSecondaryContainer + '22' }}
+      android_ripple={{ color: theme.colors.onSurface + '22' }}
       style={[
         {
           flex: 1,
@@ -40,7 +41,7 @@ function GroupButton({ item, index, count, selectedKey }: ItemProps) {
           justifyContent: 'center',
           gap: 2,
           paddingHorizontal: 4,
-          backgroundColor: selected ? theme.colors.primary : theme.colors.secondaryContainer,
+          backgroundColor: selected ? theme.colors.primary : theme.colors.surfaceVariant,
           borderTopLeftRadius: first ? 32 : 8,
           borderBottomLeftRadius: first ? 32 : 8,
           borderTopRightRadius: last ? 32 : 8,
@@ -51,13 +52,7 @@ function GroupButton({ item, index, count, selectedKey }: ItemProps) {
       ]}
     >
       <Icon source={item.icon} size={22} color={fg} />
-      <Text
-        variant="labelMedium"
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        minimumFontScale={0.8}
-        style={{ color: fg }}
-      >
+      <Text variant="labelMedium" style={{ color: fg, textAlign: 'center' }}>
         {item.label}
       </Text>
     </AnimatedPressable>
@@ -66,24 +61,59 @@ function GroupButton({ item, index, count, selectedKey }: ItemProps) {
 
 export type ButtonGroupItem = { key: string; label: string; icon: string; onPress: () => void };
 
-/** Connected quick-action buttons: fully rounded outer corners, small radii between neighbours. */
-type Props = { items: ButtonGroupItem[]; label: string; selectedKey?: string };
+/**
+ * labelMedium (12sp, weight 500, 0.5 letter spacing) averages about 7.5dp a character at font
+ * scale 1; Polish words with wide letters (m, w, ó) stay under it. The button's own horizontal
+ * padding is 8dp; 4dp more keeps a word from touching the edge.
+ */
+const CHAR_WIDTH = 7.5;
+const ITEM_CHROME = 12;
 
-export function ButtonGroup({ items, label, selectedKey }: Props) {
+/** The narrowest an item can be (at font scale 1) before its longest label word would break. */
+export function minItemWidth(labels: string[]): number {
+  const longest = Math.max(0, ...labels.flatMap((l) => l.split(/\s+/)).map((w) => w.length));
+  return longest * CHAR_WIDTH + ITEM_CHROME;
+}
+const WRAP_PER_ROW = 3;
+/** Screen padding on the screens that use a group; the width until the first layout. */
+const FALLBACK_INSET = 48;
+
+/**
+ * Connected quick-action buttons: fully rounded outer corners, small radii between neighbours.
+ * With `wrap`, a group whose items get too narrow for their labels (many items, large system font
+ * scale, narrow screen) reflows into rows (3 + 2 for five items) so words never break mid-word;
+ * without it the group always stays one row.
+ */
+type Props = { items: ButtonGroupItem[]; label: string; selectedKey?: string; wrap?: boolean };
+
+export function ButtonGroup({ items, label, selectedKey, wrap = false }: Props) {
+  const { fontScale, width: windowWidth } = useWindowDimensions();
+  const [measured, setMeasured] = useState<number | null>(null);
+  const available = measured ?? windowWidth - FALLBACK_INSET;
+  const tooNarrow =
+    available / items.length / fontScale < minItemWidth(items.map((item) => item.label));
+  const perRow = wrap && tooNarrow ? WRAP_PER_ROW : items.length;
+  const rows: ButtonGroupItem[][] = [];
+  for (let i = 0; i < items.length; i += perRow) rows.push(items.slice(i, i + perRow));
   return (
     <View
       accessibilityRole="toolbar"
       accessibilityLabel={label}
-      style={{ flexDirection: 'row', gap: 2 }}
+      onLayout={(e) => setMeasured(e.nativeEvent.layout.width)}
+      style={{ gap: 2 }}
     >
-      {items.map((item, i) => (
-        <GroupButton
-          key={item.key}
-          item={item}
-          index={i}
-          count={items.length}
-          selectedKey={selectedKey}
-        />
+      {rows.map((row) => (
+        <View key={row[0].key} style={{ flexDirection: 'row', gap: 2 }}>
+          {row.map((item, i) => (
+            <GroupButton
+              key={item.key}
+              item={item}
+              index={i}
+              count={row.length}
+              selectedKey={selectedKey}
+            />
+          ))}
+        </View>
       ))}
     </View>
   );

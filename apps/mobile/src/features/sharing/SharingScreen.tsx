@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import { Button, Divider, List, Portal, Text } from 'react-native-paper';
 import { Dialog } from '../../ui/Dialog';
 import { Redirect } from 'expo-router';
@@ -11,6 +11,7 @@ import { useAppTheme } from '../../theme/theme';
 import { AddShareDialog } from './AddShareDialog';
 import { EditShareDialog } from './EditShareDialog';
 import { toFailure } from './share-flow';
+import { ScreenScrollView } from '../../ui/ScreenScrollView';
 
 export function SharingScreen() {
   const { t } = useTranslation();
@@ -82,10 +83,7 @@ export function SharingScreen() {
 
   return (
     <>
-      <ScrollView
-        style={{ backgroundColor: theme.colors.background }}
-        contentContainerStyle={{ paddingTop: 64, paddingBottom: 32 }}
-      >
+      <ScreenScrollView contentContainerStyle={{ paddingBottom: 32 }}>
         <View style={{ paddingHorizontal: 24, gap: 8, marginBottom: 12 }}>
           <Text variant="headlineSmall">{t('sharing.title')}</Text>
           <Text variant="bodyMedium" style={muted}>
@@ -168,7 +166,7 @@ export function SharingScreen() {
             </View>
           ))
         )}
-      </ScrollView>
+      </ScreenScrollView>
       <Portal>
         <AddShareDialog
           visible={adding}

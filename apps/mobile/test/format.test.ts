@@ -56,6 +56,19 @@ describe('formatTimeAgo', () => {
   });
 });
 
+describe('formatWeekdayDate and formatDaysAgo', () => {
+  it('formats the date line and calendar-day age in Polish', async () => {
+    const { initI18n } = await import('../src/i18n');
+    const { formatWeekdayDate, formatDaysAgo } = await import('../src/i18n/format');
+    await initI18n('pl');
+    expect(formatWeekdayDate(new Date(2026, 11, 8, 9, 0))).toBe('Wtorek, 8 grudnia');
+    const now = new Date(2026, 11, 8, 0, 30).getTime();
+    expect(formatDaysAgo(new Date(2026, 11, 7, 23, 50).getTime(), now)).toBe('wczoraj');
+    expect(formatDaysAgo(new Date(2026, 11, 8, 0, 5).getTime(), now)).toBe('dziś');
+    expect(formatDaysAgo(new Date(2026, 11, 5, 12, 0).getTime(), now)).toBe('3 dni temu');
+  });
+});
+
 describe('parseDecimal', () => {
   it('accepts a decimal comma or dot', () => {
     expect(parseDecimal('92,4')).toBe(92.4);
