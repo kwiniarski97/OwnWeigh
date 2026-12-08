@@ -1,5 +1,8 @@
 import { Directory, File, Paths } from 'expo-file-system';
 
+/** Cache folder holding every account's view files. */
+export const VIEW_ROOT = 'photo-view';
+
 /** Decrypted copies of sealed photos, for display. `name` is `<folder>-<id>.jpg`. */
 export type ViewStore = {
   exists(name: string): boolean;
@@ -12,7 +15,7 @@ export type ViewStore = {
 
 /** View files in `cache/photo-view/<accountKey>`. Sync File API only, like the native PhotoFs. */
 export function createNativeViewStore(accountKey: string): ViewStore {
-  const dir = () => new Directory(Paths.cache, 'photo-view', accountKey);
+  const dir = () => new Directory(Paths.cache, VIEW_ROOT, accountKey);
   const file = (name: string) => new File(dir(), name);
   return {
     exists: (name) => file(name).exists,

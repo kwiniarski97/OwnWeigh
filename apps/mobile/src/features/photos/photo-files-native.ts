@@ -1,5 +1,6 @@
 import { Directory, File, FileMode, Paths } from 'expo-file-system';
 import type { PhotoFolder, PhotoFs } from './photo-files';
+import { VIEW_ROOT } from './view-store';
 
 const EXT = '.jpg';
 
@@ -66,8 +67,8 @@ export function createNativePhotoFs(accountKey: string): PhotoFs {
 }
 
 /**
- * Deletes the photo folders of every account: own files, the shared cache and staging. Used by the
- * sign-out purge. Tries all three, then rethrows the first failure.
+ * Deletes the photo folders of every account: own files, the shared cache, staging and decrypted views. Used by the
+ * sign-out purge. Tries all of them, then rethrows the first failure.
  */
 export function removeAllPhotoFolders(): void {
   let failure: unknown = null;
@@ -75,6 +76,7 @@ export function removeAllPhotoFolders(): void {
     new Directory(Paths.document, 'photos'),
     new Directory(Paths.cache, 'photos'),
     new Directory(Paths.cache, 'photo-staging'),
+    new Directory(Paths.cache, VIEW_ROOT),
   ]) {
     try {
       if (d.exists) d.delete();

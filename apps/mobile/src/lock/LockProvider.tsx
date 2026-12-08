@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
 import { subscribeAppStateChange } from '../sync/native-sources';
+import { purgeDecryptedTempsNative } from './decrypted-temps';
 import { createLockController, type LockController, type LockState } from './controller';
 import { setSecureWindow } from './screen-capture';
 import { nativeVault } from './vault-native';
@@ -9,6 +10,15 @@ export type LockApi = LockState &
   Omit<LockController, 'getState' | 'subscribe' | 'init' | 'dispose'>;
 
 const LockContext = createContext<LockController | null>(null);
+
+/** A failing purge must not break the lock; the next lock or start retries. */
+function safePurge(): void {
+  try {
+    purgeDecryptedTempsNative();
+  } catch {
+    // ignore
+  }
+}
 
 export function LockProvider({ children }: { children: ReactNode }) {
   const ref = useRef<LockController | null>(null);
@@ -21,12 +31,15 @@ export function LockProvider({ children }: { children: ReactNode }) {
   const status = useSyncExternalStore(controller.subscribe, () => controller.getState().status);
 
   useEffect(() => {
+    safePurge(); // cold start, before the first unlock can happen
     void controller.init();
     return () => controller.dispose();
   }, [controller]);
 
   useEffect(() => {
-    if (status !== 'loading') setSecureWindow(status !== 'off');
+    if (status === 'loading') return;
+    setSecureWindow(status !== 'off');
+    if (status !== 'unlocked') safePurge();
   }, [status]);
 
   return <LockContext.Provider value={controller}>{children}</LockContext.Provider>;

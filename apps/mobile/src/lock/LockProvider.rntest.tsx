@@ -3,6 +3,7 @@ import { Text } from 'react-native';
 import { createRoot, type Root } from 'test-renderer';
 import { LockProvider, useLock } from './LockProvider';
 import { setSecureWindow } from './screen-capture';
+import { purgeDecryptedTempsNative } from './decrypted-temps';
 
 const mockStore = new Map<string, string>();
 jest.mock('./vault-native', () => {
@@ -26,11 +27,14 @@ jest.mock('./vault-native', () => {
     }),
   };
 });
+jest.mock('./decrypted-temps', () => ({ purgeDecryptedTempsNative: jest.fn() }));
 jest.mock('./screen-capture', () => ({ setSecureWindow: jest.fn() }));
 jest.mock('../sync/native-sources', () => ({ subscribeAppStateChange: () => () => undefined }));
 
+let lockRef: ReturnType<typeof useLock>;
 function Probe() {
   const lock = useLock();
+  lockRef = lock;
   return <Text testID="status">{lock.status}</Text>;
 }
 
@@ -55,6 +59,7 @@ const flush = () =>
 beforeEach(() => {
   mockStore.clear();
   (setSecureWindow as jest.Mock).mockClear();
+  (purgeDecryptedTempsNative as jest.Mock).mockClear();
 });
 
 describe('LockProvider', () => {
@@ -73,5 +78,39 @@ describe('LockProvider', () => {
     await flush();
     expect(status()).toBe('off');
     expect(setSecureWindow).toHaveBeenLastCalledWith(false);
+  });
+
+  it('purges decrypted temps when the status becomes locked, when it becomes off, and once at start', async () => {
+    const purge = purgeDecryptedTempsNative as jest.Mock;
+    const { nativeVault } = require('./vault-native');
+    await nativeVault.enable('123456');
+    await mount();
+    expect(purge).toHaveBeenCalledTimes(1); // at start
+    await flush();
+    expect(status()).toBe('locked');
+    expect(purge).toHaveBeenCalledTimes(2);
+    await flush();
+    expect(purge).toHaveBeenCalledTimes(2); // same status: no repeat
+  });
+
+  it('purges once at start and once when off is reached', async () => {
+    await mount();
+    await flush();
+    expect(status()).toBe('off');
+    expect(purgeDecryptedTempsNative).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not purge while unlocked', async () => {
+    const { nativeVault } = require('./vault-native');
+    await nativeVault.enable('123456');
+    await mount();
+    await flush();
+    const purge = purgeDecryptedTempsNative as jest.Mock;
+    purge.mockClear();
+    await act(async () => {
+      await lockRef.unlockWithPin('123456');
+    });
+    expect(status()).toBe('unlocked');
+    expect(purge).not.toHaveBeenCalled();
   });
 });

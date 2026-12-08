@@ -158,4 +158,15 @@ describe('createNativePhotoFs', () => {
     expect([...mem.files.keys()]).toEqual(['cache/other.txt']);
     removeAllPhotoFolders(); // nothing left: no error
   });
+
+  it('removeAllPhotoFolders also removes the photo-view folder', () => {
+    createNativePhotoFs('acc').write('own', 'a', A);
+    mem.files.set('cache/photo-view/acc/own-a.jpg', A);
+    mem.files.set('cache/photo-view/other/own-b.jpg', A);
+    mem.dirs.add('cache/photo-view');
+    mem.dirs.add('cache/photo-view/acc');
+    mem.dirs.add('cache/photo-view/other');
+    removeAllPhotoFolders();
+    expect([...mem.files.keys()]).toEqual([]);
+  });
 });
