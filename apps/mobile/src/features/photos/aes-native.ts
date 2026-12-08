@@ -7,7 +7,9 @@ type Bytes = Parameters<ReturnType<typeof createCipheriv>['setAAD']>[0];
 
 // quick-crypto wants its own Buffer type; it reads the same bytes from any Uint8Array.
 const asBuffer = (b: Uint8Array) => b as unknown as Bytes;
-const toBytes = (b: ArrayLike<number>) => Uint8Array.from(b);
+// update/final/getAuthTag return `Buffer.from(<fresh native ArrayBuffer>)`: a Uint8Array view of its own,
+// unpooled buffer. A zero-copy view of it is enough, since every result is copied into `out` at once.
+const toBytes = (b: Uint8Array) => new Uint8Array(b.buffer, b.byteOffset, b.byteLength);
 
 /** AES-256-GCM in native code (OpenSSL). Same ciphertext || tag layout as `nobleAes`. */
 export const nativeAes: Aes = {

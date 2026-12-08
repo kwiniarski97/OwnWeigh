@@ -163,6 +163,25 @@ describe('photo migrator', () => {
     }
   });
 
+  it('a round trip that differs in one byte (same length) never replaces the plaintext', () => {
+    const { inner, views, originals } = setup();
+    const flipLast = {
+      seal: nobleAes.seal,
+      open: (...args: Parameters<typeof nobleAes.open>) => {
+        const out = nobleAes.open(...args);
+        out[out.length - 1] ^= 1;
+        return out;
+      },
+    };
+    const migrator = createPhotoMigrator({ inner, aes: flipLast, randomBytes: rnd, views });
+    expect(() => migrator.encryptAll(KEY)).toThrow('round-trip');
+    for (const folder of FOLDERS) {
+      for (const id of ['a', 'b']) {
+        expect(inner.files[folder].get(id)).toEqual(originals.get(`${folder}/${id}`));
+      }
+    }
+  });
+
   it('never writes through write, move or remove (only replace)', () => {
     const { inner, migrator } = setup();
     const used: string[] = [];

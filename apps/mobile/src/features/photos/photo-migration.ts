@@ -12,8 +12,11 @@ export type PhotoMigrator = {
 const FOLDERS: PhotoFolder[] = ['own', 'shared', 'staging'];
 const MAGIC_BYTES = 4;
 
+/** A plain indexed loop: photos are megabytes, and a callback per byte is slow on Hermes. */
 function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
-  return a.length === b.length && a.every((v, i) => v === b[i]);
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
 }
 
 /**
