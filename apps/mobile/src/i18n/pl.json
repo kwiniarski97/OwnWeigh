@@ -461,6 +461,7 @@
       "disable": "Wyłącz blokadę",
       "disableBody": "Wpisz PIN, aby wyłączyć blokadę.",
       "wrongPin": "Nieprawidłowy PIN",
+      "checkFailed": "Nie udało się sprawdzić PIN-u. Spróbuj ponownie.",
       "tryAgainIn": "Spróbuj ponownie za {{seconds}} s"
     }
   },
@@ -679,6 +680,7 @@
     "biometricPrompt": "Odblokuj OwnWeigh",
     "useBiometrics": "Użyj odcisku palca lub twarzy",
     "wrongPin": "Nieprawidłowy PIN",
+    "checkFailed": "Nie udało się sprawdzić PIN-u. Spróbuj ponownie.",
     "tryAgainIn": "Spróbuj ponownie za {{seconds}} s",
     "forgot": "Nie pamiętam PIN-u",
     "forgotTitle": "Zresetować blokadę?",

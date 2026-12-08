@@ -31,7 +31,11 @@ export type VaultDeps = {
 
 export type PinResult =
   | { ok: true; key: Uint8Array }
-  | { ok: false; reason: 'wrong_pin' | 'locked_out' | 'invalid_pin'; retryAfterMs: number };
+  | {
+      ok: false;
+      reason: 'wrong_pin' | 'locked_out' | 'invalid_pin' | 'error';
+      retryAfterMs: number;
+    };
 export type BioResult =
   { ok: true; key: Uint8Array } | { ok: false; reason: 'cancelled' | 'unavailable' };
 export type BioState = 'off' | 'on' | 'broken';
@@ -107,7 +111,13 @@ export function createVault(deps: VaultDeps): Vault {
     }
     if (wait > 0) return { ok: false, reason: 'locked_out', retryAfterMs: wait };
     const config = await readConfig();
-    const key = config ? await unwrapWithPin(config.pinWrap, pin, scrypt) : null;
+    let key: Uint8Array | null = null;
+    try {
+      key = config ? await unwrapWithPin(config.pinWrap, pin, scrypt) : null;
+    } catch {
+      // The key derivation itself failed (for example out of memory): not a wrong PIN, so it is not counted.
+      return { ok: false, reason: 'error', retryAfterMs: 0 };
+    }
     if (!key) {
       const next = recordFailure(attempts, now());
       await store.setItem(ATTEMPTS_KEY, JSON.stringify(next));

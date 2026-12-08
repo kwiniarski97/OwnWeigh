@@ -54,21 +54,33 @@ export async function wrapWithPin(
   return JSON.stringify({ v: 1, kdf, salt: toBase64(salt), blob: toBase64(blob) });
 }
 
+/** Null means the PIN is wrong or the wrap is unreadable. A failing `scrypt` rejects instead: that is not a wrong PIN. */
 export async function unwrapWithPin(
   wrapped: string,
   pin: string,
   scrypt: Scrypt = scryptDefault,
 ): Promise<Uint8Array | null> {
+  let blob: Uint8Array;
+  let salt: Uint8Array;
+  let params: KdfParams;
   try {
     const w = JSON.parse(wrapped);
     if (w?.v !== 1 || typeof w.salt !== 'string' || typeof w.blob !== 'string') return null;
     const { N, r, p } = w.kdf ?? {};
     if (![N, r, p].every((n) => Number.isInteger(n) && n > 0)) return null;
-    const blob = fromBase64(w.blob);
+    blob = fromBase64(w.blob);
     if (blob.length < NONCE_BYTES + TAG_BYTES) return null;
-    const key = await scrypt(pin, fromBase64(w.salt), { N, r, p });
+    salt = fromBase64(w.salt);
+    params = { N, r, p };
+  } catch {
+    return null;
+  }
+  const key = await scrypt(pin, salt, params);
+  try {
     return gcm(key, blob.subarray(0, NONCE_BYTES)).decrypt(blob.subarray(NONCE_BYTES));
   } catch {
     return null;
+  } finally {
+    key.fill(0);
   }
 }

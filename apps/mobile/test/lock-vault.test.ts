@@ -223,4 +223,23 @@ describe('vault', () => {
     await Promise.all(Array.from({ length: 5 }, () => vault.unlockWithPin('000000')));
     expect(await vault.unlockWithPin('123456')).toMatchObject({ ok: false, reason: 'locked_out' });
   });
+
+  it('a failing scrypt is an error, not a wrong PIN: it is never counted and never locks the user out', async () => {
+    const { store, bio, clock, make, vault } = setup();
+    await vault.enable('123456');
+    const failing = createVault({
+      store,
+      bio: bio.store,
+      randomBytes: (n) => new Uint8Array(n),
+      now: () => clock.t,
+      kdf,
+      scrypt: async () => {
+        throw new Error('out of memory');
+      },
+    });
+    for (let i = 0; i < 8; i++) {
+      expect(await failing.unlockWithPin('123456')).toMatchObject({ ok: false, reason: 'error' });
+    }
+    expect(await make().unlockWithPin('123456')).toMatchObject({ ok: true });
+  });
 });

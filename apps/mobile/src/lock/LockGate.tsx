@@ -70,7 +70,13 @@ export function LockGate() {
       return;
     }
     if (r.retryAfterMs > 0) setUntil(Date.now() + r.retryAfterMs);
-    setError(r.reason === 'wrong_pin' ? t('lock.wrongPin') : null);
+    setError(
+      r.reason === 'wrong_pin'
+        ? t('lock.wrongPin')
+        : r.reason === 'error'
+          ? t('lock.checkFailed')
+          : null,
+    );
   }
 
   async function confirmForgot() {
