@@ -27,9 +27,15 @@ function setup() {
     };
   };
   const send = (s: 'active' | 'background') => listener?.(s);
-  const make = () => createLockController({ vault, appState, now: () => clock.t });
+  const purges = { n: 0, fail: false };
+  const purgeTemps = () => {
+    purges.n++;
+    if (purges.fail) throw new Error('purge failed');
+  };
+  const make = () => createLockController({ vault, appState, now: () => clock.t, purgeTemps });
   return {
     vault,
+    purges,
     bioSaved,
     clock,
     send,
@@ -249,6 +255,180 @@ describe('lock controller', () => {
     await r.controller.setAutoLockMs(0);
     await r.controller.reset();
     expect(r.controller.getState().autoLockMs).toBe(30_000);
+  });
+
+  describe('decrypted temp purge (in the controller, synchronous)', () => {
+    it('lockNow purges at once and bumps the views epoch', async () => {
+      const t = await unlocked();
+      const epoch = t.controller.getState().viewsEpoch;
+      t.purges.n = 0;
+      t.controller.lockNow();
+      expect(t.purges.n).toBe(1);
+      expect(t.controller.getState().viewsEpoch).toBe(epoch + 1);
+    });
+
+    it('immediate: the background event itself purges', async () => {
+      const t = await unlocked();
+      await t.controller.setAutoLockMs(0);
+      t.purges.n = 0;
+      t.send('background');
+      expect(t.purges.n).toBeGreaterThanOrEqual(1);
+      expect(t.controller.getState().status).toBe('locked');
+    });
+
+    it('a throwing purge is swallowed: the lock still locks and drops the key', async () => {
+      const t = await unlocked();
+      t.purges.fail = true;
+      expect(() => t.controller.lockNow()).not.toThrow();
+      expect(t.controller.getState().status).toBe('locked');
+      expect(t.controller.getDataKey()).toBeNull();
+    });
+
+    it('disable and reset purge (the lock is off)', async () => {
+      const t = await unlocked();
+      t.purges.n = 0;
+      expect((await t.controller.disable('123456')).ok).toBe(true);
+      expect(t.purges.n).toBe(1);
+      const r = await unlocked();
+      r.purges.n = 0;
+      await r.controller.reset();
+      expect(r.purges.n).toBe(1);
+    });
+  });
+
+  describe('background purge and views epoch', () => {
+    it('with a delay, going to the background purges at once but stays unlocked', async () => {
+      const t = await unlocked();
+      t.purges.n = 0;
+      t.send('background');
+      expect(t.purges.n).toBe(1);
+      expect(t.controller.getState().status).toBe('unlocked');
+    });
+
+    it('the epoch is bumped on return, not while away (a re-resolve in the background would rebuild views)', async () => {
+      const t = await unlocked();
+      const epoch = t.controller.getState().viewsEpoch;
+      t.send('background');
+      expect(t.controller.getState().viewsEpoch).toBe(epoch);
+      t.clock.t += 5_000;
+      t.send('active');
+      expect(t.controller.getState().status).toBe('unlocked');
+      expect(t.controller.getState().viewsEpoch).toBe(epoch + 1);
+    });
+
+    it('a return after the delay locks (and purges again)', async () => {
+      const t = await unlocked();
+      t.send('background');
+      t.purges.n = 0;
+      t.clock.t += 31_000;
+      t.send('active');
+      expect(t.controller.getState().status).toBe('locked');
+      expect(t.purges.n).toBe(1);
+    });
+
+    it('no purge on background while the lock is off', async () => {
+      const t = setup();
+      await t.controller.init();
+      t.purges.n = 0;
+      t.send('background');
+      expect(t.purges.n).toBe(0);
+    });
+  });
+
+  describe('holds (camera, gallery, share sheet)', () => {
+    function deferred<T>() {
+      let resolve!: (v: T) => void;
+      let reject!: (e: unknown) => void;
+      const promise = new Promise<T>((res, rej) => {
+        resolve = res;
+        reject = rej;
+      });
+      return { promise, resolve, reject };
+    }
+
+    it('immediate: a background during a hold neither locks nor purges', async () => {
+      const t = await unlocked();
+      await t.controller.setAutoLockMs(0);
+      const d = deferred<string>();
+      const held = t.controller.holdWhile(d.promise);
+      t.purges.n = 0;
+      t.send('background');
+      expect(t.controller.getState().status).toBe('unlocked');
+      expect(t.purges.n).toBe(0);
+      t.send('active');
+      d.resolve('shot');
+      expect(await held).toBe('shot');
+      expect(t.controller.getState().status).toBe('unlocked');
+      expect(t.purges.n).toBe(0);
+    });
+
+    it('immediate: a hold that ends while still in the background locks and purges then', async () => {
+      const t = await unlocked();
+      await t.controller.setAutoLockMs(0);
+      const d = deferred<void>();
+      const held = t.controller.holdWhile(d.promise);
+      t.send('background');
+      t.purges.n = 0;
+      d.resolve();
+      await held;
+      expect(t.controller.getState().status).toBe('locked');
+      expect(t.purges.n).toBeGreaterThanOrEqual(1);
+    });
+
+    it('with a delay, a hold that ends in the background starts the delay at that moment', async () => {
+      const t = await unlocked();
+      const d = deferred<void>();
+      const held = t.controller.holdWhile(d.promise);
+      t.send('background');
+      t.clock.t += 600_000; // a long camera session does not count
+      t.purges.n = 0;
+      d.resolve();
+      await held;
+      expect(t.controller.getState().status).toBe('unlocked');
+      expect(t.purges.n).toBe(1);
+      t.clock.t += 29_000;
+      t.send('active');
+      expect(t.controller.getState().status).toBe('unlocked');
+      t.send('background');
+      t.clock.t += 31_000;
+      t.send('active');
+      expect(t.controller.getState().status).toBe('locked');
+    });
+
+    it('overlapping holds: only the end of the last one evaluates the lock', async () => {
+      const t = await unlocked();
+      await t.controller.setAutoLockMs(0);
+      const a = deferred<void>();
+      const b = deferred<void>();
+      const heldA = t.controller.holdWhile(a.promise);
+      const heldB = t.controller.holdWhile(b.promise);
+      t.send('background');
+      a.resolve();
+      await heldA;
+      expect(t.controller.getState().status).toBe('unlocked');
+      b.resolve();
+      await heldB;
+      expect(t.controller.getState().status).toBe('locked');
+    });
+
+    it('a rejected hold passes the error through and still ends the hold', async () => {
+      const t = await unlocked();
+      await t.controller.setAutoLockMs(0);
+      const d = deferred<void>();
+      const held = t.controller.holdWhile(d.promise);
+      t.send('background');
+      d.reject(new Error('cancelled'));
+      await expect(held).rejects.toThrow('cancelled');
+      expect(t.controller.getState().status).toBe('locked');
+    });
+
+    it('after a hold, a plain background locks again as usual', async () => {
+      const t = await unlocked();
+      await t.controller.setAutoLockMs(0);
+      await t.controller.holdWhile(Promise.resolve());
+      t.send('background');
+      expect(t.controller.getState().status).toBe('locked');
+    });
   });
 
   describe('photo key mode and migrations', () => {

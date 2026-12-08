@@ -7,14 +7,21 @@ import { createEncryptedPhotoFs } from './encrypted-photo-fs';
 import { nobleAes } from './photo-cipher';
 import { PhotoPicker, type PickerPhoto } from './PhotoPicker';
 
-const mockLock = { status: 'unlocked' as LockStatus, listeners: new Set<() => void>() };
+const mockLock = {
+  status: 'unlocked' as LockStatus,
+  viewsEpoch: 0,
+  listeners: new Set<() => void>(),
+};
 jest.mock('../../lock/LockProvider', () => {
   const subscribe = (l: () => void) => {
     mockLock.listeners.add(l);
     return () => mockLock.listeners.delete(l);
   };
   return {
-    useLock: () => ({ status: mockUseSyncExternalStore(subscribe, () => mockLock.status) }),
+    useLock: () => ({
+      status: mockUseSyncExternalStore(subscribe, () => mockLock.status),
+      viewsEpoch: mockUseSyncExternalStore(subscribe, () => mockLock.viewsEpoch),
+    }),
   };
 });
 jest.mock('./blur-setting', () => ({ useBlurSetting: () => [false, jest.fn()] }));
@@ -57,7 +64,14 @@ function makeLockedFs() {
       for (const l of [...mockLock.listeners]) l();
     });
   };
-  return { fs, setLock };
+  const purgeViews = () => {
+    views.clear();
+    mockLock.viewsEpoch++;
+    act(() => {
+      for (const l of [...mockLock.listeners]) l();
+    });
+  };
+  return { fs, setLock, purgeViews };
 }
 
 let root: Root;
@@ -66,6 +80,27 @@ afterEach(() => {
 });
 
 describe('PhotoPicker', () => {
+  it('staged thumbnails re-resolve their uri after a views purge while unlocked', () => {
+    mockLock.status = 'unlocked';
+    const { fs, purgeViews } = makeLockedFs();
+    fs.write('staging', ID, JPEG);
+    const value: PickerPhoto[] = [{ id: ID, pose: null, width: 100, height: 100 }];
+    root = createRoot();
+    act(() =>
+      root.render(
+        <PaperProvider>
+          <PhotoPicker fs={fs} value={value} onChange={() => undefined} />
+        </PaperProvider>,
+      ),
+    );
+    const source = (): unknown =>
+      root.container.queryAll((n) => n.props.testID === `photo-picked-${ID}-image`)[0]?.props
+        .source;
+    expect(source()).toEqual({ uri: expect.stringMatching(/#0$/) as unknown });
+    purgeViews();
+    expect(source()).toEqual({ uri: expect.stringMatching(/#1$/) as unknown });
+  });
+
   it('staged thumbnails re-resolve their uri after unlock', () => {
     mockLock.status = 'unlocked';
     const { fs, setLock } = makeLockedFs();

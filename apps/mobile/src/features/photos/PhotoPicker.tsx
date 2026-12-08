@@ -157,20 +157,22 @@ export function PhotoPicker({
 
 /**
  * A capture's thumbnail from its staging file; follows the blur setting like every other photo. The uri
- * is resolved again on every lock status change: locking deletes the decrypted view file of a sealed
- * capture, and while locked it cannot be shown at all.
+ * is resolved again on every lock status change and views epoch: locking (and going to the background)
+ * deletes the decrypted view file of a sealed capture, and while locked it cannot be shown at all.
  */
 function StagedThumb({ photo, fs }: { photo: PickerPhoto; fs: PhotoFs }) {
   const { t } = useTranslation();
-  const lock = useLock().status;
+  const { status: lock, viewsEpoch } = useLock();
   const file = useMemo((): PhotoFileStatus => {
-    void lock; // a dependency only: the same fs call gives a new answer after a lock change
+    // dependencies only: the same fs call gives a new answer after a lock change or a purge
+    void lock;
+    void viewsEpoch;
     try {
       return { state: 'ready', uri: fs.uri('staging', photo.id) };
     } catch {
       return { state: 'unavailable' };
     }
-  }, [fs, photo.id, lock]);
+  }, [fs, photo.id, lock, viewsEpoch]);
   const [blur] = useBlurSetting();
   const [revealed, setRevealed] = useState(false);
   const blurred = blur && !revealed;

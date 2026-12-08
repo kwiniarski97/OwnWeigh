@@ -81,7 +81,7 @@ describe('LockProvider', () => {
     expect(setSecureWindow).toHaveBeenLastCalledWith(false);
   });
 
-  it('purges decrypted temps when the status becomes locked, when it becomes off, and once at start', async () => {
+  it('purges once at start, before init, and not again on the status change init makes', async () => {
     const purge = purgeDecryptedTempsNative as jest.Mock;
     const { nativeVault } = jest.requireMock<typeof import('./vault-native')>('./vault-native');
     await nativeVault.enable('123456');
@@ -89,16 +89,45 @@ describe('LockProvider', () => {
     expect(purge).toHaveBeenCalledTimes(1); // at start
     await flush();
     expect(status()).toBe('locked');
-    expect(purge).toHaveBeenCalledTimes(2);
-    await flush();
-    expect(purge).toHaveBeenCalledTimes(2); // same status: no repeat
+    expect(purge).toHaveBeenCalledTimes(1);
   });
 
-  it('purges once at start and once when off is reached', async () => {
+  it('lockNow purges synchronously, in the controller', async () => {
+    const { nativeVault } = jest.requireMock<typeof import('./vault-native')>('./vault-native');
+    await nativeVault.enable('123456');
     mount();
     await flush();
-    expect(status()).toBe('off');
-    expect(purgeDecryptedTempsNative).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      await lockRef.unlockWithPin('123456');
+    });
+    const purge = purgeDecryptedTempsNative as jest.Mock;
+    purge.mockClear();
+    let during = -1;
+    act(() => {
+      lockRef.lockNow();
+      during = purge.mock.calls.length; // before any effect could run
+    });
+    expect(during).toBe(1);
+    expect(status()).toBe('locked');
+  });
+
+  it('a throwing purge does not break the lock', async () => {
+    const purge = purgeDecryptedTempsNative as jest.Mock;
+    const { nativeVault } = jest.requireMock<typeof import('./vault-native')>('./vault-native');
+    await nativeVault.enable('123456');
+    mount();
+    await flush();
+    await act(async () => {
+      await lockRef.unlockWithPin('123456');
+    });
+    purge.mockImplementation(() => {
+      throw new Error('disk');
+    });
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    act(() => lockRef.lockNow());
+    expect(status()).toBe('locked');
+    warn.mockRestore();
+    purge.mockReset();
   });
 
   it('does not purge while unlocked', async () => {

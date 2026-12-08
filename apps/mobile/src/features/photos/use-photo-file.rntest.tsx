@@ -17,14 +17,17 @@ const mockListeners = new Set<() => void>();
 const mockDownload = jest.fn<Promise<Uint8Array | null>, [string]>();
 const mockSession: { current: Record<string, unknown> } = { current: {} };
 jest.mock('../../auth/session', () => ({ useSession: () => mockSession.current }));
-const mockLock = { status: 'off' as LockStatus, listeners: new Set<() => void>() };
+const mockLock = { status: 'off' as LockStatus, viewsEpoch: 0, listeners: new Set<() => void>() };
 jest.mock('../../lock/LockProvider', () => {
   const subscribe = (l: () => void) => {
     mockLock.listeners.add(l);
     return () => mockLock.listeners.delete(l);
   };
   return {
-    useLock: () => ({ status: mockUseSyncExternalStore(subscribe, () => mockLock.status) }),
+    useLock: () => ({
+      status: mockUseSyncExternalStore(subscribe, () => mockLock.status),
+      viewsEpoch: mockUseSyncExternalStore(subscribe, () => mockLock.viewsEpoch),
+    }),
   };
 });
 
@@ -61,7 +64,15 @@ function makeLockedFs() {
       for (const l of [...mockLock.listeners]) l();
     });
   };
-  return { fs, setLock };
+  /** A purge while unlocked (the app went to the background), published on return as a new epoch. */
+  const purgeViews = () => {
+    views.clear();
+    mockLock.viewsEpoch++;
+    act(() => {
+      for (const l of [...mockLock.listeners]) l();
+    });
+  };
+  return { fs, setLock, purgeViews };
 }
 
 function UriProbe({ photo }: { photo: PhotoRef }) {
@@ -136,7 +147,7 @@ describe('usePhotoFile', () => {
       { ownerId: mockMe, takenAt: 1000, pose: null, sessionId: null, width: 100, height: 100 },
       10,
     );
-    const { fs, setLock } = makeLockedFs();
+    const { fs, setLock, purgeViews } = makeLockedFs();
     fs.write('own', rec.id, JPEG);
     mockSession.current = {
       db,
@@ -151,8 +162,19 @@ describe('usePhotoFile', () => {
     );
     const status = (): unknown =>
       root.container.queryAll((n) => n.props.testID === 'status')[0]?.props.children;
-    return { root, status, setLock };
+    return { root, status, setLock, purgeViews };
   }
+
+  it('a views purge while unlocked (new views epoch) re-resolves to a fresh uri', async () => {
+    const { root, status, purgeViews } = renderOwnSealed();
+    await flush();
+    expect(status()).toMatch(/^ready .*#0$/);
+    purgeViews();
+    expect(status()).not.toMatch(/#0$/); // never the deleted file
+    await flush();
+    expect(status()).toMatch(/^ready .*#1$/);
+    act(() => root.unmount());
+  });
 
   it('after lock and unlock the hook returns a fresh uri', async () => {
     const { root, status, setLock } = renderOwnSealed();

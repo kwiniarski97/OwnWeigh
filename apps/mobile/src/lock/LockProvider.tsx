@@ -11,7 +11,7 @@ export type LockApi = LockState &
 
 const LockContext = createContext<LockController | null>(null);
 
-/** A failing purge must not break the lock; the next lock or start retries. */
+/** A failing purge must not break the start; the next lock or background retries. */
 function safePurge(): void {
   try {
     purgeDecryptedTempsNative();
@@ -26,6 +26,8 @@ export function LockProvider({ children }: { children: ReactNode }) {
     vault: nativeVault,
     appState: subscribeAppStateChange,
     now: Date.now,
+    // Runs synchronously inside lockNow and the background handler, so a fast freeze cannot skip it.
+    purgeTemps: purgeDecryptedTempsNative,
   });
   const controller = ref.current;
   const status = useSyncExternalStore(controller.subscribe, () => controller.getState().status);
@@ -39,7 +41,6 @@ export function LockProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (status === 'loading') return;
     setSecureWindow(status !== 'off');
-    if (status !== 'unlocked') safePurge();
   }, [status]);
 
   return <LockContext.Provider value={controller}>{children}</LockContext.Provider>;

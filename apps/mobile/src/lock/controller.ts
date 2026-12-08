@@ -9,6 +9,11 @@ export type LockState = {
   bio: BioState;
   bioAvailable: boolean;
   autoLockMs: number;
+  /**
+   * Bumped after every purge of the decrypted temp files. A displayed view file may be gone then, so
+   * whatever shows one resolves its uri again when this changes.
+   */
+  viewsEpoch: number;
 };
 export type AppStateSource = (onChange: (s: 'active' | 'background') => void) => () => void;
 
@@ -25,6 +30,12 @@ export type LockController = {
   setPhotoMigrator(m: PhotoMigrator | null): void;
   getPhotoMigrator(): PhotoMigrator | null;
   lockNow(): void;
+  /**
+   * Keeps an in-app external activity (camera, gallery picker, share sheet) from counting as leaving the
+   * app: while any hold is active, going to the background neither locks nor purges. When the last hold
+   * ends with the app still in the background, that moment counts as going to the background.
+   */
+  holdWhile<T>(this: void, p: Promise<T>): Promise<T>;
   unlockWithPin(pin: string): Promise<PinResult>;
   unlockWithBiometrics(): Promise<BioResult>;
   enable(pin: string): Promise<void>;
@@ -40,13 +51,16 @@ export function createLockController(deps: {
   vault: Vault;
   appState: AppStateSource;
   now: () => number;
+  /** Deletes every decrypted temp file (photo views, export files). Called synchronously. */
+  purgeTemps: () => void;
 }): LockController {
-  const { vault, appState, now } = deps;
+  const { vault, appState, now, purgeTemps } = deps;
   let state: LockState = {
     status: 'loading',
     bio: 'off',
     bioAvailable: false,
     autoLockMs: DEFAULT_AUTO_LOCK_MS,
+    viewsEpoch: 0,
   };
   let key: Uint8Array | null = null;
   let backgroundedAt: number | null = null;
@@ -61,6 +75,10 @@ export function createLockController(deps: {
   // whatever fails in between: a photo written then must be plaintext, or it could be sealed with a key
   // whose wrap is about to be (or already was) deleted.
   let photosDecrypted = false;
+  // In-app external activities in flight (see holdWhile).
+  let holds = 0;
+  // A background purge happened while unlocked: views are re-resolved on return, not while away.
+  let purgedWhileAway = false;
 
   function set(patch: Partial<LockState>) {
     state = { ...state, ...patch };
@@ -81,23 +99,68 @@ export function createLockController(deps: {
     return { bio, bioAvailable, autoLockMs };
   }
 
+  /** A failing purge must not break the lock; the next lock, background or start retries. */
+  function purge() {
+    try {
+      purgeTemps();
+    } catch (e) {
+      if (typeof __DEV__ !== 'undefined' && __DEV__) console.warn('decrypted temp purge failed', e);
+    }
+  }
+
+  /** Purges, then publishes `patch` with a new views epoch. */
+  function purgeAndSet(patch: Partial<LockState>) {
+    purge();
+    purgedWhileAway = false;
+    set({ ...patch, viewsEpoch: state.viewsEpoch + 1 });
+  }
+
   function lockNow() {
     dropKey();
     if (!switching) photosDecrypted = false; // a disable in flight keeps it until it ends
-    if (state.status === 'unlocked') set({ status: 'locked' });
+    purgeAndSet(state.status === 'unlocked' ? { status: 'locked' } : {});
+  }
+
+  /** The app left the foreground (or the last hold ended while it was away) while unlocked. */
+  function wentToBackground() {
+    backgroundedAt = now();
+    if (locksOnBackground(state.autoLockMs)) {
+      lockNow();
+      return;
+    }
+    // The delay is checked only on return; the decrypted files must not wait for it. The epoch is bumped
+    // on return: a re-resolve now would write the view files again.
+    purge();
+    purgedWhileAway = true;
   }
 
   function onAppState(s: 'active' | 'background') {
     appActive = s === 'active';
     if (state.status !== 'unlocked') return;
     if (s === 'background') {
-      backgroundedAt = now();
-      if (locksOnBackground(state.autoLockMs)) lockNow();
-    } else if (backgroundedAt !== null) {
+      if (holds === 0) wentToBackground();
+      return;
+    }
+    if (backgroundedAt !== null) {
       const at = backgroundedAt;
       backgroundedAt = null;
-      if (shouldLockOnReturn(at, now(), state.autoLockMs)) lockNow();
+      if (shouldLockOnReturn(at, now(), state.autoLockMs)) {
+        lockNow();
+        return;
+      }
     }
+    if (purgedWhileAway) {
+      purgedWhileAway = false;
+      set({ viewsEpoch: state.viewsEpoch + 1 });
+    }
+  }
+
+  function holdWhile<T>(p: Promise<T>): Promise<T> {
+    holds++;
+    return p.finally(() => {
+      holds--;
+      if (holds === 0 && !appActive && state.status === 'unlocked') wentToBackground();
+    });
   }
 
   function photoMode(): PhotoKeyMode {
@@ -188,6 +251,7 @@ export function createLockController(deps: {
     },
     getPhotoMigrator: () => migrator,
     lockNow,
+    holdWhile,
 
     async unlockWithPin(pin) {
       const r = await vault.unlockWithPin(pin);
@@ -284,7 +348,7 @@ export function createLockController(deps: {
         dropKey();
         r.key.fill(0);
         // The config holding the auto-lock choice is gone; a stale "immediately" must not refuse the next enable.
-        set({ status: 'off', bio: 'off', autoLockMs: DEFAULT_AUTO_LOCK_MS });
+        purgeAndSet({ status: 'off', bio: 'off', autoLockMs: DEFAULT_AUTO_LOCK_MS });
         photosDecrypted = false;
         return r;
       } finally {
@@ -318,7 +382,7 @@ export function createLockController(deps: {
     async reset() {
       await vault.reset();
       dropKey();
-      set({ status: 'off', bio: 'off', autoLockMs: DEFAULT_AUTO_LOCK_MS });
+      purgeAndSet({ status: 'off', bio: 'off', autoLockMs: DEFAULT_AUTO_LOCK_MS });
     },
   };
 }
