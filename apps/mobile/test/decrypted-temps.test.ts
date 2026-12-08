@@ -2,6 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { purgeDecryptedTemps } from '../src/lock/decrypted-temps';
 import { EXPORT_PREFIX } from '../src/privacy/purge';
 
+// the native wiring is not under test here; keep react-native out of the node run
+vi.mock('expo-file-system', () => ({ Directory: class {}, File: class {}, Paths: {} }));
+
 const file = (name: string) => ({ name, delete: vi.fn() });
 
 describe('purgeDecryptedTemps', () => {
