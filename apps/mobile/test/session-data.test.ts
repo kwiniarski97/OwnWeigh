@@ -38,9 +38,11 @@ function setup(status: LockState['status'], settled = true) {
   let n = 0;
   const l = fakeLock(status);
   const changes: (DataPart | null)[] = [];
+  const opened: (Uint8Array | null)[] = [];
   const link = linkAccountData<DataPart & { id: number }>({
     lock: l.lock,
     open: (k) => {
+      opened.push(k ? k.slice() : null);
       const id = ++n;
       log.push(`open${id}:${k ? 'key' : 'plain'}`);
       let started = false;
@@ -64,7 +66,7 @@ function setup(status: LockState['status'], settled = true) {
     onChange: (d) => void changes.push(d),
     checksSettled: settled,
   });
-  return { ...l, log, link, changes, parts };
+  return { ...l, log, link, changes, parts, opened };
 }
 
 describe('account data link', () => {
@@ -136,6 +138,19 @@ describe('account data link', () => {
     expect(t.link.current()).toBeNull();
     await t.s.migrator?.unseal(KEY);
     expect(t.log.at(-1)).toBe('unsealAll');
+  });
+
+  it('the key a queued open gets survives the lock wiping its own key', async () => {
+    const t = setup('locked');
+    const keys: string[] = [];
+    t.s.status = 'unlocked';
+    const mode = t.lock.dbMode();
+    t.lock.dbMode = () => mode;
+    for (const l of [...t.listeners]) l();
+    if (mode.kind === 'key') mode.key.fill(0);
+    await flush();
+    keys.push(...t.opened.map((k) => (k ? Buffer.from(k).toString('hex') : 'null')));
+    expect(keys).toEqual([Buffer.from(new Uint8Array(32).fill(9)).toString('hex')]);
   });
 
   it('ready resolves with the data once it is open, and null while locked', async () => {

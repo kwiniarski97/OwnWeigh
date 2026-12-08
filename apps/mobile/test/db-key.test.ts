@@ -20,6 +20,10 @@ describe('db key', () => {
     expect(hex(k)).not.toBe(hex(other));
   });
 
+  it('an all-zero data key (a wiped key) throws', () => {
+    expect(() => deriveDbKey(new Uint8Array(32))).toThrow();
+  });
+
   it('a 16-byte data key throws', () => {
     expect(() => deriveDbKey(new Uint8Array(16))).toThrow();
   });

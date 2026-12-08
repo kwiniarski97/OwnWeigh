@@ -319,7 +319,8 @@ export function createLockController(deps: {
         // Refused (the app went to the background under "immediately"): the wrap exists, so the lock is on.
         if (!key) set({ status: 'locked' });
         const m = migrator;
-        const sealWith = key;
+        // A copy: a lock landing during the awaits below wipes the controller's key.
+        const sealWith = key ? key.slice() : null;
         try {
           if (!m)
             await vault.setMigration(null); // no account active: no photo files to seal
@@ -337,6 +338,8 @@ export function createLockController(deps: {
           if (sealWith) await dbMigrator?.seal(sealWith);
         } catch {
           // retried at the next keyed open
+        } finally {
+          sealWith?.fill(0);
         }
       } finally {
         endSwitch();

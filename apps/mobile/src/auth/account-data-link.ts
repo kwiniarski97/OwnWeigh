@@ -68,8 +68,14 @@ export function linkAccountData<D extends DataPart>(deps: {
   };
   lock.setDbMigrator(migrator);
 
-  const reconcile = (): Promise<void> =>
-    lock.getState().status === 'loading' ? Promise.resolve() : holder.reconcile(lock.dbMode());
+  const reconcile = (): Promise<void> => {
+    if (lock.getState().status === 'loading') return Promise.resolve();
+    const mode = lock.dbMode();
+    if (mode.kind !== 'key') return holder.reconcile(mode);
+    // A copy: the job may run after a lock has wiped the controller's key.
+    const key = mode.key.slice();
+    return holder.reconcile({ kind: 'key', key }).finally(() => key.fill(0));
+  };
   let unsubscribe: (() => void) | null = lock.subscribe(() => void reconcile());
   void reconcile();
 

@@ -949,6 +949,24 @@ describe('lock controller', () => {
         expect(db.keys[0]).toEqual(t.controller.getDataKey());
       });
 
+      it('a lock landing during enable after the photos does not wipe the key the db seal gets', async () => {
+        const t = setup();
+        await t.controller.init();
+        const m = fakeMigrator(t);
+        const db = fakeDb(t, m);
+        let seen: Uint8Array | null = null;
+        const mark = t.vault.markPhotosSealed;
+        t.vault.markPhotosSealed = async () => {
+          seen = t.controller.getDataKey()?.slice() ?? null;
+          t.controller.lockNow();
+          await mark();
+        };
+        await t.controller.enable('123456');
+        expect(seen).not.toBeNull();
+        expect(db.keys[0]).toEqual(seen);
+        expect(db.keys[0].some((b) => b !== 0)).toBe(true);
+      });
+
       it('enable with a throwing db seal still enables', async () => {
         const t = setup();
         await t.controller.init();
