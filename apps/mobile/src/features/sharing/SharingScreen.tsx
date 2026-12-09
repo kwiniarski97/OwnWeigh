@@ -114,31 +114,38 @@ export function SharingScreen() {
           (outgoing ?? []).map((s, i) => (
             <View key={s.id}>
               {i > 0 ? <Divider /> : null}
-              <List.Item
-                style={{ paddingLeft: SCREEN_INSET }}
-                contentStyle={{ paddingLeft: 0 }}
-                title={s.recipientDisplayName}
-                description={catLine(s.categories)}
-                descriptionNumberOfLines={3}
-                right={() => (
-                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                    <Button compact disabled={offline} onPress={() => setEditing(s)}>
-                      {t('sharing.edit')}
-                    </Button>
-                    <Button
-                      compact
-                      disabled={offline}
-                      textColor={theme.colors.error}
-                      onPress={() => {
-                        setRevokeError(null);
-                        setRevoking(s);
-                      }}
-                    >
-                      {t('sharing.revoke')}
-                    </Button>
-                  </View>
-                )}
-              />
+              {/* Name and categories take the full width; the actions sit on their own line below,
+                  since two Polish button labels beside them left the text a narrow column. */}
+              <View style={{ paddingHorizontal: SCREEN_INSET, paddingTop: 12, paddingBottom: 4 }}>
+                <Text variant="bodyLarge">{s.recipientDisplayName}</Text>
+                <Text variant="bodyMedium" style={muted}>
+                  {catLine(s.categories)}
+                </Text>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    flexWrap: 'wrap',
+                    justifyContent: 'flex-end',
+                    marginTop: 4,
+                    marginRight: -8,
+                  }}
+                >
+                  <Button compact disabled={offline} onPress={() => setEditing(s)}>
+                    {t('sharing.edit')}
+                  </Button>
+                  <Button
+                    compact
+                    disabled={offline}
+                    textColor={theme.colors.error}
+                    onPress={() => {
+                      setRevokeError(null);
+                      setRevoking(s);
+                    }}
+                  >
+                    {t('sharing.revoke')}
+                  </Button>
+                </View>
+              </View>
             </View>
           ))
         )}
