@@ -23,9 +23,11 @@ SNAP_USER=alice
 SNAP_PASSWORD=dev-password
 
 SNAP_PASSES="font-1.0 font-1.3 anim"
-# testIDs of parts that never stop moving; their bounds are masked out of the comparison
-# (see diff/masks.ts).
-SNAP_LIVE_IDS="cookie-badge wavy-progress"
+# testIDs of parts that never stop moving or that change by themselves (the sync chip ages and
+# turns red on a sync error; the dev owner-id rows on Serwer i konto change with every fresh
+# stack); their bounds are masked out of the comparison (see diff/masks.ts). +below masks down
+# to the bottom of the screen: the owner id wraps or not, which moves the lines under it.
+SNAP_LIVE_IDS="cookie-badge wavy-progress dev-owner-counts+below sync-status"
 SNAP_ANIM_FLOWS="today log"
 
 SNAP_APP_ID=pl.ownweigh.app.dev

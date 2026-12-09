@@ -101,7 +101,7 @@ export function AccountScreen() {
           {t('you.account.delete')}
         </Button>
         {devCounts ? (
-          <View style={{ gap: 2 }}>
+          <View testID="dev-owner-counts" style={{ gap: 2 }}>
             <Text variant="labelLarge">{t('you.account.devCounts')}</Text>
             {devCounts.map((r) => (
               <Text key={r.ownerId} variant="bodySmall">

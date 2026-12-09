@@ -1,0 +1,13 @@
+# Opens one screen from the Ty list (env LINK), captures it as SHOT, and goes back.
+appId: pl.ownweigh.app.dev
+---
+- scrollUntilVisible:
+    element: ${LINK}
+    direction: DOWN
+- tapOn: ${LINK}
+- runFlow: _settle.yaml
+- takeScreenshot: ${SHOT}
+- back
+- extendedWaitUntil:
+    visible: 'Profil i cel'
+    timeout: 10000

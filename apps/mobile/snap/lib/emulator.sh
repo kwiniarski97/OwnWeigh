@@ -100,6 +100,25 @@ emulator_set_clock() {
   sadb shell am broadcast -a android.intent.action.TIME_SET >/dev/null 2>&1 || true
 }
 
+# emulator_hold_clock_start / _stop: the clock keeps running after emulator_set_clock, so a flow
+# longer than a minute would show 10:01 wherever a screen prints "now" (a log sheet's time field).
+# While a flow runs, the clock is put back to SNAP_NOW_ISO every 15 s. Timers and animations
+# use the monotonic clock, so moving the wall clock back does not disturb them.
+SNAP_CLOCK_HOLDER=
+emulator_hold_clock_start() {
+  emulator_set_clock
+  (while sleep 15; do
+    sadb shell date -u "$(date -u -d "$SNAP_NOW_ISO" +%m%d%H%M%Y.%S)" >/dev/null 2>&1
+  done) &
+  SNAP_CLOCK_HOLDER=$!
+}
+emulator_hold_clock_stop() {
+  [ -n "$SNAP_CLOCK_HOLDER" ] || return 0
+  kill "$SNAP_CLOCK_HOLDER" 2>/dev/null || true
+  wait "$SNAP_CLOCK_HOLDER" 2>/dev/null || true
+  SNAP_CLOCK_HOLDER=
+}
+
 # emulator_prepare <font_scale> <animations:on|off>
 emulator_prepare() {
   local scale="$1" anim="$2" animv=0

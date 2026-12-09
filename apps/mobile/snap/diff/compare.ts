@@ -33,12 +33,20 @@ export type RunManifest = {
   flows: string[];
   passes: string[];
   lookOnlyPasses: string[];
+  /** pass/flow pairs whose Maestro flow failed (their shots are missing or partial). */
+  failedFlows?: string[];
 };
 
 export type CompareOptions = { threshold?: number; maxRatio?: number };
 
 const DEFAULT_THRESHOLD = 0.1;
 const DEFAULT_MAX_RATIO = 0.0005;
+
+/**
+ * Shots named <flow>-<shot>-look are look-only in every pass: a flow takes them where it can't
+ * stop at the same place each run (a list scrolled part-way: a swipe lands a few pixels off).
+ */
+export const LOOK_ONLY_SUFFIX = '-look';
 
 /** Grey in the diff image: a moving part that isn't compared. */
 const MASK_GREY = 200;
@@ -97,7 +105,7 @@ export function compareRun(
   const results: ShotResult[] = [];
 
   for (const pass of manifest.passes) {
-    const lookOnly = manifest.lookOnlyPasses.includes(pass);
+    const passLookOnly = manifest.lookOnlyPasses.includes(pass);
     const current = new Set(shotNames(join(outRoot, pass)));
     const base = new Set(
       shotNames(join(baselineRoot, pass)).filter((n) => ownedByRun(n, manifest)),
@@ -105,6 +113,7 @@ export function compareRun(
     const names = [...new Set([...current, ...base])].sort();
 
     for (const name of names) {
+      const lookOnly = passLookOnly || name.endsWith(LOOK_ONLY_SUFFIX);
       const file = `${name}.png`;
       const basePath = join(baselineRoot, pass, file);
       const curPath = join(outRoot, pass, file);
@@ -134,7 +143,10 @@ export function compareRun(
         continue;
       }
       // Moving parts, as either run saw them, are not compared.
-      const masks = [...readMask(join(baselineRoot, pass), name), ...readMask(join(outRoot, pass), name)];
+      const masks = [
+        ...readMask(join(baselineRoot, pass), name),
+        ...readMask(join(outRoot, pass), name),
+      ];
       applyMasks(a, b, masks);
       const diff = new PNG({ width: a.width, height: a.height });
       const pixels = pixelmatch(a.data, b.data, diff.data, a.width, a.height, { threshold });
@@ -200,7 +212,8 @@ function card(r: ShotResult): string {
   const cols: string[] = [];
   if (r.status !== 'new') cols.push(figure('baseline', `baseline/${file}`));
   if (r.status !== 'missing') cols.push(figure('current', file));
-  if (r.status === 'changed') cols.push(figure('diff (grey: moving parts, not compared)', `diff/${file}`));
+  if (r.status === 'changed')
+    cols.push(figure('diff (grey: moving parts, not compared)', `diff/${file}`));
   return `<section><h3>${esc(line(r))}</h3><div class="row">${cols.join('')}</div></section>`;
 }
 
@@ -255,6 +268,14 @@ function syncMask(fromDir: string, toDir: string, name: string, changed: string[
  * changed or removed. Full mode removes baselines the run didn't produce; single mode removes only
  * those of the flows that ran.
  */
+/**
+ * Accepting a run with a failed flow would drop that flow's missing shots from the baselines,
+ * so an update is refused; returns the failed flows that block it.
+ */
+export function updateBlockedBy(manifest: RunManifest): string[] {
+  return manifest.failedFlows ?? [];
+}
+
 export function updateBaselines(
   baselineRoot: string,
   outRoot: string,

@@ -1,0 +1,17 @@
+# Opens one quick-log sheet from Today (env BUTTON), waits for text near its top (OPENED: a tall
+# sheet at font 1.3 pushes its lower fields off screen), captures it as SHOT, and closes it unsaved.
+appId: pl.ownweigh.app.dev
+---
+- extendedWaitUntil:
+    visible: 'Następny zastrzyk'
+    timeout: 10000
+# Below the shot card: "Waga" is also the weight card's label at the top.
+- tapOn:
+    text: ${BUTTON}
+    below: 'Następny zastrzyk'
+- extendedWaitUntil:
+    visible: ${OPENED}
+    timeout: 10000
+- runFlow: _settle.yaml
+- takeScreenshot: ${SHOT}
+- back

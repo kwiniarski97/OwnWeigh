@@ -1,0 +1,40 @@
+# Charts: each range of the weight chart, then each section further down.
+appId: pl.ownweigh.app.dev
+---
+- runFlow: _home.yaml
+- tapOn: 'Wykresy'
+- extendedWaitUntil:
+    visible: 'Wykres wagi: .*'
+    timeout: 10000
+- runFlow: _settle.yaml
+- takeScreenshot: charts-weight-default
+- tapOn: '1 mies.'
+- runFlow: _settle.yaml
+- takeScreenshot: charts-weight-1m
+- tapOn: '6 mies.'
+- runFlow: _settle.yaml
+- takeScreenshot: charts-weight-6m
+# Look-only: the selected last button sometimes still shows its press ripple, square past the
+# rounded corner, when the shot is taken. charts-weight-6m shows the same dose labels.
+- tapOn: 'Całość'
+- runFlow: _settle.yaml
+- takeScreenshot: charts-weight-all-look
+- tapOn: '3 mies.'
+# Part-way down, a swipe stops a few pixels off from run to run, so these shots are look-only
+# (-look). Only the top and the end of the screen are compared.
+- swipe: { start: '50%, 80%', end: '50%, 40%', duration: 3000 }
+- runFlow: _settle.yaml
+- takeScreenshot: charts-bmi-look
+# Measurements start on "Wszystkie"; one series, then back, since the choice may be remembered.
+- swipe: { start: '50%, 80%', end: '50%, 40%', duration: 3000 }
+- tapOn: 'Talia'
+- runFlow: _settle.yaml
+- takeScreenshot: charts-measurements-waist-look
+- tapOn: 'Wszystkie'
+# The end: fling down until the screen can't go further.
+- repeat:
+    times: 6
+    commands:
+      - scroll
+- runFlow: _settle.yaml
+- takeScreenshot: charts-end

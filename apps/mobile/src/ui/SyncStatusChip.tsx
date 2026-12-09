@@ -68,7 +68,7 @@ export function SyncStatusChip() {
   }
 
   return (
-    <View>
+    <View testID="sync-status">
       {onPress ? (
         <Chip icon={icon} onPress={onPress} disabled={busy} accessibilityLabel={label}>
           {label}

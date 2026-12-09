@@ -1,0 +1,13 @@
+# Security screen with the lock off. Never tap the switch: turning the lock on would set a PIN
+# and block screenshots. The lock screen itself is checked by hand.
+appId: pl.ownweigh.app.dev
+---
+- runFlow: _home.yaml
+- tapOn: 'Ty'
+- tapOn: 'Blokada aplikacji'
+- extendedWaitUntil:
+    visible: 'Włącz blokadę'
+    timeout: 10000
+- runFlow: _settle.yaml
+- takeScreenshot: security-main
+- back

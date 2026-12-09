@@ -6,6 +6,10 @@
  * appears, and Maestro saves the screen hierarchy of that failed optional wait as
  * screen-hierarchy/step-NNN-*.json, numbered just before the shot's own step. The mask for a shot
  * is the padded bounds of the live ids in that dump, written as out/<pass>/<shot>.mask.json.
+ *
+ * An id written as <id>+below masks from the top of that view to the bottom of the screen, full
+ * width: for a view whose content changes its height (a random id that wraps or not), so that
+ * everything under it moves.
  */
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -24,15 +28,20 @@ function parseBounds(bounds: string | undefined): Rect | undefined {
   return { x1: x1 - PAD, y1: y1 - PAD, x2: x2 + PAD, y2: y2 + PAD };
 }
 
+const BELOW = '+below';
+/** Past any screen edge; compare clamps a mask to the image. */
+const FAR = 100_000;
+
 /** The padded bounds of every node whose resource id (React Native testID) is in `ids`. */
 export function liveRegions(root: unknown, ids: string[]): Rect[] {
+  const plain = ids.filter((i) => !i.endsWith(BELOW));
+  const below = ids.filter((i) => i.endsWith(BELOW)).map((i) => i.slice(0, -BELOW.length));
   const found: Rect[] = [];
   const walk = (n: HierarchyNode) => {
     const id = n.attributes?.['resource-id'];
-    if (id && ids.includes(id)) {
-      const r = parseBounds(n.attributes?.bounds);
-      if (r) found.push(r);
-    }
+    const r = id ? parseBounds(n.attributes?.bounds) : undefined;
+    if (id && r && plain.includes(id)) found.push(r);
+    if (id && r && below.includes(id)) found.push({ x1: 0, y1: r.y1, x2: FAR, y2: FAR });
     for (const c of n.children ?? []) walk(c);
   };
   walk(root as HierarchyNode);
@@ -54,7 +63,10 @@ function flowDirs(dir: string): string[] {
 
 type Command = {
   command?: { takeScreenshotCommand?: { path?: string } };
-  metadata?: { sequenceNumber?: number };
+  metadata?: {
+    sequenceNumber?: number;
+    evaluatedCommand?: { takeScreenshotCommand?: { path?: string } };
+  };
 };
 
 /**
@@ -73,7 +85,10 @@ export function writeShotMasks(maestroDir: string, outPassDir: string, ids: stri
       : [];
     let previous = -1;
     for (const c of commands) {
-      const shot = c.command?.takeScreenshotCommand?.path;
+      // The evaluated path: a subflow's takeScreenshot: ${SHOT} is "${SHOT}" in command.
+      const shot =
+        c.metadata?.evaluatedCommand?.takeScreenshotCommand?.path ??
+        c.command?.takeScreenshotCommand?.path;
       const seq = c.metadata?.sequenceNumber;
       if (!shot || seq === undefined) continue;
       const own = dumps

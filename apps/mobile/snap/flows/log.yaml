@@ -1,0 +1,19 @@
+# Log sheets: each is opened from Today, captured, and closed with back. Nothing is saved.
+appId: pl.ownweigh.app.dev
+---
+- runFlow: _home.yaml
+# The whole shot card opens the shot sheet.
+- tapOn: 'Następny zastrzyk'
+- extendedWaitUntil:
+    visible: 'Miejsce wstrzyknięcia'
+    timeout: 10000
+- runFlow: _settle.yaml
+- takeScreenshot: log-shot
+- back
+- runFlow: { file: _log-quick.yaml, env: { BUTTON: 'Waga', OPENED: 'Zapisz wagę', SHOT: log-weight } }
+# Look-only for now: the app sometimes leaves this sheet's content cut off at its first height
+# (the fields after "Obwód łydki" never appear), so the shot differs from run to run. Rename it
+# to log-measurements once that is fixed.
+- runFlow: { file: _log-quick.yaml, env: { BUTTON: 'Pomiary', OPENED: 'Zapisz pomiary', SHOT: log-measurements-look } }
+- runFlow: { file: _log-quick.yaml, env: { BUTTON: 'Nastrój', OPENED: 'Jak się dziś czujesz\?', SHOT: log-checkin } }
+- runFlow: { file: _log-quick.yaml, env: { BUTTON: 'Zdjęcie', OPENED: 'Dodaj zdjęcie', SHOT: log-photo } }

@@ -88,9 +88,10 @@ run_passes() {
     emulator_prepare "$(pass_scale "$pass")" "$(pass_anim "$pass")"
     for flow in "$@"; do
       if [ "$pass" = anim ] && [[ " $SNAP_ANIM_FLOWS " != *" $flow "* ]]; then continue; fi
-      emulator_set_clock
+      emulator_hold_clock_start
       emulator_touch_mode
       maestro_flow "$flow" "$pass" || true
+      emulator_hold_clock_stop
     done
   done
 }
@@ -99,9 +100,12 @@ run_passes() {
 write_manifest() {
   local mode="$1" passes="$2"
   shift 2
-  jq -n --arg mode "$mode" --arg passes "$passes" --args \
+  # pass/flow pairs whose Maestro flow failed; snap:update refuses such a run.
+  local failed_json
+  failed_json="$(printf '%s\n' "${SNAP_FAILED_FLOWS[@]}" | jq -R . | jq -s 'map(select(. != ""))')"
+  jq -n --arg mode "$mode" --arg passes "$passes" --argjson failed "$failed_json" --args \
     '{mode: $mode, flows: $ARGS.positional, passes: ($passes | split(" ")),
-      lookOnlyPasses: ["anim"]}' "$@" >"$SNAP_OUT_ROOT/run.json"
+      lookOnlyPasses: ["anim"], failedFlows: $failed}' "$@" >"$SNAP_OUT_ROOT/run.json"
 }
 
 compare_and_exit() {

@@ -1,0 +1,45 @@
+# Timeline: the list, a filter, a row's edit sheet (closed unsaved), and delete with undo.
+appId: pl.ownweigh.app.dev
+---
+- runFlow: _home.yaml
+- tapOn: 'Oś czasu'
+- extendedWaitUntil:
+    visible: 'Rodzaje wpisów'
+    timeout: 10000
+- runFlow: _settle.yaml
+- takeScreenshot: timeline-list
+# Filter to shots, then switch the filter off again: the app remembers it.
+- tapOn:
+    id: 'filter-shot'
+- runFlow: _settle.yaml
+- takeScreenshot: timeline-filter
+- tapOn:
+    id: 'filter-shot'
+# A weight row opens its edit sheet; back closes it without saving.
+- tapOn: 'Waga: .*'
+- extendedWaitUntil:
+    visible: 'Edytuj wagę'
+    timeout: 10000
+- runFlow: _settle.yaml
+- takeScreenshot: timeline-edit-sheet
+- back
+# Delete a check-in, capture the snackbar, then undo and check the entry is back.
+- copyTextFrom: 'Nastrój: .*'
+- longPressOn: 'Nastrój: .*'
+- tapOn:
+    id: 'confirm-delete'
+- extendedWaitUntil:
+    visible: 'Cofnij'
+    timeout: 10000
+- takeScreenshot: timeline-undo-snackbar
+- tapOn: 'Cofnij'
+- extendedWaitUntil:
+    notVisible: 'Cofnij'
+    timeout: 15000
+- assertVisible: ${maestro.copiedText}
+# Last, since a swipe back up would not stop at the same place (and at the top it would refresh):
+# scrolled, so rows sit under the status bar (the chips scroll away with the list). A part-way
+# swipe stops a few pixels off from run to run, so this shot is look-only (-look).
+- swipe: { start: '50%, 80%', end: '50%, 40%', duration: 3000 }
+- runFlow: _settle.yaml
+- takeScreenshot: timeline-scrolled-look

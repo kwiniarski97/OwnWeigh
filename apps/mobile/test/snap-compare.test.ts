@@ -9,6 +9,7 @@ import {
   formatSummary,
   renderReport,
   updateBaselines,
+  updateBlockedBy,
 } from '../snap/diff/compare';
 import type { RunManifest } from '../snap/diff/compare';
 
@@ -172,6 +173,20 @@ describe('compareRun', () => {
     expect(failed(results)).toBe(false);
     expect(formatSummary(results)).toContain('look-only');
   });
+
+  it('a -look shot is look-only in a compared pass', () => {
+    writePng(join(base, 'font-1.0/timeline-scrolled-look.png'));
+    writePng(join(out, 'font-1.0/timeline-scrolled-look.png'), 100, 100, {
+      x: 0,
+      y: 0,
+      w: 50,
+      h: 50,
+      color: [0, 0, 0],
+    });
+    const results = compareRun(base, out, full(['timeline']));
+    expect(results[0]).toMatchObject({ status: 'changed', lookOnly: true });
+    expect(failed(results)).toBe(false);
+  });
 });
 
 describe('formatSummary', () => {
@@ -253,5 +268,15 @@ describe('updateBaselines', () => {
     writePng(join(out, 'font-1.3/today-main.png'));
     updateBaselines(base, out, full(['today'], ['font-1.3']));
     expect(existsSync(join(base, 'font-1.3/today-main.png'))).toBe(true);
+  });
+});
+
+describe('updateBlockedBy', () => {
+  it('blocks an update after a failed flow, and not otherwise', () => {
+    expect(updateBlockedBy({ ...full(['log']), failedFlows: ['font-1.0/log'] })).toEqual([
+      'font-1.0/log',
+    ]);
+    expect(updateBlockedBy({ ...full(['log']), failedFlows: [] })).toEqual([]);
+    expect(updateBlockedBy(full(['log']))).toEqual([]);
   });
 });

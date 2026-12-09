@@ -10,6 +10,8 @@ for f in "$SNAP_DIR"/lib/*.sh; do
   # shellcheck source=/dev/null
   source "$f"
 done
+# A clock holder left behind by an interrupted run would keep setting the emulator's clock.
+trap emulator_hold_clock_stop EXIT
 
 cmd="${1:-run}"
 shift || true

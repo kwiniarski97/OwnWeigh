@@ -8,7 +8,14 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { writeShotMasks } from './masks';
-import { compareRun, failed, formatSummary, renderReport, updateBaselines } from './compare';
+import {
+  compareRun,
+  failed,
+  formatSummary,
+  renderReport,
+  updateBaselines,
+  updateBlockedBy,
+} from './compare';
 import type { RunManifest } from './compare';
 
 const snapDir = fileURLToPath(new URL('..', import.meta.url));
@@ -34,7 +41,16 @@ if (command === 'compare') {
   console.log(`report: ${join(out, 'report.html')}`);
   process.exit(failed(results) ? 1 : 0);
 } else if (command === 'update') {
-  const changed = updateBaselines(baselines, out, manifest());
+  const run = manifest();
+  const blocked = updateBlockedBy(run);
+  if (blocked.length > 0) {
+    console.error(`Not updating: these flows failed in the last run: ${blocked.join(' ')}.`);
+    console.error(
+      'Fix them and run again; accepting would drop their missing shots from the baselines.',
+    );
+    process.exit(1);
+  }
+  const changed = updateBaselines(baselines, out, run);
   for (const path of changed) console.log(`updated: ${path}`);
   console.log(`${changed.length} baseline file(s) changed`);
 } else if (command === 'masks') {
