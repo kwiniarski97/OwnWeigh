@@ -398,3 +398,9 @@ Implementation notes (2026-12-07, server batch S2):
   - The "Rodzaje pomiarów" subtitle read "7 aktywnego". On the device, i18next picked the `_other` form for 7, so `typesActive_other` is now "aktywnych".
   - The "Usuń konto" lists used `List.Item`, which left the icon too close to the text. They are now plain icon + text rows.
 - Open, and not part of this change: Hermes seems to have no `Intl.PluralRules`. If so, every Polish plural lands on `_other`, and several of those hold the "few" form ("5 zdjęcia", "5 pomiary"). The likely fix is a polyfill (`@formatjs/intl-pluralrules/locale-data/pl`).
+
+### 2026-12-09: Polish plurals on the phone
+- Cause confirmed: Hermes ships `Intl` without `PluralRules`, so i18next falls back to its built-in one/other rule (1 -> `_one`, anything else -> `_other`). The emulator runs pl-PL, so the cause was not a wrong language.
+- Fix: `src/polyfills.ts` loads `@formatjs/intl-getcanonicallocales`, `@formatjs/intl-locale` and `@formatjs/intl-pluralrules` plus its `pl` locale data. Each one installs only when the engine lacks it, and they load in dependency order. Plain integer counts now get `_one`, `_few` or `_many`. In Polish, `_other` is only for fractions, which no count in the app uses.
+- Test `test/intl-polyfill.test.ts` deletes Node's `Intl.PluralRules` and `Intl.Locale`, loads the app polyfills and checks the Polish forms ("5 zdjęć", "12 pomiarów", "22 osoby"). Without the polyfill the test fails.
+- Every plural key in pl.json already had all four forms, so no copy changed.
