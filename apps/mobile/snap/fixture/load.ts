@@ -4,7 +4,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { PUSH_MAX_RECORDS } from '@ow/shared';
+import { CATEGORIES, PUSH_MAX_RECORDS } from '@ow/shared';
 import type { MeResponse, PushResponse } from '@ow/shared';
 import { buildFixture } from './build-fixture';
 
@@ -12,15 +12,20 @@ const KEYCLOAK = process.env.KEYCLOAK_URL ?? 'http://localhost:8080';
 const SERVER = process.env.SERVER_URL ?? 'http://localhost:3000';
 const USER = process.env.SNAP_USER ?? 'alice';
 const PASSWORD = process.env.SNAP_PASSWORD ?? 'dev-password';
+/**
+ * A second dev user to share with. Only outgoing: a share coming back would add a person switcher
+ * to Dziś, Wykresy and Oś czasu and move every shot there.
+ */
+const OTHER_USER = 'bob';
 const NOW = Date.parse(process.env.SNAP_NOW_ISO ?? '2026-06-15T10:00:00+02:00');
 
-async function token(): Promise<string> {
+async function token(username = USER): Promise<string> {
   const res = await fetch(`${KEYCLOAK}/realms/ownweigh/protocol/openid-connect/token`, {
     method: 'POST',
     body: new URLSearchParams({
       grant_type: 'password',
       client_id: 'ownweigh-app',
-      username: USER,
+      username,
       password: PASSWORD,
       scope: 'openid profile email groups',
     }),
@@ -29,13 +34,30 @@ async function token(): Promise<string> {
   return ((await res.json()) as { access_token: string }).access_token;
 }
 
+async function me(auth: Record<string, string>): Promise<MeResponse> {
+  const res = await fetch(`${SERVER}/api/me`, { headers: auth });
+  if (!res.ok) throw new Error(`/api/me: HTTP ${res.status}`);
+  return (await res.json()) as MeResponse;
+}
+
+async function share(
+  auth: Record<string, string>,
+  recipientId: string,
+  categories: readonly string[],
+): Promise<void> {
+  const res = await fetch(`${SERVER}/api/shares`, {
+    method: 'POST',
+    headers: { ...auth, 'content-type': 'application/json' },
+    body: JSON.stringify({ recipientId, categories }),
+  });
+  if (!res.ok) throw new Error(`share: HTTP ${res.status} ${await res.text()}`);
+}
+
 async function main(): Promise<void> {
   const auth = { authorization: `Bearer ${await token()}` };
-  const meRes = await fetch(`${SERVER}/api/me`, { headers: auth });
-  if (!meRes.ok) throw new Error(`/api/me: HTTP ${meRes.status}`);
-  const me = (await meRes.json()) as MeResponse;
+  const self = await me(auth);
 
-  const { records, photoIds } = buildFixture(me.id, NOW);
+  const { records, photoIds } = buildFixture(self.id, NOW);
   for (let i = 0; i < records.length; i += PUSH_MAX_RECORDS) {
     const batch = records.slice(i, i + PUSH_MAX_RECORDS);
     const res = await fetch(`${SERVER}/api/sync/push`, {
@@ -58,7 +80,13 @@ async function main(): Promise<void> {
     });
     if (!res.ok) throw new Error(`photo ${id}: HTTP ${res.status} ${await res.text()}`);
   }
-  console.log(`fixture: ${records.length} records, ${photoIds.length} photos`);
+
+  // Every category, so the categories line on Udostępnianie wraps.
+  const otherAuth = { authorization: `Bearer ${await token(OTHER_USER)}` };
+  const other = await me(otherAuth);
+  await share(auth, other.id, CATEGORIES);
+
+  console.log(`fixture: ${records.length} records, ${photoIds.length} photos, 1 share`);
 }
 
 main().catch((e: unknown) => {
