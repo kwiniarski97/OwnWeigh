@@ -11,6 +11,7 @@ import {
   buildMeasurementRows,
   entriesWithTime,
   pickMeasurementTypes,
+  placeDoseLabels,
   sideEffectDoseRows,
 } from '../src/features/charts/chart-data';
 
@@ -362,5 +363,35 @@ describe('buildMeasurementRows', () => {
 
   it('returns [] when nothing matches', () => {
     expect(buildMeasurementRows([e('waist', d1, 90)], ['hip'], null, d3)).toEqual([]);
+  });
+});
+
+describe('placeDoseLabels', () => {
+  it('keeps labels that fit side by side on the first row, to the right of their line', () => {
+    expect(placeDoseLabels([{ x: 10, width: 30 }, { x: 100, width: 30 }], 300)).toEqual([
+      { x: 13, row: 0 },
+      { x: 103, row: 0 },
+    ]);
+  });
+
+  it('moves a label that would overlap the previous one to the next row', () => {
+    expect(
+      placeDoseLabels(
+        [
+          { x: 10, width: 50 },
+          { x: 40, width: 40 },
+          { x: 70, width: 30 },
+        ],
+        300,
+      ),
+    ).toEqual([
+      { x: 13, row: 0 },
+      { x: 43, row: 1 },
+      { x: 73, row: 0 },
+    ]);
+  });
+
+  it('puts a label that would run past the right edge on the left of its line', () => {
+    expect(placeDoseLabels([{ x: 290, width: 30 }], 300)).toEqual([{ x: 257, row: 0 }]);
   });
 });

@@ -2,6 +2,12 @@
 // Reanimated's native worklets runtime does not load under jest, so stub the few APIs we use.
 // NOTE: any new reanimated export used by a component must be added to this stub, or rntests break.
 // Animated components render as their plain React Native counterparts; animations are no-ops.
+// expo-router's JS tabs pull in an ESM-only dependency jest can't load; screens only read the tab bar
+// height context from it (undefined: not inside the tabs).
+jest.mock('expo-router/js-tabs', () => ({
+  BottomTabBarHeightContext: require('react').createContext(undefined),
+}));
+
 jest.mock('react-native-reanimated', () => {
   const RN = require('react-native');
   const builder = () => {
@@ -21,6 +27,7 @@ jest.mock('react-native-reanimated', () => {
     default: Animated,
     ...Animated,
     FadeInDown: builder(),
+    LinearTransition: builder(),
     Easing: { linear: (t) => t },
     useSharedValue: sv,
     useAnimatedStyle: (f) => f(),

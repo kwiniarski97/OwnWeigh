@@ -14,6 +14,7 @@ import rubikRegular from '@expo-google-fonts/rubik/400Regular/Rubik_400Regular.t
 import { useTranslation } from 'react-i18next';
 import { formatDayMonthShort, formatDecimal, formatKg, formatMg } from '../../i18n/format';
 import { useMotion } from '../../theme/motion';
+import { placeDoseLabels } from './chart-data';
 import { useAppTheme } from '../../theme/theme';
 
 export type WeightChartProps = {
@@ -103,16 +104,26 @@ export function WeightChart({ weights, goalKg, doseChanges, from, now }: WeightC
                 />
               );
             })}
-            {model.doses.map((d) => (
-              <SkText
-                key={`l${d.t}`}
-                x={xScale(d.t) + 3}
-                y={chartBounds.top + 12}
-                text={formatMg(d.v)}
-                font={font}
-                color={theme.colors.secondary}
-              />
-            ))}
+            {(() => {
+              const texts = model.doses.map((d) => formatMg(d.v));
+              const spots = placeDoseLabels(
+                model.doses.map((d, i) => ({
+                  x: xScale(d.t),
+                  width: font ? font.measureText(texts[i]).width : 0,
+                })),
+                chartBounds.right,
+              );
+              return model.doses.map((d, i) => (
+                <SkText
+                  key={`l${d.t}`}
+                  x={spots[i].x}
+                  y={chartBounds.top + 12 + spots[i].row * 14}
+                  text={texts[i]}
+                  font={font}
+                  color={theme.colors.secondary}
+                />
+              ));
+            })()}
             {goalKg !== null ? (
               <SkLine
                 p1={vec(chartBounds.left, yScale(goalKg))}

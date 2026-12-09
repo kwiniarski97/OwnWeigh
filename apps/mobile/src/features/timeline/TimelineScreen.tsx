@@ -41,7 +41,8 @@ import {
 } from './items';
 import { useTimelineRows } from './use-timeline';
 import type { AppDb } from '../../db/schema';
-import { useScreenTop } from '../../ui/ScreenScrollView';
+import { SCREEN_TOP_GAP } from '../../ui/ScreenScrollView';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { KindTile } from '../../ui/KindTile';
 import { measurementTitle } from './measurement-title';
 
@@ -343,16 +344,18 @@ function TimelineContent({ onRetry }: { onRetry: () => void }) {
   const mine = (item: TimelineItem) =>
     item.ownerId === me && item.kind !== 'dose_change' && item.summary.fallback !== true;
   const muted = { color: theme.colors.onSurfaceVariant };
-  const top = useScreenTop();
+  const insets = useSafeAreaInsets();
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+    // The list starts below the status bar: its sticky date headers stick to the list's top edge,
+    // which would otherwise sit under the clock.
+    <View style={{ flex: 1, paddingTop: insets.top, backgroundColor: theme.colors.background }}>
       <SectionList
         sections={sections}
         keyExtractor={(item) => item.key}
         stickySectionHeadersEnabled
         ListHeaderComponent={
-          <View style={{ paddingTop: top, paddingBottom: 8, gap: 12 }}>
+          <View style={{ paddingTop: SCREEN_TOP_GAP, paddingBottom: 8, gap: 12 }}>
             <View style={{ paddingHorizontal: 24, gap: 12 }}>
               <PersonSwitcher />
               {!isMe ? (

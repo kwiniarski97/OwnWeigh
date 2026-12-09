@@ -5,7 +5,6 @@ import { Icon, Text } from 'react-native-paper';
 import { useMotion } from '../theme/motion';
 import { useAppTheme } from '../theme/theme';
 
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 const PRESSED_SCALE = 0.96;
 
 type ItemProps = { item: ButtonGroupItem; index: number; count: number; selectedKey?: string };
@@ -24,23 +23,14 @@ function GroupButton({ item, index, count, selectedKey }: ItemProps) {
   const last = index === count - 1;
   const selected = item.key === selectedKey;
   const fg = selected ? theme.colors.onPrimary : theme.colors.onSecondaryContainer;
+  // The wrapper carries the shape, colour and scale and clips the ripple to the rounded corners. The
+  // Pressable under it only draws the ripple: changing its background (selection) or animating its
+  // transform while the ripple runs left the ripple unclipped or stuck on screen.
   return (
-    <AnimatedPressable
-      onPress={item.onPress}
-      onPressIn={() => press(true)}
-      onPressOut={() => press(false)}
-      accessibilityRole="button"
-      accessibilityLabel={item.label}
-      accessibilityState={selectedKey === undefined ? undefined : { selected }}
-      android_ripple={{ color: theme.colors.onSecondaryContainer + '22' }}
+    <Animated.View
       style={[
         {
           flex: 1,
-          minHeight: 64,
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 2,
-          paddingHorizontal: 4,
           backgroundColor: selected ? theme.colors.primary : theme.colors.secondaryContainer,
           borderTopLeftRadius: first ? 32 : 8,
           borderBottomLeftRadius: first ? 32 : 8,
@@ -51,11 +41,29 @@ function GroupButton({ item, index, count, selectedKey }: ItemProps) {
         style,
       ]}
     >
-      <Icon source={item.icon} size={22} color={fg} />
-      <Text variant="labelMedium" style={{ color: fg, textAlign: 'center' }}>
-        {item.label}
-      </Text>
-    </AnimatedPressable>
+      <Pressable
+        onPress={item.onPress}
+        onPressIn={() => press(true)}
+        onPressOut={() => press(false)}
+        accessibilityRole="button"
+        accessibilityLabel={item.label}
+        accessibilityState={selectedKey === undefined ? undefined : { selected }}
+        android_ripple={{ color: theme.colors.onSecondaryContainer + '22', foreground: true }}
+        style={{
+          flex: 1,
+          minHeight: 64,
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 2,
+          paddingHorizontal: 4,
+        }}
+      >
+        <Icon source={item.icon} size={22} color={fg} />
+        <Text variant="labelMedium" style={{ color: fg, textAlign: 'center' }}>
+          {item.label}
+        </Text>
+      </Pressable>
+    </Animated.View>
   );
 }
 

@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated from 'react-native-reanimated';
 import { Button, Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
-import { useEntering } from '../../theme/entering';
+import { useEntering, useLayoutTransition } from '../../theme/entering';
 import { DeleteEntryButton, type DeletableEntry } from './DeleteEntryButton';
 
 type Props = {
@@ -34,6 +34,9 @@ function useKeyboardTop(): number | null {
 export function LogSheetFrame({ title, onSave, saveDisabled, deleteEntry, children }: Props) {
   const { t } = useTranslation();
   const entering = useEntering();
+  // Content that grows while the entering animation runs (measurement types load after the first
+  // render) otherwise keeps its first height on Fabric, cutting the sheet off.
+  const layout = useLayoutTransition();
   const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const keyboardTop = useKeyboardTop();
@@ -43,9 +46,11 @@ export function LogSheetFrame({ title, onSave, saveDisabled, deleteEntry, childr
   return (
     <Animated.ScrollView
       entering={entering}
+      layout={layout}
       style={{ maxHeight }}
       keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{ padding: 24, gap: 12 }}
+      // The sheet reaches the bottom edge, behind the navigation bar.
+      contentContainerStyle={{ padding: 24, paddingBottom: 24 + insets.bottom, gap: 12 }}
     >
       <Text variant="titleLarge">{title}</Text>
       {children}

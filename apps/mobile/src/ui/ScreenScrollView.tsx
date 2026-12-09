@@ -1,5 +1,12 @@
-import { cloneElement, type ReactElement } from 'react';
-import { ScrollView, View, type RefreshControlProps, type ScrollViewProps } from 'react-native';
+import { cloneElement, useContext, type ReactElement } from 'react';
+import {
+  ScrollView,
+  StyleSheet,
+  View,
+  type RefreshControlProps,
+  type ScrollViewProps,
+} from 'react-native';
+import { BottomTabBarHeightContext } from 'expo-router/js-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../theme/theme';
 
@@ -37,6 +44,8 @@ export function StatusBarScrim() {
  * The scroll container for a header-less screen: its content starts below the real status bar
  * (edge-to-edge Android puts the app behind it, and its height varies by device), and a scrim keeps
  * scrolled content out from under the clock. `contentContainerStyle`'s `paddingTop` is replaced.
+ * Outside the tabs (where the tab bar takes the bottom inset) the navigation bar's height is added to
+ * the bottom padding, so the last button scrolls clear of it.
  * A `refreshControl`'s spinner is moved below the status bar too.
  */
 export function ScreenScrollView({
@@ -48,11 +57,18 @@ export function ScreenScrollView({
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
   const top = insets.top + SCREEN_TOP_GAP;
+  const inTabs = useContext(BottomTabBarHeightContext) !== undefined;
+  const flat = StyleSheet.flatten(contentContainerStyle) ?? {};
+  const bottom = Number(flat.paddingBottom ?? flat.paddingVertical ?? flat.padding ?? 0);
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
       <ScrollView
         style={[{ backgroundColor: theme.colors.background }, style]}
-        contentContainerStyle={[contentContainerStyle, { paddingTop: top }]}
+        contentContainerStyle={[
+          contentContainerStyle,
+          { paddingTop: top },
+          inTabs ? null : { paddingBottom: bottom + insets.bottom },
+        ]}
         refreshControl={
           refreshControl
             ? cloneElement(refreshControl as ReactElement<RefreshControlProps>, {

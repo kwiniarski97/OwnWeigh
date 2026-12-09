@@ -246,3 +246,27 @@ export function latestBmi(weights: Point[], heightCm: number, now: number): numb
   for (const w of weights) if (w.t <= now && (newest === null || w.t > newest.t)) newest = w;
   return newest === null ? null : bmiOf(newest.v, heightCm);
 }
+
+const LABEL_OFFSET = 3;
+const LABEL_GAP = 4;
+
+/**
+ * Where to draw the dose labels of a chart's dose lines (`x` of each line, sorted, and its label's
+ * width): just right of the line, or left of it when it would run past `right`, on the first row
+ * where it clears the labels already there. Close dose changes (a long range) so stack instead of
+ * overlapping.
+ */
+export function placeDoseLabels(
+  labels: { x: number; width: number }[],
+  right: number,
+): { x: number; row: number }[] {
+  const rowEnds: number[] = [];
+  return labels.map(({ x: line, width }) => {
+    const x =
+      line + LABEL_OFFSET + width > right ? line - LABEL_OFFSET - width : line + LABEL_OFFSET;
+    let row = rowEnds.findIndex((end) => x >= end + LABEL_GAP);
+    if (row === -1) row = rowEnds.length;
+    rowEnds[row] = x + width;
+    return { x, row };
+  });
+}

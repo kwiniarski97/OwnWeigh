@@ -57,7 +57,10 @@ export function DoseHistory({
             dose: formatMg(d.doseMg),
             date: formatDate(new Date(d.effectiveFrom)),
           })}
+          // The icons leave the title little room; at large font scales it wraps instead of cutting the date.
+          titleNumberOfLines={3}
           description={d.id === earliestId ? t('you.medications.firstDoseNote') : undefined}
+          descriptionNumberOfLines={3}
           right={() => (
             <View style={{ flexDirection: 'row' }}>
               <IconButton
