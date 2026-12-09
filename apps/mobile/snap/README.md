@@ -13,8 +13,13 @@ a large font size, without needing a phone.
 | `pnpm snap`        | Full run: builds the APK if the app changed, starts the emulator and a throwaway server stack, loads the fixture, signs in, runs every flow in each pass, then compares |
 | `pnpm snap <flow>` | Runs one flow (for example `pnpm snap today`) in the `font-1.0` and `font-1.3` passes                                                                                   |
 | `pnpm snap:update` | Accepts the last run's shots (and their masks) as the new baselines                                                                                                     |
+| `pnpm snap:down`   | Stops the snapshot emulator and stack, which frees ports 8080 and 3000                                                                                                  |
 
-Stop your own dev stack first (`docker compose down`). The snapshot stack runs on the same ports and won't stop yours for you.
+Stop your own dev stack first (`docker compose -f docker-compose.dev.yml down`). The snapshot stack runs on the same ports and won't stop yours for you.
+
+The snapshot emulator and stack **stay up after a run**, so the next single-flow run is fast. Run
+`pnpm snap:down` before you start your own dev stack again. Otherwise the ports are taken, and a dev app reaching
+localhost:8080 or :3000 (`adb reverse`) would talk to the snapshot server and its fixture user.
 
 A single-flow run is **warm** when the emulator is booted, the `ow-snap` stack is the one from the last
 run, the installed APK matches the code, and the app opens on Today. A warm run skips the build, the stack,
@@ -24,7 +29,10 @@ the fixture and the sign-in, and takes 1 to 4.5 minutes, depending on the flow. 
 
 ## Passes
 
-- `font-1.0` and `font-1.3`: the system font scale; animations off.
+- `font-1.0` and `font-1.3`: the system font scale. Window animations are off. The transition and animator
+  scales stay at 1, because with them at 0 the app turns on reduce motion, which it reads asynchronously, and a
+  card mounting first could keep a blank first frame (see `emulator_prepare` in `lib/emulator.sh`). Shots are
+  taken after `_settle.yaml` waits for animations to end.
 - `anim`: font 1.0 with animations on, for the flows in `SNAP_ANIM_FLOWS` only. These shots catch
   animations part-way, so they are **look-only**: they show up in the report but never fail a run.
 

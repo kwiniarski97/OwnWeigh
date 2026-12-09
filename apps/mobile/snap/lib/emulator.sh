@@ -31,8 +31,11 @@ emulator_boot() {
 
   # Gesture navigation makes SystemUI sample screen colours in SurfaceFlinger, which aborts in a loop
   # (and init reboots after four aborts); three-button navigation doesn't sample. Set it first.
+  local tries=0
   until sadb shell cmd overlay enable-exclusive --category \
     com.android.internal.systemui.navbar.threebutton 2>/dev/null; do
+    tries=$((tries + 1))
+    [ "$tries" -lt 30 ] || { snap_log "three-button navigation could not be set"; return 1; }
     sleep 2
     emulator_root
   done
@@ -63,10 +66,15 @@ emulator_boot() {
   sadb shell am set-debug-app --persistent com.android.chrome >/dev/null
 }
 
+emulator_kill() {
+  emulator_is_booted || return 0
+  sadb emu kill >/dev/null 2>&1 || true
+}
+
 emulator_reboot() {
   sadb reboot
   timeout 90 adb -s "$SNAP_SERIAL" wait-for-disconnect || true
-  sadb wait-for-device
+  timeout 120 adb -s "$SNAP_SERIAL" wait-for-device || { snap_log "$SNAP_SERIAL is gone"; return 1; }
   emulator_root
 }
 
@@ -85,12 +93,17 @@ emulator_root() {
     sadb root >/dev/null 2>&1 && break
     [ "$i" = 15 ] && { snap_log "adb root failed on $SNAP_SERIAL"; return 1; }
     sleep 2
-    sadb wait-for-device
+    timeout 120 adb -s "$SNAP_SERIAL" wait-for-device || { snap_log "$SNAP_SERIAL is gone"; return 1; }
   done
   sleep 2
-  sadb wait-for-device
+  timeout 120 adb -s "$SNAP_SERIAL" wait-for-device || { snap_log "$SNAP_SERIAL is gone"; return 1; }
   # Twice, a few seconds apart: right after boot the framework can still restart.
-  until emulator_is_booted && emulator_services_up && sleep 3 && emulator_services_up; do sleep 1; done
+  local tries=0
+  until emulator_is_booted && emulator_services_up && sleep 3 && emulator_services_up; do
+    tries=$((tries + 1))
+    [ "$tries" -lt 120 ] || { snap_log "$SNAP_SERIAL never finished starting"; return 1; }
+    sleep 1
+  done
 }
 
 emulator_set_clock() {
@@ -108,7 +121,7 @@ SNAP_CLOCK_HOLDER=
 emulator_hold_clock_start() {
   emulator_set_clock
   (while sleep 15; do
-    sadb shell date -u "$(date -u -d "$SNAP_NOW_ISO" +%m%d%H%M%Y.%S)" >/dev/null 2>&1
+    sadb shell date -u "$(date -u -d "$SNAP_NOW_ISO" +%m%d%H%M%Y.%S)" >/dev/null 2>&1 || true
   done) &
   SNAP_CLOCK_HOLDER=$!
 }

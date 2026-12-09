@@ -80,7 +80,7 @@ snap_check_tools() {
   [ -d "$SNAP_AVD_DIR" ] || missing+=("AVD $SNAP_AVD")
   [ -f "$SNAP_CACHE/notasksnapshots.apk" ] || missing+=("overlay $SNAP_CACHE/notasksnapshots.apk")
   local tool
-  for tool in docker jq magick adb; do
+  for tool in docker jq adb; do
     command -v "$tool" >/dev/null || missing+=("$tool")
   done
   if [ ${#missing[@]} -gt 0 ]; then

@@ -33,6 +33,11 @@ MSG
   fi
 }
 
+stack_down() {
+  "${SNAP_COMPOSE[@]}" down -v --remove-orphans >/dev/null 2>&1 || true
+  rm -rf "$SNAP_DIR/.stack/data"
+}
+
 stack_up_fresh() {
   snap_log "starting a fresh ow-snap stack"
   "${SNAP_COMPOSE[@]}" down -v --remove-orphans >/dev/null 2>&1

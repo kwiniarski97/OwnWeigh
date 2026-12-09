@@ -14,7 +14,8 @@
     "test": "pnpm -r test && vitest run",
     "snap": "apps/mobile/snap/snap.sh run",
     "snap:setup": "apps/mobile/snap/snap.sh setup",
-    "snap:update": "apps/mobile/snap/snap.sh update"
+    "snap:update": "apps/mobile/snap/snap.sh update",
+    "snap:down": "apps/mobile/snap/snap.sh down"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

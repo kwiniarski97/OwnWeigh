@@ -37,6 +37,9 @@ maestro_flow() {
     snap_log "FLOW FAILED: $flow ($pass), Maestro output: $dir"
     grep -E 'FAILED|Assertion|Element not found' "$dir/maestro.log" | head -n 3 >&2 || true
     SNAP_FAILED_FLOWS+=("$pass/$flow")
+    # It may have stopped part-way (a deletion not undone, a filter left on), so the next single-flow
+    # run must not reuse this app and stack.
+    rm -f "$SNAP_CACHE/warm.json"
   fi
   return "$ok"
 }

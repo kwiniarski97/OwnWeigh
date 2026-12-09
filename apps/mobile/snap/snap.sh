@@ -3,6 +3,7 @@
 #   snap.sh setup              one-time install of Maestro, the system image and the AVD
 #   snap.sh run [flow]         full run, or one flow (reuses a warm emulator and stack)
 #   snap.sh update             accept the last run as the new baselines
+#   snap.sh down               stop the ow-snap emulator and stack (frees ports 8080 and 3000)
 set -euo pipefail
 
 SNAP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -30,11 +31,17 @@ case "$cmd" in
   run)
     if [ $# -gt 0 ]; then run_single "$1"; else run_full; fi
     ;;
+  down)
+    snap_log "stopping the ow-snap emulator and stack"
+    emulator_kill
+    stack_down
+    rm -f "$SNAP_CACHE/warm.json"
+    ;;
   update)
     "$SNAP_TSX" "$SNAP_DIR/diff/cli.ts" update
     ;;
   *)
-    echo "usage: snap.sh setup | run [flow] | update" >&2
+    echo "usage: snap.sh setup | run [flow] | update | down" >&2
     exit 2
     ;;
 esac

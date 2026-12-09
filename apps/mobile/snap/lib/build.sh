@@ -24,6 +24,7 @@ build_apk() {
     snap_log "building the dev-variant APK ($hash), this takes several minutes; log: $SNAP_CACHE/build.log"
     mkdir -p "$SNAP_CACHE"
     (
+      set -e # a command substitution turns errexit off; a failed prebuild must stop the build
       cd "$SNAP_REPO/apps/mobile"
       export EXPO_NO_TELEMETRY=1 APP_VARIANT=development
       pnpm exec expo prebuild --clean -p android
