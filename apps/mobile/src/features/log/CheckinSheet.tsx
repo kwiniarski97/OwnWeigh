@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Chip, HelperText, SegmentedButtons, Text, TextInput } from 'react-native-paper';
-import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { SIDE_EFFECT_TAGS, sideEffectFields, type SideEffectTag } from '@ow/shared';
 import { useSession } from '../../auth/session';
@@ -11,6 +10,7 @@ import { DateField, TimeField, toLocalDate } from '../../ui/PickerField';
 import { getOwnCheckin, saveCheckin, updateCheckin, type SideEffectInput } from './checkin-repo';
 import { toEpoch, toTime } from './datetime';
 import { LogSheetFrame } from './LogSheetFrame';
+import { useCloseSheet } from '../../ui/sheet-context';
 
 const MOODS = [
   { value: 1, icon: 'emoticon-cry-outline' },
@@ -68,7 +68,7 @@ function initialValues(db: AppDb, me: string, editId: string | undefined): Initi
 
 function CheckinForm({ db, me, editId }: { db: AppDb; me: string; editId?: string }) {
   const { t } = useTranslation();
-  const router = useRouter();
+  const close = useCloseSheet();
   const [initial] = useState(() => initialValues(db, me, editId));
   const [mood, setMood] = useState(initial.mood);
   const [chosen, setChosen] = useState(initial.chosen);
@@ -112,7 +112,7 @@ function CheckinForm({ db, me, editId }: { db: AppDb; me: string; editId?: strin
       };
       if (editId === undefined) saveCheckin(db, me, input, Date.now());
       else updateCheckin(db, me, editId, input, Date.now());
-      router.back();
+      close();
     } catch {
       setSaveFailed(true);
       inFlight.current = false;
@@ -123,6 +123,7 @@ function CheckinForm({ db, me, editId }: { db: AppDb; me: string; editId?: strin
     <LogSheetFrame
       title={t('log.checkin.title')}
       onSave={onSave}
+      values={{ mood, chosen, customName, date, time, note }}
       saveDisabled={saveDisabled}
       deleteEntry={
         editId === undefined || !initial.found ? undefined : { kind: 'checkin', id: editId }

@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react';
 import { HelperText, TextInput } from 'react-native-paper';
-import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '../../auth/session';
 import type { AppDb } from '../../db/schema';
 import { DateField, TimeField, toLocalDate } from '../../ui/PickerField';
 import { LogSheetFrame } from './LogSheetFrame';
 import { getOwnWeight, latestWeightKg, saveWeight, validateWeightInput } from './weight-repo';
+import { useCloseSheet } from '../../ui/sheet-context';
 
 function pad(n: number): string {
   return String(n).padStart(2, '0');
@@ -52,7 +52,7 @@ function initialValues(db: AppDb, me: string, editId: string | undefined): Initi
 
 function WeightForm({ db, me, editId }: { db: AppDb; me: string; editId?: string }) {
   const { t } = useTranslation();
-  const router = useRouter();
+  const close = useCloseSheet();
   const [initial] = useState(() => initialValues(db, me, editId));
   const [weight, setWeight] = useState(initial.weight);
   const [date, setDate] = useState(() => toLocalDate(initial.at));
@@ -78,7 +78,7 @@ function WeightForm({ db, me, editId }: { db: AppDb; me: string; editId?: string
         { weightKg: valid, measuredAt, note: note.trim() === '' ? null : note.trim() },
         Date.now(),
       );
-      router.back();
+      close();
     } catch {
       setSaveFailed(true);
       inFlight.current = false;
@@ -89,6 +89,7 @@ function WeightForm({ db, me, editId }: { db: AppDb; me: string; editId?: string
     <LogSheetFrame
       title={t(editId === undefined ? 'log.weight.title' : 'log.weight.editTitle')}
       onSave={onSave}
+      values={{ weight, date, time, note }}
       saveDisabled={valid === null || !initial.found}
       deleteEntry={
         editId === undefined || !initial.found ? undefined : { kind: 'weight', id: editId }

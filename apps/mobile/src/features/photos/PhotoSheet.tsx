@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
 import { HelperText } from 'react-native-paper';
-import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '../../auth/session';
 import type { AppDb } from '../../db/schema';
@@ -18,6 +17,7 @@ import {
 } from './photo-repo';
 import { PhotoPicker, type PickerPhoto } from './PhotoPicker';
 import { useStagedCaptures } from './use-staged-captures';
+import { useCloseSheet } from '../../ui/sheet-context';
 
 /** Standalone photos: new (no editId) or editing the group of my photo `editId`. */
 export function PhotoSheet({ editId }: { editId?: string }) {
@@ -40,7 +40,7 @@ function PhotoForm({
   editId?: string;
 }) {
   const { t } = useTranslation();
-  const router = useRouter();
+  const close = useCloseSheet();
   const [group] = useState(() => (editId === undefined ? null : getOwnPhotoGroup(db, me, editId)));
   const [at0] = useState(() => new Date(group?.takenAt ?? Date.now()));
   const [date, setDate] = useState(() => toLocalDate(at0));
@@ -107,7 +107,7 @@ function PhotoForm({
       staged.committed(addedIds);
       removeOwnFiles(fs, removed);
       AccessibilityInfo.announceForAccessibility(t('photos.sheet.saved'));
-      router.back();
+      close();
     } catch {
       setSaveFailed(true);
       inFlight.current = false;
@@ -118,6 +118,7 @@ function PhotoForm({
     <LogSheetFrame
       title={t(editId === undefined ? 'photos.sheet.title' : 'photos.sheet.editTitle')}
       onSave={onSave}
+      values={{ date, time, photos: items.map((p) => [p.id, p.pose]) }}
       saveDisabled={saveDisabled}
       deleteEntry={editId === undefined || missing ? undefined : { kind: 'photo', id: editId }}
     >

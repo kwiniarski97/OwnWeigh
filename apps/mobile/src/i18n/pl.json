@@ -25,7 +25,8 @@
     "agoDays_one": "{{count}} dzień temu",
     "agoDays_few": "{{count}} dni temu",
     "agoDays_many": "{{count}} dni temu",
-    "agoDays_other": "{{count}} dni temu"
+    "agoDays_other": "{{count}} dni temu",
+    "close": "Zamknij"
   },
   "onboarding": {
     "server": {
@@ -248,6 +249,11 @@
       },
       "customName": "Nazwa dolegliwości",
       "customNameRequired": "Wpisz nazwę dolegliwości albo odznacz „Inne”."
+    },
+    "discard": {
+      "title": "Odrzucić wpis?",
+      "body": "Wprowadzone dane nie zostały zapisane.",
+      "confirm": "Odrzuć"
     }
   },
   "timeline": {

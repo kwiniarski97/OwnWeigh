@@ -1,6 +1,5 @@
 import { Alert } from 'react-native';
 import { Button } from 'react-native-paper';
-import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '../../auth/session';
 import { useAppTheme } from '../../theme/theme';
@@ -8,6 +7,7 @@ import { countSessionPhotos } from '../measurements/sessions-repo';
 import { removeOwnFiles } from '../photos/photo-repo';
 import { deleteOwnItem } from '../timeline/delete-item';
 import type { TimelineItem } from '../timeline/items';
+import { useCloseSheet } from '../../ui/sheet-context';
 
 export type DeletableEntry = {
   kind: Exclude<TimelineItem['kind'], 'dose_change'>;
@@ -16,13 +16,12 @@ export type DeletableEntry = {
 };
 
 /**
- * "Delete" action of an edit sheet. Asks first (a native alert: the sheet is a native modal, so a Paper
- * dialog would render behind it), then soft-deletes through the same path as the timeline and closes.
+ * "Delete" action of an edit sheet. Asks first (a native alert, like the sheet's discard question), then soft-deletes through the same path as the timeline and closes.
  */
 export function DeleteEntryButton({ entry }: { entry: DeletableEntry }) {
   const { t } = useTranslation();
   const theme = useAppTheme();
-  const router = useRouter();
+  const close = useCloseSheet();
   const { db, account, photoFs } = useSession();
   if (!db || !account) return null;
   const me = account.userId;
@@ -32,7 +31,7 @@ export function DeleteEntryButton({ entry }: { entry: DeletableEntry }) {
       const item = { kind: entry.kind, id: entry.id, ownerId: me } as TimelineItem;
       const { removedPhotoIds } = deleteOwnItem(db!, me, item, Date.now());
       if (photoFs) removeOwnFiles(photoFs, removedPhotoIds);
-      router.back();
+      close();
     } catch {
       Alert.alert(t('timeline.deleteFailed'));
     }

@@ -5,6 +5,7 @@ import { weightEntries, type AppDb } from '../../db/schema';
 import { makeTestDb } from '../../../test/helpers/test-db';
 import { WeightSheet } from './WeightSheet';
 import { insertOwn, updateOwn } from '../../db/repo';
+import { SheetContext, type SheetApi } from '../../ui/sheet-context';
 
 const mockMe = '0190a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b';
 const OTHER = '0190a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2c';
@@ -68,12 +69,20 @@ function isDisabled(id: string): boolean {
 const insertCall = () => (insertOwn as jest.Mock<unknown, unknown[]>).mock.calls[0];
 const updateCall = () => (updateOwn as jest.Mock<unknown, unknown[]>).mock.calls[0];
 
+const calls: string[] = [];
+const sheet: SheetApi = {
+  setDirty: (d) => calls.push(`dirty:${d}`),
+  allowClose: () => calls.push('allowClose'),
+};
+
 function renderSheet(editId?: string) {
   root = createRoot();
   act(() => {
     root.render(
       <PaperProvider>
-        <WeightSheet editId={editId} />
+        <SheetContext.Provider value={sheet}>
+          <WeightSheet editId={editId} />
+        </SheetContext.Provider>
       </PaperProvider>,
     );
   });
@@ -87,6 +96,8 @@ function seed(ownerId: string, weightKg: number, measuredAt: number, note: strin
 
 beforeEach(() => {
   jest.clearAllMocks();
+  calls.length = 0;
+  mockBack.mockImplementation(() => calls.push('back'));
   mockDb.current = makeTestDb();
 });
 
@@ -105,6 +116,19 @@ describe('WeightSheet', () => {
       weightKg: 91.8,
     });
     expect(mockBack).toHaveBeenCalled();
+  });
+
+  it('tells the sheet when the form has changes, and that a save may close it', () => {
+    seed(mockMe, 92.4, 2000);
+    renderSheet();
+    expect(calls.at(-1)).toBe('dirty:false');
+    changeText('weight-input', '91,8');
+    expect(calls.at(-1)).toBe('dirty:true');
+    changeText('weight-input', '92,4');
+    expect(calls.at(-1)).toBe('dirty:false');
+    changeText('weight-input', '91,8');
+    press('log-save');
+    expect(calls.slice(-2)).toEqual(['allowClose', 'back']);
   });
 
   it('disables save for junk input', () => {

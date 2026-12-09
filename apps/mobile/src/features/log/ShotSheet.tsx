@@ -1,7 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { Chip, HelperText, Text, TextInput } from 'react-native-paper';
-import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { SITES, type Site } from '@ow/shared';
 import { useSession } from '../../auth/session';
@@ -18,6 +17,7 @@ import {
   updateShot,
   validateDoseInput,
 } from './shot-defaults';
+import { useCloseSheet } from '../../ui/sheet-context';
 
 function doseText(mg: number | null): string {
   return mg === null ? '' : String(mg).replace('.', ',');
@@ -113,7 +113,7 @@ type FormProps = {
 
 function ShotForm({ db, me, medicationId, header, edit }: FormProps) {
   const { t } = useTranslation();
-  const router = useRouter();
+  const close = useCloseSheet();
   const [defaults] = useState(() =>
     edit
       ? { doseMg: edit.doseMg, site: edit.site, takenAt: edit.takenAt }
@@ -147,7 +147,7 @@ function ShotForm({ db, me, medicationId, header, edit }: FormProps) {
       };
       if (edit) updateShot(db, me, edit.id, fields, Date.now());
       else saveShot(db, me, { medicationId, ...fields }, Date.now());
-      router.back();
+      close();
     } catch {
       setSaveFailed(true);
       inFlight.current = false;
@@ -158,6 +158,7 @@ function ShotForm({ db, me, medicationId, header, edit }: FormProps) {
     <LogSheetFrame
       title={t(edit ? 'log.shot.editTitle' : 'log.shot.title')}
       onSave={onSave}
+      values={{ dose, site, date, time, note }}
       saveDisabled={valid === null}
       deleteEntry={edit ? { kind: 'shot', id: edit.id } : undefined}
     >

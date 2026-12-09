@@ -404,3 +404,10 @@ Implementation notes (2026-12-07, server batch S2):
 - Fix: `src/polyfills.ts` loads `@formatjs/intl-getcanonicallocales`, `@formatjs/intl-locale` and `@formatjs/intl-pluralrules` plus its `pl` locale data. Each one installs only when the engine lacks it, and they load in dependency order. Plain integer counts now get `_one`, `_few` or `_many`. In Polish, `_other` is only for fractions, which no count in the app uses.
 - Test `test/intl-polyfill.test.ts` deletes Node's `Intl.PluralRules` and `Intl.Locale`, loads the app polyfills and checks the Polish forms ("5 zdjęć", "12 pomiarów", "22 osoby"). Without the polyfill the test fails.
 - Every plural key in pl.json already had all four forms, so no copy changed.
+
+### 2026-12-09: Log sheets no longer close on a stray swipe
+- Problem (user reports): a downward swipe on a log sheet, almost the same gesture as scrolling, closed it and lost what was typed. Cause: on Android, react-native-screens' native `formSheet` hard-codes `isHideable`/`isDraggable` (`SheetDelegate.kt`), so `gestureEnabled: false` is ignored, and `usePreventRemove` can't stop a native drag-to-close or the scrim tap.
+- Owner chose a sheet built around the form's state. The five `log/*` routes are now `transparentModal` with no screen animation, wrapped in `src/ui/BottomSheet.tsx`, which draws its own scrim and sheet (M3: `surfaceContainerLow`, 28 dp top corners, drag handle, close button).
+- Only the handle strip at the top drags the sheet; a swipe on the fields scrolls them. Clean form: a drag past a quarter of the sheet or a fast fling closes it. Form with changes: the sheet resists the drag (0.3×) and springs back, and any close (swipe, scrim, Back, ✕) asks "Odrzucić wpis?" (native alert, like Delete). Save and Delete close without asking (`useCloseSheet`).
+- "Changes" = `LogSheetFrame`'s new `values` prop differs from the values the form opened with (`useSheetDirty`, rules in `src/ui/sheet-rules.ts`). Measurements ignore fields typed into and cleared again.
+- The sheet lifts itself above the keyboard (edge-to-edge: the window does not shrink). Not checked on the phone yet; snapshot baselines of the log sheets change.

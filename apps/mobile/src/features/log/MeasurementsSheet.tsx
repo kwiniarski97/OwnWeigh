@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react';
 import { Button, HelperText, Text, TextInput } from 'react-native-paper';
-import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '../../auth/session';
 import type { AppDb } from '../../db/schema';
@@ -19,6 +18,7 @@ import { PhotoPicker, type PickerPhoto } from '../photos/PhotoPicker';
 import { useStagedCaptures } from '../photos/use-staged-captures';
 import { toEpoch, toTime } from './datetime';
 import { LogSheetFrame } from './LogSheetFrame';
+import { useCloseSheet } from '../../ui/sheet-context';
 
 export function MeasurementsSheet({ sessionId }: { sessionId?: string }) {
   const { account, db, photoFs } = useSession();
@@ -44,7 +44,7 @@ function MeasurementsForm({
   sessionId?: string;
 }) {
   const { t } = useTranslation();
-  const router = useRouter();
+  const close = useCloseSheet();
   const { types } = useActiveMeasurementTypes(db, me);
   // Editing loads my session (its time and live entries) once.
   const [group] = useState(() =>
@@ -90,7 +90,7 @@ function MeasurementsForm({
       const removed = commitWithWrite(fs, addedIds, () => write(measuredAt, added));
       staged.committed(addedIds);
       removeOwnFiles(fs, removed);
-      router.back();
+      close();
     } catch {
       setSaveFailed(true);
       inFlight.current = false;
@@ -147,6 +147,13 @@ function MeasurementsForm({
     <LogSheetFrame
       title={t(sessionId === undefined ? 'log.measurements.title' : 'log.measurements.editTitle')}
       onSave={onSave}
+      values={{
+        date,
+        time,
+        // A field typed into and cleared again is no change.
+        texts: Object.entries(texts).filter(([, v]) => v.trim() !== ''),
+        photos: photoItems.map((p) => [p.id, p.pose]),
+      }}
       saveDisabled={saveDisabled}
       deleteEntry={sessionId === undefined ? undefined : { kind: 'measurement', id: sessionId }}
     >

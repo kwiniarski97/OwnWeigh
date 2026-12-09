@@ -18,6 +18,16 @@ import { useAppTheme } from '../src/theme/theme';
 import { ToastHost } from '../src/ui/ToastHost';
 
 /** Opens the screen a tapped reminder points to, once per tap, including a tap that cold-started the app. */
+/**
+ * Log sheets: a see-through screen without a screen animation, so `BottomSheet` draws and animates
+ * the scrim and sheet itself (the native form sheet always closes on a swipe on Android).
+ */
+const SHEET_OPTIONS = {
+  presentation: 'transparentModal',
+  animation: 'none',
+  contentStyle: { backgroundColor: 'transparent' },
+} as const;
+
 function NotificationTapHandler() {
   const router = useRouter();
   const { loaded, account, db } = useSession();
@@ -73,26 +83,11 @@ function RootLayout() {
                   contentStyle: { backgroundColor: theme.colors.background },
                 }}
               >
-                <Stack.Screen
-                  name="log/weight"
-                  options={{ presentation: 'formSheet', sheetAllowedDetents: 'fitToContents' }}
-                />
-                <Stack.Screen
-                  name="log/measurements"
-                  options={{ presentation: 'formSheet', sheetAllowedDetents: 'fitToContents' }}
-                />
-                <Stack.Screen
-                  name="log/shot"
-                  options={{ presentation: 'formSheet', sheetAllowedDetents: 'fitToContents' }}
-                />
-                <Stack.Screen
-                  name="log/checkin"
-                  options={{ presentation: 'formSheet', sheetAllowedDetents: 'fitToContents' }}
-                />
-                <Stack.Screen
-                  name="log/photo"
-                  options={{ presentation: 'formSheet', sheetAllowedDetents: 'fitToContents' }}
-                />
+                <Stack.Screen name="log/weight" options={SHEET_OPTIONS} />
+                <Stack.Screen name="log/measurements" options={SHEET_OPTIONS} />
+                <Stack.Screen name="log/shot" options={SHEET_OPTIONS} />
+                <Stack.Screen name="log/checkin" options={SHEET_OPTIONS} />
+                <Stack.Screen name="log/photo" options={SHEET_OPTIONS} />
               </Stack>
               <ReminderScheduler />
               <NotificationTapHandler />
