@@ -5,7 +5,7 @@ import { useAppTheme } from '../theme/theme';
 
 export const KIND_ICON: Record<TimelineKind, string> = {
   weight: 'scale-bathroom',
-  measurement: 'tape-measure',
+  measurement: 'ruler',
   shot: 'needle',
   checkin: 'emoticon-happy-outline',
   dose_change: 'arrow-up-bold-circle-outline',

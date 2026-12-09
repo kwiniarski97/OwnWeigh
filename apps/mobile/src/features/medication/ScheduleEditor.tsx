@@ -1,8 +1,9 @@
-import { View } from 'react-native';
-import { Chip, HelperText, SegmentedButtons, TextInput } from 'react-native-paper';
+import { Pressable, View } from 'react-native';
+import { HelperText, SegmentedButtons, Text, TextInput } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import type { Schedule } from '@ow/shared';
-import { DateField, TimeField } from '../../ui/PickerField';
+import { useAppTheme } from '../../theme/theme';
+import { DateRow, TimeRow } from '../../ui/PickerField';
 import { todayLocalDate } from '../profile/profile-repo';
 
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
@@ -30,33 +31,77 @@ export function ScheduleEditor({ value, onChange }: Props) {
         ]}
       />
       {value.type === 'weekly' ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-          {WEEKDAYS.map((d) => (
-            <Chip
-              key={d}
-              selected={value.weekday === d}
-              showSelectedOverlay
-              onPress={() => onChange({ ...value, weekday: d })}
-            >
-              {t(`schedule.weekdayShort.${d}`)}
-            </Chip>
-          ))}
-        </View>
+        <WeekdayRow
+          weekday={value.weekday}
+          onChange={(weekday) => onChange({ ...value, weekday })}
+        />
       ) : (
         <>
           <NInput n={value.n} onChange={(n) => onChange({ ...value, n })} />
-          <DateField
+          <DateRow
+            testID="schedule-anchorDate"
             label={t('schedule.anchorDate')}
             value={value.anchorDate}
             onChange={(anchorDate) => onChange({ ...value, anchorDate })}
           />
         </>
       )}
-      <TimeField
+      <TimeRow
         label={t('schedule.time')}
         value={value.time}
         onChange={(time) => onChange({ ...value, time })}
       />
+    </View>
+  );
+}
+
+/** Seven equal toggles in one row, each at least 48dp tall; exactly one is selected. */
+export function WeekdayRow({
+  weekday,
+  onChange,
+}: {
+  weekday: number;
+  onChange: (d: number) => void;
+}) {
+  const { t } = useTranslation();
+  const theme = useAppTheme();
+  return (
+    <View style={{ flexDirection: 'row', gap: 4 }} accessibilityRole="radiogroup">
+      {WEEKDAYS.map((d) => {
+        const selected = weekday === d;
+        return (
+          <Pressable
+            key={d}
+            testID={`weekday-${d}`}
+            accessibilityRole="radio"
+            accessibilityState={{ selected, checked: selected }}
+            accessibilityLabel={t(`schedule.weekdayLong.${d}`)}
+            onPress={() => onChange(d)}
+            android_ripple={{ color: theme.colors.onSurfaceVariant, borderless: false }}
+            style={{
+              flex: 1,
+              minHeight: 48,
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderRadius: 12,
+              overflow: 'hidden',
+              borderWidth: 1,
+              borderColor: selected ? theme.colors.secondaryContainer : theme.colors.outlineVariant,
+              backgroundColor: selected ? theme.colors.secondaryContainer : 'transparent',
+            }}
+          >
+            <Text
+              variant="labelLarge"
+              numberOfLines={1}
+              style={{
+                color: selected ? theme.colors.onSecondaryContainer : theme.colors.onSurface,
+              }}
+            >
+              {t(`schedule.weekdayShort.${d}`)}
+            </Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }

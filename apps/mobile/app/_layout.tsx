@@ -15,6 +15,7 @@ import { ReminderScheduler } from '../src/reminders/ReminderScheduler';
 import { ownsMedicationIn, shouldHandleTap } from '../src/reminders/tap';
 import { navigationTheme } from '../src/theme/navigation';
 import { useAppTheme } from '../src/theme/theme';
+import { ToastHost } from '../src/ui/ToastHost';
 
 /** Opens the screen a tapped reminder points to, once per tap, including a tap that cold-started the app. */
 function NotificationTapHandler() {
@@ -95,6 +96,8 @@ function RootLayout() {
               </Stack>
               <ReminderScheduler />
               <NotificationTapHandler />
+              {/* Before LockGate: a toast must never draw over the lock screen. */}
+              <ToastHost />
               <LockGate />
               <MigrationProgress />
             </SessionProvider>

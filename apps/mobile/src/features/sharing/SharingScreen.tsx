@@ -9,9 +9,11 @@ import { useSession } from '../../auth/session';
 import { useSyncStatus } from '../../sync/status';
 import { useAppTheme } from '../../theme/theme';
 import { AddShareDialog } from './AddShareDialog';
+import { invalidateShareCount } from '../you/use-you-summary';
 import { EditShareDialog } from './EditShareDialog';
 import { toFailure } from './share-flow';
 import { ScreenScrollView } from '../../ui/ScreenScrollView';
+import { SCREEN_INSET, SectionHeader } from '../../ui/SectionHeader';
 
 export function SharingScreen() {
   const { t } = useTranslation();
@@ -50,6 +52,7 @@ export function SharingScreen() {
     setAdding(false);
     setEditing(null);
     setRevoking(null);
+    invalidateShareCount();
     try {
       await load();
       if (engine && !appTooOld) await engine.syncNow();
@@ -84,8 +87,7 @@ export function SharingScreen() {
   return (
     <>
       <ScreenScrollView contentContainerStyle={{ paddingBottom: 32 }}>
-        <View style={{ paddingHorizontal: 24, gap: 8, marginBottom: 12 }}>
-          <Text variant="headlineSmall">{t('sharing.title')}</Text>
+        <View style={{ paddingHorizontal: SCREEN_INSET, gap: 8, marginBottom: 12 }}>
           <Text variant="bodyMedium" style={muted}>
             {t('sharing.intro')}
           </Text>
@@ -96,16 +98,16 @@ export function SharingScreen() {
           ) : null}
         </View>
 
-        <List.Subheader>{t('sharing.outgoing')}</List.Subheader>
+        <SectionHeader top={0}>{t('sharing.outgoing')}</SectionHeader>
         {loadFailed ? (
-          <View style={{ paddingHorizontal: 24, alignItems: 'flex-start' }}>
+          <View style={{ paddingHorizontal: SCREEN_INSET, alignItems: 'flex-start' }}>
             <Text variant="bodyMedium" style={muted}>
               {t('sharing.loadFailed')}
             </Text>
             <Button onPress={() => void load()}>{t('sharing.retry')}</Button>
           </View>
         ) : outgoing && outgoing.length === 0 ? (
-          <Text variant="bodyMedium" style={[muted, { paddingHorizontal: 24 }]}>
+          <Text variant="bodyMedium" style={[muted, { paddingHorizontal: SCREEN_INSET }]}>
             {t('sharing.outgoingEmpty')}
           </Text>
         ) : (
@@ -113,6 +115,8 @@ export function SharingScreen() {
             <View key={s.id}>
               {i > 0 ? <Divider /> : null}
               <List.Item
+                style={{ paddingLeft: SCREEN_INSET }}
+                contentStyle={{ paddingLeft: 0 }}
                 title={s.recipientDisplayName}
                 description={catLine(s.categories)}
                 descriptionNumberOfLines={3}
@@ -138,20 +142,15 @@ export function SharingScreen() {
             </View>
           ))
         )}
-        <View style={{ paddingHorizontal: 24, paddingTop: 8, alignItems: 'flex-start' }}>
-          <Button
-            mode="contained-tonal"
-            icon="plus"
-            disabled={offline}
-            onPress={() => setAdding(true)}
-          >
+        <View style={{ paddingHorizontal: SCREEN_INSET, paddingTop: 16 }}>
+          <Button mode="contained" icon="plus" disabled={offline} onPress={() => setAdding(true)}>
             {t('sharing.add')}
           </Button>
         </View>
 
-        <List.Subheader style={{ marginTop: 16 }}>{t('sharing.incoming')}</List.Subheader>
+        <SectionHeader>{t('sharing.incoming')}</SectionHeader>
         {status.visibility.length === 0 ? (
-          <Text variant="bodyMedium" style={[muted, { paddingHorizontal: 24 }]}>
+          <Text variant="bodyMedium" style={[muted, { paddingHorizontal: SCREEN_INSET }]}>
             {t('sharing.incomingEmpty')}
           </Text>
         ) : (
@@ -159,6 +158,8 @@ export function SharingScreen() {
             <View key={v.ownerId}>
               {i > 0 ? <Divider /> : null}
               <List.Item
+                style={{ paddingLeft: SCREEN_INSET }}
+                contentStyle={{ paddingLeft: 0 }}
                 title={v.displayName}
                 description={catLine(v.categories)}
                 descriptionNumberOfLines={3}

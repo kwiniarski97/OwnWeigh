@@ -4,8 +4,8 @@ import { Chip, HelperText, Icon, Text } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
 import { useAppTheme } from '../theme/theme';
 import { useSession } from '../auth/session';
-import { formatTimeAgo } from '../i18n/format';
 import { useSyncStatus } from '../sync/status';
+import { syncLabel } from './sync-label';
 
 /** One line of sync state; when the session expired, tapping it signs in again for the same account. */
 export function SyncStatusChip() {
@@ -23,15 +23,9 @@ export function SyncStatusChip() {
     return () => clearInterval(id);
   }, []);
 
-  let label: string;
-  let icon = 'cloud-check-outline';
+  const { label, icon } = syncLabel(t, status, appTooOld, now);
   let onPress: (() => void) | undefined;
-  if (appTooOld) {
-    label = t('sync.appTooOld');
-    icon = 'update';
-  } else if (status.state === 'signed_out') {
-    label = t('sync.signedOut');
-    icon = 'account-alert-outline';
+  if (!appTooOld && status.state === 'signed_out') {
     onPress = () => {
       if (busy) return;
       setBusy(true);
@@ -45,26 +39,6 @@ export function SyncStatusChip() {
         })
         .finally(() => setBusy(false));
     };
-  } else if (status.state === 'offline') {
-    label = t('sync.offline');
-    icon = 'cloud-off-outline';
-  } else if (status.state === 'unreachable') {
-    label = t('sync.unreachable');
-    icon = 'server-off';
-  } else if (status.state === 'syncing') {
-    label = t('sync.syncing');
-    icon = 'cloud-sync-outline';
-  } else if (status.state === 'error') {
-    label = t('sync.error');
-    icon = 'cloud-alert-outline';
-  } else if (status.pending > 0) {
-    label = t('sync.pending', { count: status.pending });
-    icon = 'cloud-upload-outline';
-  } else if (status.lastSyncedAt !== null) {
-    label = t('sync.syncedAgo', { when: formatTimeAgo(status.lastSyncedAt, now) });
-  } else {
-    label = t('sync.never');
-    icon = 'cloud-outline';
   }
 
   return (

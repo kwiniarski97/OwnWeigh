@@ -5,10 +5,10 @@ import { Redirect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '../../auth/session';
 import type { AppDb } from '../../db/schema';
-import { useAppTheme } from '../../theme/theme';
 import { addCustomType, archiveType, restoreType } from '../measurements/types-repo';
 import { useOwnMeasurementTypes } from '../measurements/use-measurement-types';
 import { ScreenScrollView } from '../../ui/ScreenScrollView';
+import { flushListItem } from '../../ui/SectionHeader';
 
 export function MeasurementTypesScreen() {
   const { account, db } = useSession();
@@ -19,7 +19,6 @@ export function MeasurementTypesScreen() {
 
 function TypesList({ db, me }: { db: AppDb; me: string }) {
   const { t } = useTranslation();
-  const theme = useAppTheme();
   const { types } = useOwnMeasurementTypes(db, me);
   const [name, setName] = useState('');
   const [problem, setProblem] = useState<'name' | 'save' | null>(null);
@@ -50,13 +49,13 @@ function TypesList({ db, me }: { db: AppDb; me: string }) {
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={{ padding: 24, gap: 8 }}
     >
-      <Text variant="headlineSmall">{t('you.types.title')}</Text>
       <Text variant="bodyMedium">{t('you.types.hint')}</Text>
       {types.map((type) => {
         const label = type.key ? t(`measurement.${type.key}`) : (type.customName ?? '');
         return (
           <List.Item
             key={type.id}
+            {...flushListItem}
             title={label}
             description={
               type.archived
@@ -85,15 +84,18 @@ function TypesList({ db, me }: { db: AppDb; me: string }) {
       <View style={{ gap: 4, marginTop: 12 }}>
         <TextInput
           mode="outlined"
+          testID="types-name"
           label={t('you.types.customName')}
           value={name}
           onChangeText={setName}
+          onSubmitEditing={onAdd}
+          returnKeyType="done"
           error={problem === 'name'}
         />
         <HelperText type="error" visible={problem !== null}>
           {problem === 'name' ? t('you.types.nameError') : t('you.types.saveFailed')}
         </HelperText>
-        <Button mode="contained" onPress={onAdd}>
+        <Button mode="contained-tonal" icon="plus" testID="types-add" onPress={onAdd}>
           {t('you.types.add')}
         </Button>
       </View>

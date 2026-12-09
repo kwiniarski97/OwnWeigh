@@ -8,12 +8,10 @@ import { useLock } from '../../lock/LockProvider';
 import { missingOwnPhotoCount } from '../../export/build';
 import { shareExport, type ExportKind } from '../../export/share';
 import { ensureOwnPhotoFiles } from '../photos/ensure-file';
-import { useAppTheme } from '../../theme/theme';
 import { ScreenScrollView } from '../../ui/ScreenScrollView';
 
 export function ExportScreen() {
   const { t } = useTranslation();
-  const theme = useAppTheme();
   const { account, db, photoFs, api } = useSession();
   const { holdWhile } = useLock();
   const [busy, setBusy] = useState<ExportKind | null>(null);
@@ -51,7 +49,6 @@ export function ExportScreen() {
 
   return (
     <ScreenScrollView contentContainerStyle={{ padding: 24, gap: 16 }}>
-      <Text variant="headlineSmall">{t('you.export.title')}</Text>
       <Text variant="bodyMedium">{t('you.export.body')}</Text>
       <Button
         mode="contained"

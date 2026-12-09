@@ -9,5 +9,6 @@ appId: pl.ownweigh.app.dev
 - takeScreenshot: ${SHOT}
 - back
 - extendedWaitUntil:
-    visible: 'Profil i cel'
+    visible:
+      id: you-list
     timeout: 10000

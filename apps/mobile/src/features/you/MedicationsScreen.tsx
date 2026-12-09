@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { Button, HelperText, Text, TextInput } from 'react-native-paper';
+import { Button, HelperText, TextInput } from 'react-native-paper';
 import { Redirect } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useSession } from '../../auth/session';
 import type { AppDb } from '../../db/schema';
-import { useAppTheme } from '../../theme/theme';
 import { DateField } from '../../ui/PickerField';
 import { EmptyState } from '../../ui/EmptyState';
 import {
@@ -19,6 +18,7 @@ import { useMedications } from '../medication/use-medication';
 import { todayLocalDate } from '../profile/profile-repo';
 import { MedicationSection } from './MedicationSection';
 import { ScreenScrollView } from '../../ui/ScreenScrollView';
+import { SectionHeader } from '../../ui/SectionHeader';
 
 export function MedicationsScreen() {
   const { account, db } = useSession();
@@ -29,7 +29,6 @@ export function MedicationsScreen() {
 
 function List({ db, me }: { db: AppDb; me: string }) {
   const { t } = useTranslation();
-  const theme = useAppTheme();
   const { medications, loaded } = useMedications(db, me);
   const [adding, setAdding] = useState(false);
   if (!loaded) return null;
@@ -39,7 +38,6 @@ function List({ db, me }: { db: AppDb; me: string }) {
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={{ padding: 24, gap: 16 }}
     >
-      <Text variant="headlineSmall">{t('you.medications.title')}</Text>
       {medications.length === 0 && !adding ? (
         <EmptyState
           icon="needle"
@@ -55,7 +53,7 @@ function List({ db, me }: { db: AppDb; me: string }) {
       {adding ? (
         <AddMedication db={db} me={me} onDone={() => setAdding(false)} />
       ) : medications.length > 0 ? (
-        <Button mode="outlined" icon="plus" onPress={() => setAdding(true)}>
+        <Button mode="contained" icon="plus" onPress={() => setAdding(true)}>
           {t('you.medications.add')}
         </Button>
       ) : null}
@@ -92,7 +90,9 @@ function AddMedication({ db, me, onDone }: { db: AppDb; me: string; onDone: () =
 
   return (
     <View style={{ gap: 8 }}>
-      <Text variant="titleMedium">{t('you.medications.addTitle')}</Text>
+      <SectionHeader inset={false} top={0}>
+        {t('you.medications.addTitle')}
+      </SectionHeader>
       <TextInput
         mode="outlined"
         label={t('onboarding.medication.name')}

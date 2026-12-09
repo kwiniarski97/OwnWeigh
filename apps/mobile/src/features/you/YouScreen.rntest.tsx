@@ -1,7 +1,7 @@
 import { act } from 'react';
 import { createRoot, type Root, type TestInstance } from 'test-renderer';
 import { PaperProvider } from 'react-native-paper';
-import { PhotosSettingsScreen } from './PhotosSettingsScreen';
+import { YouScreen } from './YouScreen';
 
 const mockStore = new Map<string, string>();
 jest.mock('../../auth/secure-storage', () => ({
@@ -11,6 +11,14 @@ jest.mock('../../auth/secure-storage', () => ({
     deleteItem: (k: string) => Promise.resolve(void mockStore.delete(k)),
   },
 }));
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: jest.fn() }),
+  useFocusEffect: jest.fn(),
+}));
+jest.mock('../../auth/session', () => ({
+  useSession: () => ({ account: null, db: null, api: null, appTooOld: false }),
+}));
+jest.mock('../../lock/LockProvider', () => ({ useLock: () => ({ status: 'off' }) }));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k }) }));
 
 let root: Root;
@@ -40,13 +48,31 @@ async function flush() {
   });
 }
 
-describe('PhotosSettingsScreen', () => {
-  it('toggling the switch saves the setting', async () => {
+describe('YouScreen', () => {
+  it('groups the rows and hides Język while only one language exists', async () => {
     root = createRoot();
     act(() => {
       root.render(
         <PaperProvider>
-          <PhotosSettingsScreen />
+          <YouScreen />
+        </PaperProvider>,
+      );
+    });
+    await flush();
+    const texts = root.container.queryAll((n) => typeof n.props.children === 'string');
+    const all = texts.map((n) => n.props.children as string);
+    for (const k of ['groupCare', 'groupPrivacy', 'groupApp', 'profile', 'account', 'photos'])
+      expect(all).toContain(`you.list.${k}`);
+    expect(all).not.toContain('you.list.language');
+    act(() => root.unmount());
+  });
+
+  it('the inline photos switch saves the blur setting', async () => {
+    root = createRoot();
+    act(() => {
+      root.render(
+        <PaperProvider>
+          <YouScreen />
         </PaperProvider>,
       );
     });

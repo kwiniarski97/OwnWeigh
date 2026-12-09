@@ -345,7 +345,7 @@ function TodayContent() {
             items={[
               { key: 'weight', label: t('today.quick.weight'), icon: 'scale-bathroom' },
               { key: 'checkin', label: t('today.quick.checkin'), icon: 'emoticon-happy-outline' },
-              { key: 'measurements', label: t('today.quick.measurements'), icon: 'tape-measure' },
+              { key: 'measurements', label: t('today.quick.measurements'), icon: 'ruler' },
               { key: 'photo', label: t('today.quick.photo'), icon: 'camera-outline' },
             ].map((q) => ({ ...q, onPress: () => log(q.key as keyof typeof LOG_ROUTES) }))}
           />

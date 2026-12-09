@@ -9,6 +9,7 @@ import type { PinResult } from '../../lock/vault';
 import { useAppTheme } from '../../theme/theme';
 import { Dialog } from '../../ui/Dialog';
 import { ScreenScrollView } from '../../ui/ScreenScrollView';
+import { flushListItem } from '../../ui/SectionHeader';
 
 type Flow = 'enable' | 'change' | 'disable';
 
@@ -129,13 +130,13 @@ export function SecurityScreen() {
 
   return (
     <ScreenScrollView contentContainerStyle={{ padding: 24, gap: 8 }}>
-      <Text variant="headlineSmall">{t('you.security.title')}</Text>
       <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant, marginBottom: 8 }}>
         {t('you.security.hint')}
       </Text>
       {on ? (
         <View>
           <List.Item
+            {...flushListItem}
             title={t('you.security.biometrics')}
             description={lock.bio === 'broken' ? t('you.security.bioBroken') : undefined}
             right={() => (
@@ -155,6 +156,7 @@ export function SecurityScreen() {
           />
           <Divider />
           <List.Item
+            {...flushListItem}
             testID="sec-autolock"
             title={t('you.security.autoLock')}
             description={t(`you.security.${AUTO_LOCK_KEY[lock.autoLockMs] ?? 'autoLock30'}`)}
@@ -162,24 +164,22 @@ export function SecurityScreen() {
           />
           <Divider />
           <List.Item
+            {...flushListItem}
             testID="sec-change"
             title={t('you.security.changePin')}
             onPress={() => setFlow('change')}
           />
           <Divider />
           <List.Item
+            {...flushListItem}
             testID="sec-disable"
             title={t('you.security.disable')}
+            titleStyle={{ color: theme.colors.error }}
             onPress={() => setFlow('disable')}
           />
         </View>
       ) : (
-        <Button
-          testID="sec-enable"
-          mode="contained"
-          onPress={() => setFlow('enable')}
-          style={{ alignSelf: 'flex-start' }}
-        >
+        <Button testID="sec-enable" mode="contained" onPress={() => setFlow('enable')}>
           {t('you.security.enable')}
         </Button>
       )}

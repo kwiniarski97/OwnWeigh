@@ -14,9 +14,7 @@ appId: pl.ownweigh.app.dev
 - runFlow: { file: _you-sub.yaml, env: { LINK: 'Rodzaje pomiarów', SHOT: you-measurement-types } }
 - runFlow: { file: _you-sub.yaml, env: { LINK: 'Przypomnienia', SHOT: you-reminders } }
 - runFlow: { file: _you-sub.yaml, env: { LINK: 'Udostępnianie', SHOT: you-sharing } }
-- runFlow: { file: _you-sub.yaml, env: { LINK: 'Zdjęcia', SHOT: you-photos } }
 - runFlow: { file: _you-sub.yaml, env: { LINK: 'Eksport', SHOT: you-export } }
-- runFlow: { file: _you-sub.yaml, env: { LINK: 'Język', SHOT: you-language } }
 - runFlow: { file: _you-sub.yaml, env: { LINK: 'Serwer i konto', SHOT: you-account } }
 # Delete-account opens from the account screen.
 - tapOn: 'Serwer i konto'

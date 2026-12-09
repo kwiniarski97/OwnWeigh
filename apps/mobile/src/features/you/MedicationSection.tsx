@@ -5,6 +5,7 @@ import { currentDose, medicationFields, type Schedule } from '@ow/shared';
 import { useTranslation } from 'react-i18next';
 import type { AppDb, medications } from '../../db/schema';
 import { formatMg } from '../../i18n/format';
+import { shape } from '../../theme/tokens';
 import { useAppTheme } from '../../theme/theme';
 import { DateField } from '../../ui/PickerField';
 import {
@@ -50,7 +51,14 @@ export function MedicationSection({
   }
 
   return (
-    <Card mode="outlined" style={{ backgroundColor: theme.colors.surface }}>
+    <Card
+      mode="outlined"
+      style={{
+        backgroundColor: theme.colors.surface,
+        borderRadius: shape.md,
+        overflow: 'hidden',
+      }}
+    >
       <Card.Content style={{ gap: 8 }}>
         <Text variant="titleMedium">{medication.name}</Text>
         <Text variant="bodyMedium">
@@ -78,18 +86,21 @@ export function MedicationSection({
             }}
           />
         ) : null}
-        <HelperText type="error" visible={failed}>
-          {t('you.medications.saveFailed')}
-        </HelperText>
+        {failed ? (
+          <HelperText type="error" visible>
+            {t('you.medications.saveFailed')}
+          </HelperText>
+        ) : null}
         {mode === 'none' ? (
-          <View style={{ gap: 4, alignItems: 'flex-start' }}>
-            <Button icon="needle" onPress={() => setMode('dose')}>
+          <View style={{ gap: 8 }}>
+            <Button mode="contained-tonal" icon="needle" onPress={() => setMode('dose')}>
               {t('you.medications.changeDose')}
             </Button>
-            <Button icon="pencil-outline" onPress={() => setMode('edit')}>
+            <Button mode="outlined" icon="pencil-outline" onPress={() => setMode('edit')}>
               {t('you.medications.edit')}
             </Button>
             <Button
+              mode="text"
               icon={medication.active ? 'pause-circle-outline' : 'play-circle-outline'}
               onPress={() =>
                 run(() =>

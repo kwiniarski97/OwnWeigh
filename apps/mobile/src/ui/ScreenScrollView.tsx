@@ -9,6 +9,7 @@ import {
 import { BottomTabBarHeightContext } from 'expo-router/js-tabs';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../theme/theme';
+import { useHasScreenHeader } from './screen-header-context';
 
 /** Space between the status bar and a screen's first line. */
 export const SCREEN_TOP_GAP = 16;
@@ -46,6 +47,7 @@ export function StatusBarScrim() {
  * scrolled content out from under the clock. `contentContainerStyle`'s `paddingTop` is replaced.
  * Outside the tabs (where the tab bar takes the bottom inset) the navigation bar's height is added to
  * the bottom padding, so the last button scrolls clear of it.
+ * Below a `ScreenHeader` it only adds the gap: the app bar clears the status bar, so there is no scrim.
  * A `refreshControl`'s spinner is moved below the status bar too.
  */
 export function ScreenScrollView({
@@ -56,7 +58,9 @@ export function ScreenScrollView({
 }: ScrollViewProps) {
   const theme = useAppTheme();
   const insets = useSafeAreaInsets();
-  const top = insets.top + SCREEN_TOP_GAP;
+  // Below a top app bar the status bar is already cleared; only the gap remains.
+  const hasHeader = useHasScreenHeader();
+  const top = (hasHeader ? 0 : insets.top) + SCREEN_TOP_GAP;
   const inTabs = useContext(BottomTabBarHeightContext) !== undefined;
   const flat = StyleSheet.flatten(contentContainerStyle) ?? {};
   const bottom = Number(flat.paddingBottom ?? flat.paddingVertical ?? flat.padding ?? 0);
@@ -72,13 +76,13 @@ export function ScreenScrollView({
         refreshControl={
           refreshControl
             ? cloneElement(refreshControl as ReactElement<RefreshControlProps>, {
-                progressViewOffset: insets.top,
+                progressViewOffset: hasHeader ? 0 : insets.top,
               })
             : undefined
         }
         {...rest}
       />
-      <StatusBarScrim />
+      {hasHeader ? null : <StatusBarScrim />}
     </View>
   );
 }

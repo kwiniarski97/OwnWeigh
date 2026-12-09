@@ -12,6 +12,7 @@ import { pendingCount, rejectedCount } from '../../db/repo';
 import { useAppTheme } from '../../theme/theme';
 import { SyncStatusChip } from '../../ui/SyncStatusChip';
 import { ScreenScrollView } from '../../ui/ScreenScrollView';
+import { SectionHeader, flushListItem } from '../../ui/SectionHeader';
 
 export function AccountScreen() {
   const { t } = useTranslation();
@@ -74,11 +75,20 @@ export function AccountScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />
         }
       >
-        <Text variant="headlineSmall">{t('you.account.title')}</Text>
-        <List.Item title={t('you.account.server')} description={account.serverUrl} />
-        <List.Item title={t('you.account.name')} description={account.displayName} />
-        <View style={{ alignItems: 'flex-start', gap: 4 }}>
-          <Text variant="labelLarge">{t('you.account.sync')}</Text>
+        <List.Item
+          {...flushListItem}
+          title={t('you.account.server')}
+          description={account.serverUrl}
+        />
+        <List.Item
+          {...flushListItem}
+          title={t('you.account.name')}
+          description={account.displayName}
+        />
+        <View style={{ alignItems: 'flex-start' }}>
+          <SectionHeader inset={false} top={0}>
+            {t('you.account.sync')}
+          </SectionHeader>
           <SyncStatusChip />
         </View>
         {failed ? (
@@ -92,17 +102,11 @@ export function AccountScreen() {
         <Button mode="text" onPress={() => void trySignOut(false)} disabled={busy}>
           {t('you.account.changeServer')}
         </Button>
-        <Button
-          mode="text"
-          onPress={() => router.push('/you/delete-account')}
-          disabled={busy}
-          textColor={theme.colors.error}
-        >
-          {t('you.account.delete')}
-        </Button>
         {devCounts ? (
           <View testID="dev-owner-counts" style={{ gap: 2 }}>
-            <Text variant="labelLarge">{t('you.account.devCounts')}</Text>
+            <SectionHeader inset={false} top={0}>
+              {t('you.account.devCounts')}
+            </SectionHeader>
             {devCounts.map((r) => (
               <Text key={r.ownerId} variant="bodySmall">
                 {t('you.account.devCountsRow', { owner: r.ownerId, count: r.rows })}
@@ -116,6 +120,19 @@ export function AccountScreen() {
         <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
           {t('you.account.appId', { id: Application.applicationId ?? '?' })}
         </Text>
+        <View>
+          <SectionHeader inset={false} tone="error">
+            {t('you.account.dangerZone')}
+          </SectionHeader>
+          <Button
+            mode="text"
+            onPress={() => router.push('/you/delete-account')}
+            disabled={busy}
+            textColor={theme.colors.error}
+          >
+            {t('you.account.delete')}
+          </Button>
+        </View>
       </ScreenScrollView>
       <Portal>
         <Dialog visible={dialog} onDismiss={() => setDialog(false)}>

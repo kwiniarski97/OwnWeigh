@@ -3,6 +3,8 @@ import { View } from 'react-native';
 import { Button, HelperText, IconButton, List, Portal, Text, TextInput } from 'react-native-paper';
 import { Dialog } from '../../ui/Dialog';
 import { useTranslation } from 'react-i18next';
+import { useAppTheme } from '../../theme/theme';
+import { SectionHeader, flushListItem } from '../../ui/SectionHeader';
 import type { AppDb } from '../../db/schema';
 import { formatDate, formatMg } from '../../i18n/format';
 import { DateField, toLocalDate } from '../../ui/PickerField';
@@ -28,6 +30,7 @@ export function DoseHistory({
   medicationId: string;
 }) {
   const { t } = useTranslation();
+  const theme = useAppTheme();
   const { doseChanges } = useDoseChanges(db, medicationId);
   const [editing, setEditing] = useState<DoseRow | null>(null);
   const [deleting, setDeleting] = useState<DoseRow | null>(null);
@@ -49,10 +52,13 @@ export function DoseHistory({
 
   return (
     <View>
-      <Text variant="titleSmall">{t('you.medications.history')}</Text>
+      <SectionHeader inset={false} top={8}>
+        {t('you.medications.history')}
+      </SectionHeader>
       {sorted.map((d) => (
         <List.Item
           key={d.id}
+          {...flushListItem}
           title={t('you.medications.doseRow', {
             dose: formatMg(d.doseMg),
             date: formatDate(new Date(d.effectiveFrom)),
@@ -68,7 +74,10 @@ export function DoseHistory({
                 accessibilityLabel={t('you.medications.editDose')}
                 onPress={() => setEditing(d)}
               />
-              {d.id === earliestId ? null : (
+              {d.id === earliestId ? (
+                // Keeps the pencil in the same column as on the rows that can be deleted: an IconButton is 40dp plus a 6dp margin on each side.
+                <View style={{ width: 52, height: 52 }} />
+              ) : (
                 <IconButton
                   icon="delete-outline"
                   accessibilityLabel={t('you.medications.deleteDose')}
@@ -79,9 +88,11 @@ export function DoseHistory({
           )}
         />
       ))}
-      <HelperText type="error" visible={failed}>
-        {t('you.medications.saveFailed')}
-      </HelperText>
+      {failed ? (
+        <HelperText type="error" visible>
+          {t('you.medications.saveFailed')}
+        </HelperText>
+      ) : null}
       <Portal>
         {editing ? (
           <EditDoseDialog
@@ -106,7 +117,9 @@ export function DoseHistory({
           </Dialog.Content>
           <Dialog.Actions>
             <Button onPress={() => setDeleting(null)}>{t('common.cancel')}</Button>
-            <Button onPress={confirmDelete}>{t('common.delete')}</Button>
+            <Button onPress={confirmDelete} textColor={theme.colors.error}>
+              {t('common.delete')}
+            </Button>
           </Dialog.Actions>
         </Dialog>
       </Portal>

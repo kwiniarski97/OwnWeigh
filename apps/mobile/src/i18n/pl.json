@@ -377,18 +377,46 @@
     },
     "list": {
       "profile": "Profil i cel",
-      "profileHint": "Wzrost, waga na start, cel",
       "medications": "Leki i dawki",
-      "medicationsHint": "Harmonogram i historia dawek",
       "measurementTypes": "Rodzaje pomiarów",
-      "measurementTypesHint": "Ukryj lub dodaj miejsca pomiaru",
       "sharing": "Udostępnianie",
       "photos": "Zdjęcia",
       "export": "Eksport",
       "account": "Serwer i konto",
       "language": "Język",
       "security": "Blokada aplikacji",
-      "securityHint": "PIN i odcisk palca"
+      "groupCare": "Leczenie",
+      "groupPrivacy": "Prywatność i dane",
+      "groupApp": "Aplikacja",
+      "profileGoal": "Cel: {{goal}}",
+      "profileHint": "Wzrost, waga na start, cel",
+      "medicationNone": "Nie dodano leku",
+      "medicationPaused": "Wstrzymany",
+      "medicationMore": "{{summary}} (+{{count}})",
+      "medicationLine": "{{name}} · {{dose}}",
+      "typesActive_one": "{{count}} aktywny",
+      "typesActive_few": "{{count}} aktywne",
+      "typesActive_many": "{{count}} aktywnych",
+      "typesActive_other": "{{count}} aktywnych",
+      "remindersOff": "Wyłączone",
+      "reminderWeigh": "Waga",
+      "reminderMeasure": "Pomiary",
+      "reminderLine": "{{what}}: {{when}}",
+      "reminderWeekly": "{{day}} {{time}}",
+      "reminderEvery_one": "codziennie, {{time}}",
+      "reminderEvery_few": "co {{count}} dni, {{time}}",
+      "reminderEvery_many": "co {{count}} dni, {{time}}",
+      "reminderEvery_other": "co {{count}} dni, {{time}}",
+      "lockOn": "Włączona",
+      "lockOff": "Wyłączona",
+      "sharingNone": "Nikomu nie udostępniasz",
+      "sharingCount_one": "{{count}} osoba",
+      "sharingCount_few": "{{count}} osoby",
+      "sharingCount_many": "{{count}} osób",
+      "sharingCount_other": "{{count}} osoby",
+      "accountLine": "{{host}} · {{status}}",
+      "photosBlurOn": "Rozmyte do dotknięcia, także zdjęcia od innych",
+      "photosBlurOff": "Widoczne od razu"
     },
     "export": {
       "title": "Eksport",
@@ -407,7 +435,12 @@
       "title": "Profil i cel",
       "hint": "Zmiana nie dotyczy już zapisanej wagi startowej.",
       "save": "Zapisz",
-      "saved": "Zapisano."
+      "saved": "Zapisano",
+      "discard": {
+        "title": "Odrzucić zmiany?",
+        "body": "Wprowadzone zmiany nie zostały zapisane.",
+        "confirm": "Odrzuć"
+      }
     },
     "medications": {
       "title": "Leki i dawki",
@@ -458,11 +491,20 @@
       "appId": "Identyfikator aplikacji: {{id}}",
       "devCounts": "Lokalne wiersze według właściciela (dev)",
       "devCountsRow": "{{owner}}: {{count}}",
-      "delete": "Usuń konto i wszystkie dane"
+      "delete": "Usuń konto i wszystkie dane",
+      "dangerZone": "Strefa zagrożenia"
     },
     "delete": {
       "title": "Usuń konto i wszystkie dane",
-      "explain": "Usunięte zostaną: wszystkie Twoje wpisy na tym serwerze, całe udostępnianie w obu kierunkach, Twoje konto na tym serwerze oraz dane zapisane na tym telefonie. Tego nie można cofnąć. Konto u dostawcy logowania (SSO) pozostaje nietknięte. Po ponownym zalogowaniu zaczniesz z pustym kontem.",
+      "irreversible": "Tego nie można cofnąć.",
+      "removesLabel": "Usuniemy:",
+      "removesEntries": "Wszystkie Twoje wpisy na tym serwerze",
+      "removesSharing": "Udostępnianie w obu kierunkach",
+      "removesAccount": "Twoje konto na tym serwerze",
+      "removesPhone": "Dane zapisane na tym telefonie",
+      "staysLabel": "Zostaje:",
+      "staysSso": "Konto u dostawcy logowania (SSO)",
+      "afterLogin": "Po ponownym zalogowaniu zaczniesz z pustym kontem.",
       "exportFirst": "Najpierw wyeksportuj dane",
       "confirmWord": "USUŃ",
       "typeLabel": "Aby potwierdzić, wpisz: {{word}}",
@@ -499,8 +541,8 @@
       "wrongPin": "Nieprawidłowy PIN",
       "checkFailed": "Nie udało się sprawdzić PIN-u. Spróbuj ponownie.",
       "failed": "Coś poszło nie tak. Spróbuj ponownie.",
-      "disableFailed": "Nie udało się odszyfrować zdjęć. Blokada pozostaje włączona — spróbuj ponownie.",
-      "disableDbFailed": "Nie udało się odszyfrować danych. Blokada pozostaje włączona — spróbuj ponownie.",
+      "disableFailed": "Nie udało się odszyfrować zdjęć. Blokada pozostaje włączona. Spróbuj ponownie.",
+      "disableDbFailed": "Nie udało się odszyfrować danych. Blokada pozostaje włączona. Spróbuj ponownie.",
       "tryAgainIn": "Spróbuj ponownie za {{seconds}} s"
     }
   },
@@ -663,6 +705,15 @@
       "6": "So",
       "7": "Nd"
     },
+    "weekdayLong": {
+      "1": "Poniedziałek",
+      "2": "Wtorek",
+      "3": "Środa",
+      "4": "Czwartek",
+      "5": "Piątek",
+      "6": "Sobota",
+      "7": "Niedziela"
+    },
     "errors": {
       "n": "Wpisz liczbę dni od 1 do 365."
     }
@@ -684,8 +735,7 @@
   },
   "photos": {
     "settings": {
-      "blur": "Rozmywaj zdjęcia",
-      "blurHint": "Zdjęcia są rozmyte, dopóki ich nie dotkniesz. Dotyczy też zdjęć udostępnionych Ci przez innych."
+      "blur": "Rozmywaj zdjęcia"
     },
     "label": "Zdjęcie, ujęcie: {{pose}}",
     "pose": {

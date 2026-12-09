@@ -10,13 +10,11 @@ import {
   openExactAlarmSettings,
   requestNotificationPermission,
 } from '../../reminders/permissions';
-import { useAppTheme } from '../../theme/theme';
 import { RulesEditor } from './RulesEditor';
 import { ScreenScrollView } from '../../ui/ScreenScrollView';
 
 export function RemindersScreen() {
   const { t } = useTranslation();
-  const theme = useAppTheme();
   const { account, db } = useSession();
   const [permission, setPermission] = useState<'granted' | 'denied' | null>(null);
   const [exact, setExact] = useState(true);
@@ -47,7 +45,6 @@ export function RemindersScreen() {
 
   return (
     <ScreenScrollView contentContainerStyle={{ padding: 24, gap: 16 }}>
-      <Text variant="headlineSmall">{t('you.reminders.title')}</Text>
       {permission === 'denied' ? (
         <Banner
           visible
